@@ -917,6 +917,24 @@ func (e SettingsSummaryTheme) Valid() bool {
 	}
 }
 
+// Defines values for SignInReturnTo.
+const (
+	Settings SignInReturnTo = "settings"
+	Setup    SignInReturnTo = "setup"
+)
+
+// Valid indicates whether the value is a known member of the SignInReturnTo enum.
+func (e SignInReturnTo) Valid() bool {
+	switch e {
+	case Settings:
+		return true
+	case Setup:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ThemeRequestTheme.
 const (
 	ThemeRequestThemeDark  ThemeRequestTheme = "dark"
@@ -4735,6 +4753,12 @@ type SetupResponse struct {
 	Refreshed bool `json:"refreshed"`
 }
 
+// SignInReturnTo The page a sign-in comes back to: `setup` is the first-login page
+// (`/setup`), `settings` is Settings, Connections
+// (`/settings.html#connections`). Omitted means `setup`. A name from this
+// list, never an address; any other value is refused with 400.
+type SignInReturnTo string
+
 // StackPosition defines model for StackPosition.
 type StackPosition struct {
 	// Position 1 for the pull request at the bottom of the stack (the one
@@ -4761,6 +4785,21 @@ type StartForgejoConnectionRequest struct {
 	// stored one. The id is public, and is kept so refreshes can name it.
 	ClientId    *string `json:"clientId,omitempty"`
 	InstanceUrl string  `json:"instanceUrl"`
+
+	// ReturnTo The page a sign-in comes back to: `setup` is the first-login page
+	// (`/setup`), `settings` is Settings, Connections
+	// (`/settings.html#connections`). Omitted means `setup`. A name from this
+	// list, never an address; any other value is refused with 400.
+	ReturnTo *SignInReturnTo `json:"returnTo,omitempty"`
+}
+
+// StartGitHubConnectionRequest defines model for StartGitHubConnectionRequest.
+type StartGitHubConnectionRequest struct {
+	// ReturnTo The page a sign-in comes back to: `setup` is the first-login page
+	// (`/setup`), `settings` is Settings, Connections
+	// (`/settings.html#connections`). Omitted means `setup`. A name from this
+	// list, never an address; any other value is refused with 400.
+	ReturnTo *SignInReturnTo `json:"returnTo,omitempty"`
 }
 
 // StreamWatchRequest defines model for StreamWatchRequest.
@@ -5141,6 +5180,9 @@ type CancelWorkflowRunJSONRequestBody = CancelRunRequest
 
 // StartForgejoConnectionJSONRequestBody defines body for StartForgejoConnection for application/json ContentType.
 type StartForgejoConnectionJSONRequestBody = StartForgejoConnectionRequest
+
+// StartGitHubConnectionJSONRequestBody defines body for StartGitHubConnection for application/json ContentType.
+type StartGitHubConnectionJSONRequestBody = StartGitHubConnectionRequest
 
 // WatchDashboardStreamChecksJSONRequestBody defines body for WatchDashboardStreamChecks for application/json ContentType.
 type WatchDashboardStreamChecksJSONRequestBody = StreamWatchRequest
@@ -5602,7 +5644,8 @@ type ClientInterface interface {
 	// `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
 	// made with a `clientId` and `instanceUrl` is that link's instance,
 	// omitting `clientId` reuses the stored one. It is never reused for
-	// another instance.
+	// another instance. `returnTo` says which page the callback sends the
+	// browser back to (`SignInReturnTo`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5633,7 +5676,8 @@ type ClientInterface interface {
 	// `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
 	// made with a `clientId` and `instanceUrl` is that link's instance,
 	// omitting `clientId` reuses the stored one. It is never reused for
-	// another instance.
+	// another instance. `returnTo` says which page the callback sends the
+	// browser back to (`SignInReturnTo`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5644,12 +5688,23 @@ type ClientInterface interface {
 	//
 	// Checks `state` (single use, ten minutes), exchanges `code` with the
 	// PKCE verifier, stores the token pair encrypted, and redirects the
-	// browser to `/setup`. A new link replaces any earlier one, together with
-	// its client ID and the saved instance and account name, in one write.
-	// Anything that goes wrong stores nothing and
-	// redirects to `/setup?error=<code>` (`SetupErrorCode`): the person is
-	// in a browser tab, and a JSON body would be a dead end. The forge's own
-	// error text is never echoed.
+	// browser to the page the sign-in was started from. A new link replaces
+	// any earlier one, together with its client ID and the saved instance and
+	// account name, in one write. Anything that goes wrong stores nothing and
+	// redirects there with an error code: the person is in a browser tab, and
+	// a JSON body would be a dead end. The forge's own error text is never
+	// echoed.
+	//
+	// Where the browser goes was fixed when the sign-in started
+	// (`returnTo`), held by the server with `state`; nothing in this request
+	// can change it. A sign-in started for `setup` goes to `/setup`, or
+	// `/setup?error=<code>`. One started for `settings` goes to
+	// `/settings.html#connections`, or
+	// `/settings.html?error=<code>&forge=forgejo#connections`. `<code>` is a
+	// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
+	// included. When `state` is missing, unknown, used or older than ten
+	// minutes (or the server restarted since), the browser goes to
+	// `/setup?error=<code>`, wherever the sign-in was started.
 	//
 	// Corresponds with GET /api/v1/connections/forgejo/callback (the `FinishForgejoConnection` operationId).
 	FinishForgejoConnection(ctx context.Context, params *FinishForgejoConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5666,6 +5721,27 @@ type ClientInterface interface {
 	// Corresponds with DELETE /api/v1/connections/github (the `DisconnectGitHub` operationId).
 	DisconnectGitHub(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// StartGitHubConnectionWithBody Start linking a GitHub account through the GitHub App
+	//
+	// Begins the GitHub App's user authorization flow with PKCE (S256) and
+	// returns GitHub's consent page URL. The browser goes there; GitHub sends
+	// it back to `GET /api/v1/connections/github/callback`. The token is a
+	// user-to-server token: it expires and its refresh token rotates, and its
+	// reach is whatever the App and the account's installations allow. With
+	// an account already connected, this signs in over that link, with no
+	// disconnect first. The existing link stays until the callback has stored
+	// the new one, so an attempt that is denied, abandoned or fails changes
+	// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
+	// `GITHUB_APP_CLIENT_SECRET` on the server; see
+	// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
+	// the callback sends the browser back to (`SignInReturnTo`). The body is
+	// optional.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
+	StartGitHubConnectionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// StartGitHubConnection Start linking a GitHub account through the GitHub App
 	//
 	// Begins the GitHub App's user authorization flow with PKCE (S256) and
@@ -5678,18 +5754,33 @@ type ClientInterface interface {
 	// the new one, so an attempt that is denied, abandoned or fails changes
 	// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
 	// `GITHUB_APP_CLIENT_SECRET` on the server; see
-	// `SettingsResponse.githubOAuthConfigured`.
+	// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
+	// the callback sends the browser back to (`SignInReturnTo`). The body is
+	// optional.
+	//
+	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
-	StartGitHubConnection(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	StartGitHubConnection(ctx context.Context, body StartGitHubConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// FinishGitHubConnection GitHub's redirect back after consent
 	//
 	// Checks `state` (single use, ten minutes), exchanges `code` with the
 	// PKCE verifier, reads the account's login, stores the token pair
-	// encrypted, and redirects the browser to `/setup`. Anything that goes
-	// wrong stores nothing and redirects to `/setup?error=<code>`
-	// (`SetupErrorCode`).
+	// encrypted, and redirects the browser to the page the sign-in was
+	// started from. Anything that goes wrong stores nothing and redirects
+	// there with an error code.
+	//
+	// Where the browser goes was fixed when the sign-in started
+	// (`returnTo`), held by the server with `state`; nothing in this request
+	// can change it. A sign-in started for `setup` goes to `/setup`, or
+	// `/setup?error=<code>`. One started for `settings` goes to
+	// `/settings.html#connections`, or
+	// `/settings.html?error=<code>&forge=github#connections`. `<code>` is a
+	// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
+	// included. When `state` is missing, unknown, used or older than ten
+	// minutes (or the server restarted since), the browser goes to
+	// `/setup?error=<code>`, wherever the sign-in was started.
 	//
 	// Corresponds with GET /api/v1/connections/github/callback (the `FinishGitHubConnection` operationId).
 	FinishGitHubConnection(ctx context.Context, params *FinishGitHubConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5702,7 +5793,9 @@ type ClientInterface interface {
 	// ID is stored as an installation only when it is in the connected
 	// user's own `GET /user/installations`, read with the linked account's
 	// token. Otherwise nothing is stored. Redirects to `/setup`, with
-	// `?error=<code>` when nothing was stored. An owner who may not install
+	// `?error=<code>` when nothing was stored, also when the install was
+	// started from Settings: this redirect carries no `state` that
+	// `returnTo` could be held with. An owner who may not install
 	// the App sends a request to the organisation's owners instead, and
 	// GitHub then sends the browser here with `setup_action=request` and no
 	// `installation_id`: that redirects to `/setup?install=requested`.
@@ -8104,7 +8197,8 @@ func (c *Client) DisconnectForgejo(ctx context.Context, reqEditors ...RequestEdi
 // `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
 // made with a `clientId` and `instanceUrl` is that link's instance,
 // omitting `clientId` reuses the stored one. It is never reused for
-// another instance.
+// another instance. `returnTo` says which page the callback sends the
+// browser back to (`SignInReturnTo`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -8145,7 +8239,8 @@ func (c *Client) StartForgejoConnectionWithBody(ctx context.Context, contentType
 // `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
 // made with a `clientId` and `instanceUrl` is that link's instance,
 // omitting `clientId` reuses the stored one. It is never reused for
-// another instance.
+// another instance. `returnTo` says which page the callback sends the
+// browser back to (`SignInReturnTo`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -8166,12 +8261,23 @@ func (c *Client) StartForgejoConnection(ctx context.Context, body StartForgejoCo
 //
 // Checks `state` (single use, ten minutes), exchanges `code` with the
 // PKCE verifier, stores the token pair encrypted, and redirects the
-// browser to `/setup`. A new link replaces any earlier one, together with
-// its client ID and the saved instance and account name, in one write.
-// Anything that goes wrong stores nothing and
-// redirects to `/setup?error=<code>` (`SetupErrorCode`): the person is
-// in a browser tab, and a JSON body would be a dead end. The forge's own
-// error text is never echoed.
+// browser to the page the sign-in was started from. A new link replaces
+// any earlier one, together with its client ID and the saved instance and
+// account name, in one write. Anything that goes wrong stores nothing and
+// redirects there with an error code: the person is in a browser tab, and
+// a JSON body would be a dead end. The forge's own error text is never
+// echoed.
+//
+// Where the browser goes was fixed when the sign-in started
+// (`returnTo`), held by the server with `state`; nothing in this request
+// can change it. A sign-in started for `setup` goes to `/setup`, or
+// `/setup?error=<code>`. One started for `settings` goes to
+// `/settings.html#connections`, or
+// `/settings.html?error=<code>&forge=forgejo#connections`. `<code>` is a
+// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
+// included. When `state` is missing, unknown, used or older than ten
+// minutes (or the server restarted since), the browser goes to
+// `/setup?error=<code>`, wherever the sign-in was started.
 //
 // Corresponds with GET /api/v1/connections/forgejo/callback (the `FinishForgejoConnection` operationId).
 func (c *Client) FinishForgejoConnection(ctx context.Context, params *FinishForgejoConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8208,6 +8314,37 @@ func (c *Client) DisconnectGitHub(ctx context.Context, reqEditors ...RequestEdit
 	return c.Client.Do(req)
 }
 
+// StartGitHubConnectionWithBody Start linking a GitHub account through the GitHub App
+//
+// Begins the GitHub App's user authorization flow with PKCE (S256) and
+// returns GitHub's consent page URL. The browser goes there; GitHub sends
+// it back to `GET /api/v1/connections/github/callback`. The token is a
+// user-to-server token: it expires and its refresh token rotates, and its
+// reach is whatever the App and the account's installations allow. With
+// an account already connected, this signs in over that link, with no
+// disconnect first. The existing link stays until the callback has stored
+// the new one, so an attempt that is denied, abandoned or fails changes
+// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
+// `GITHUB_APP_CLIENT_SECRET` on the server; see
+// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
+// the callback sends the browser back to (`SignInReturnTo`). The body is
+// optional.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
+func (c *Client) StartGitHubConnectionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartGitHubConnectionRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // StartGitHubConnection Start linking a GitHub account through the GitHub App
 //
 // Begins the GitHub App's user authorization flow with PKCE (S256) and
@@ -8220,11 +8357,15 @@ func (c *Client) DisconnectGitHub(ctx context.Context, reqEditors ...RequestEdit
 // the new one, so an attempt that is denied, abandoned or fails changes
 // nothing here. Needs `GITHUB_APP_CLIENT_ID` and
 // `GITHUB_APP_CLIENT_SECRET` on the server; see
-// `SettingsResponse.githubOAuthConfigured`.
+// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
+// the callback sends the browser back to (`SignInReturnTo`). The body is
+// optional.
+//
+// Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
-func (c *Client) StartGitHubConnection(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewStartGitHubConnectionRequest(c.Server)
+func (c *Client) StartGitHubConnection(ctx context.Context, body StartGitHubConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartGitHubConnectionRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8239,9 +8380,20 @@ func (c *Client) StartGitHubConnection(ctx context.Context, reqEditors ...Reques
 //
 // Checks `state` (single use, ten minutes), exchanges `code` with the
 // PKCE verifier, reads the account's login, stores the token pair
-// encrypted, and redirects the browser to `/setup`. Anything that goes
-// wrong stores nothing and redirects to `/setup?error=<code>`
-// (`SetupErrorCode`).
+// encrypted, and redirects the browser to the page the sign-in was
+// started from. Anything that goes wrong stores nothing and redirects
+// there with an error code.
+//
+// Where the browser goes was fixed when the sign-in started
+// (`returnTo`), held by the server with `state`; nothing in this request
+// can change it. A sign-in started for `setup` goes to `/setup`, or
+// `/setup?error=<code>`. One started for `settings` goes to
+// `/settings.html#connections`, or
+// `/settings.html?error=<code>&forge=github#connections`. `<code>` is a
+// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
+// included. When `state` is missing, unknown, used or older than ten
+// minutes (or the server restarted since), the browser goes to
+// `/setup?error=<code>`, wherever the sign-in was started.
 //
 // Corresponds with GET /api/v1/connections/github/callback (the `FinishGitHubConnection` operationId).
 func (c *Client) FinishGitHubConnection(ctx context.Context, params *FinishGitHubConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8264,7 +8416,9 @@ func (c *Client) FinishGitHubConnection(ctx context.Context, params *FinishGitHu
 // ID is stored as an installation only when it is in the connected
 // user's own `GET /user/installations`, read with the linked account's
 // token. Otherwise nothing is stored. Redirects to `/setup`, with
-// `?error=<code>` when nothing was stored. An owner who may not install
+// `?error=<code>` when nothing was stored, also when the install was
+// started from Settings: this redirect carries no `state` that
+// `returnTo` could be held with. An owner who may not install
 // the App sends a request to the organisation's owners instead, and
 // GitHub then sends the browser here with `setup_action=request` and no
 // `installation_id`: that redirects to `/setup?install=requested`.
@@ -11838,8 +11992,19 @@ func NewDisconnectGitHubRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
-// NewStartGitHubConnectionRequest constructs an http.Request for the StartGitHubConnection method
-func NewStartGitHubConnectionRequest(server string) (*http.Request, error) {
+// NewStartGitHubConnectionRequest calls the generic StartGitHubConnection builder with application/json body
+func NewStartGitHubConnectionRequest(server string, body StartGitHubConnectionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartGitHubConnectionRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewStartGitHubConnectionRequestWithBody constructs an http.Request for the StartGitHubConnection method, with any body, and a specified content type
+func NewStartGitHubConnectionRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -11857,10 +12022,12 @@ func NewStartGitHubConnectionRequest(server string) (*http.Request, error) {
 		return nil, err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -14839,7 +15006,8 @@ type ClientWithResponsesInterface interface {
 	// `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
 	// made with a `clientId` and `instanceUrl` is that link's instance,
 	// omitting `clientId` reuses the stored one. It is never reused for
-	// another instance.
+	// another instance. `returnTo` says which page the callback sends the
+	// browser back to (`SignInReturnTo`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14870,7 +15038,8 @@ type ClientWithResponsesInterface interface {
 	// `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
 	// made with a `clientId` and `instanceUrl` is that link's instance,
 	// omitting `clientId` reuses the stored one. It is never reused for
-	// another instance.
+	// another instance. `returnTo` says which page the callback sends the
+	// browser back to (`SignInReturnTo`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14881,12 +15050,23 @@ type ClientWithResponsesInterface interface {
 	//
 	// Checks `state` (single use, ten minutes), exchanges `code` with the
 	// PKCE verifier, stores the token pair encrypted, and redirects the
-	// browser to `/setup`. A new link replaces any earlier one, together with
-	// its client ID and the saved instance and account name, in one write.
-	// Anything that goes wrong stores nothing and
-	// redirects to `/setup?error=<code>` (`SetupErrorCode`): the person is
-	// in a browser tab, and a JSON body would be a dead end. The forge's own
-	// error text is never echoed.
+	// browser to the page the sign-in was started from. A new link replaces
+	// any earlier one, together with its client ID and the saved instance and
+	// account name, in one write. Anything that goes wrong stores nothing and
+	// redirects there with an error code: the person is in a browser tab, and
+	// a JSON body would be a dead end. The forge's own error text is never
+	// echoed.
+	//
+	// Where the browser goes was fixed when the sign-in started
+	// (`returnTo`), held by the server with `state`; nothing in this request
+	// can change it. A sign-in started for `setup` goes to `/setup`, or
+	// `/setup?error=<code>`. One started for `settings` goes to
+	// `/settings.html#connections`, or
+	// `/settings.html?error=<code>&forge=forgejo#connections`. `<code>` is a
+	// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
+	// included. When `state` is missing, unknown, used or older than ten
+	// minutes (or the server restarted since), the browser goes to
+	// `/setup?error=<code>`, wherever the sign-in was started.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -14907,6 +15087,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /api/v1/connections/github (the `DisconnectGitHub` operationId).
 	DisconnectGitHubWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DisconnectGitHubResponse, error)
 
+	// StartGitHubConnectionWithBodyWithResponse Start linking a GitHub account through the GitHub App
+	//
+	// Begins the GitHub App's user authorization flow with PKCE (S256) and
+	// returns GitHub's consent page URL. The browser goes there; GitHub sends
+	// it back to `GET /api/v1/connections/github/callback`. The token is a
+	// user-to-server token: it expires and its refresh token rotates, and its
+	// reach is whatever the App and the account's installations allow. With
+	// an account already connected, this signs in over that link, with no
+	// disconnect first. The existing link stays until the callback has stored
+	// the new one, so an attempt that is denied, abandoned or fails changes
+	// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
+	// `GITHUB_APP_CLIENT_SECRET` on the server; see
+	// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
+	// the callback sends the browser back to (`SignInReturnTo`). The body is
+	// optional.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
+	StartGitHubConnectionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartGitHubConnectionResponse, error)
+
 	// StartGitHubConnectionWithResponse Start linking a GitHub account through the GitHub App
 	//
 	// Begins the GitHub App's user authorization flow with PKCE (S256) and
@@ -14919,20 +15120,33 @@ type ClientWithResponsesInterface interface {
 	// the new one, so an attempt that is denied, abandoned or fails changes
 	// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
 	// `GITHUB_APP_CLIENT_SECRET` on the server; see
-	// `SettingsResponse.githubOAuthConfigured`.
+	// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
+	// the callback sends the browser back to (`SignInReturnTo`). The body is
+	// optional.
 	//
-	// Returns a wrapper object for the known response body format(s).
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
-	StartGitHubConnectionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartGitHubConnectionResponse, error)
+	StartGitHubConnectionWithResponse(ctx context.Context, body StartGitHubConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*StartGitHubConnectionResponse, error)
 
 	// FinishGitHubConnectionWithResponse GitHub's redirect back after consent
 	//
 	// Checks `state` (single use, ten minutes), exchanges `code` with the
 	// PKCE verifier, reads the account's login, stores the token pair
-	// encrypted, and redirects the browser to `/setup`. Anything that goes
-	// wrong stores nothing and redirects to `/setup?error=<code>`
-	// (`SetupErrorCode`).
+	// encrypted, and redirects the browser to the page the sign-in was
+	// started from. Anything that goes wrong stores nothing and redirects
+	// there with an error code.
+	//
+	// Where the browser goes was fixed when the sign-in started
+	// (`returnTo`), held by the server with `state`; nothing in this request
+	// can change it. A sign-in started for `setup` goes to `/setup`, or
+	// `/setup?error=<code>`. One started for `settings` goes to
+	// `/settings.html#connections`, or
+	// `/settings.html?error=<code>&forge=github#connections`. `<code>` is a
+	// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
+	// included. When `state` is missing, unknown, used or older than ten
+	// minutes (or the server restarted since), the browser goes to
+	// `/setup?error=<code>`, wherever the sign-in was started.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -14947,7 +15161,9 @@ type ClientWithResponsesInterface interface {
 	// ID is stored as an installation only when it is in the connected
 	// user's own `GET /user/installations`, read with the linked account's
 	// token. Otherwise nothing is stored. Redirects to `/setup`, with
-	// `?error=<code>` when nothing was stored. An owner who may not install
+	// `?error=<code>` when nothing was stored, also when the install was
+	// started from Settings: this redirect carries no `state` that
+	// `returnTo` could be held with. An owner who may not install
 	// the App sends a request to the organisation's owners instead, and
 	// GitHub then sends the browser here with `setup_action=request` and no
 	// `installation_id`: that redirects to `/setup?install=requested`.
@@ -22058,7 +22274,8 @@ func (c *ClientWithResponses) DisconnectForgejoWithResponse(ctx context.Context,
 // `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
 // made with a `clientId` and `instanceUrl` is that link's instance,
 // omitting `clientId` reuses the stored one. It is never reused for
-// another instance.
+// another instance. `returnTo` says which page the callback sends the
+// browser back to (`SignInReturnTo`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -22095,7 +22312,8 @@ func (c *ClientWithResponses) StartForgejoConnectionWithBodyWithResponse(ctx con
 // `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
 // made with a `clientId` and `instanceUrl` is that link's instance,
 // omitting `clientId` reuses the stored one. It is never reused for
-// another instance.
+// another instance. `returnTo` says which page the callback sends the
+// browser back to (`SignInReturnTo`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -22112,12 +22330,23 @@ func (c *ClientWithResponses) StartForgejoConnectionWithResponse(ctx context.Con
 //
 // Checks `state` (single use, ten minutes), exchanges `code` with the
 // PKCE verifier, stores the token pair encrypted, and redirects the
-// browser to `/setup`. A new link replaces any earlier one, together with
-// its client ID and the saved instance and account name, in one write.
-// Anything that goes wrong stores nothing and
-// redirects to `/setup?error=<code>` (`SetupErrorCode`): the person is
-// in a browser tab, and a JSON body would be a dead end. The forge's own
-// error text is never echoed.
+// browser to the page the sign-in was started from. A new link replaces
+// any earlier one, together with its client ID and the saved instance and
+// account name, in one write. Anything that goes wrong stores nothing and
+// redirects there with an error code: the person is in a browser tab, and
+// a JSON body would be a dead end. The forge's own error text is never
+// echoed.
+//
+// Where the browser goes was fixed when the sign-in started
+// (`returnTo`), held by the server with `state`; nothing in this request
+// can change it. A sign-in started for `setup` goes to `/setup`, or
+// `/setup?error=<code>`. One started for `settings` goes to
+// `/settings.html#connections`, or
+// `/settings.html?error=<code>&forge=forgejo#connections`. `<code>` is a
+// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
+// included. When `state` is missing, unknown, used or older than ten
+// minutes (or the server restarted since), the browser goes to
+// `/setup?error=<code>`, wherever the sign-in was started.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -22150,6 +22379,33 @@ func (c *ClientWithResponses) DisconnectGitHubWithResponse(ctx context.Context, 
 	return ParseDisconnectGitHubResponse(rsp)
 }
 
+// StartGitHubConnectionWithBodyWithResponse Start linking a GitHub account through the GitHub App
+//
+// Begins the GitHub App's user authorization flow with PKCE (S256) and
+// returns GitHub's consent page URL. The browser goes there; GitHub sends
+// it back to `GET /api/v1/connections/github/callback`. The token is a
+// user-to-server token: it expires and its refresh token rotates, and its
+// reach is whatever the App and the account's installations allow. With
+// an account already connected, this signs in over that link, with no
+// disconnect first. The existing link stays until the callback has stored
+// the new one, so an attempt that is denied, abandoned or fails changes
+// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
+// `GITHUB_APP_CLIENT_SECRET` on the server; see
+// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
+// the callback sends the browser back to (`SignInReturnTo`). The body is
+// optional.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
+func (c *ClientWithResponses) StartGitHubConnectionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartGitHubConnectionResponse, error) {
+	rsp, err := c.StartGitHubConnectionWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartGitHubConnectionResponse(rsp)
+}
+
 // StartGitHubConnectionWithResponse Start linking a GitHub account through the GitHub App
 //
 // Begins the GitHub App's user authorization flow with PKCE (S256) and
@@ -22162,13 +22418,15 @@ func (c *ClientWithResponses) DisconnectGitHubWithResponse(ctx context.Context, 
 // the new one, so an attempt that is denied, abandoned or fails changes
 // nothing here. Needs `GITHUB_APP_CLIENT_ID` and
 // `GITHUB_APP_CLIENT_SECRET` on the server; see
-// `SettingsResponse.githubOAuthConfigured`.
+// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
+// the callback sends the browser back to (`SignInReturnTo`). The body is
+// optional.
 //
-// Returns a wrapper object for the known response body format(s).
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
-func (c *ClientWithResponses) StartGitHubConnectionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartGitHubConnectionResponse, error) {
-	rsp, err := c.StartGitHubConnection(ctx, reqEditors...)
+func (c *ClientWithResponses) StartGitHubConnectionWithResponse(ctx context.Context, body StartGitHubConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*StartGitHubConnectionResponse, error) {
+	rsp, err := c.StartGitHubConnection(ctx, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -22179,9 +22437,20 @@ func (c *ClientWithResponses) StartGitHubConnectionWithResponse(ctx context.Cont
 //
 // Checks `state` (single use, ten minutes), exchanges `code` with the
 // PKCE verifier, reads the account's login, stores the token pair
-// encrypted, and redirects the browser to `/setup`. Anything that goes
-// wrong stores nothing and redirects to `/setup?error=<code>`
-// (`SetupErrorCode`).
+// encrypted, and redirects the browser to the page the sign-in was
+// started from. Anything that goes wrong stores nothing and redirects
+// there with an error code.
+//
+// Where the browser goes was fixed when the sign-in started
+// (`returnTo`), held by the server with `state`; nothing in this request
+// can change it. A sign-in started for `setup` goes to `/setup`, or
+// `/setup?error=<code>`. One started for `settings` goes to
+// `/settings.html#connections`, or
+// `/settings.html?error=<code>&forge=github#connections`. `<code>` is a
+// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
+// included. When `state` is missing, unknown, used or older than ten
+// minutes (or the server restarted since), the browser goes to
+// `/setup?error=<code>`, wherever the sign-in was started.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -22202,7 +22471,9 @@ func (c *ClientWithResponses) FinishGitHubConnectionWithResponse(ctx context.Con
 // ID is stored as an installation only when it is in the connected
 // user's own `GET /user/installations`, read with the linked account's
 // token. Otherwise nothing is stored. Redirects to `/setup`, with
-// `?error=<code>` when nothing was stored. An owner who may not install
+// `?error=<code>` when nothing was stored, also when the install was
+// started from Settings: this redirect carries no `state` that
+// `returnTo` could be held with. An owner who may not install
 // the App sends a request to the organisation's owners instead, and
 // GitHub then sends the browser here with `setup_action=request` and no
 // `installation_id`: that redirects to `/setup?install=requested`.
