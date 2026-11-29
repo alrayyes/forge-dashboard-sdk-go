@@ -5610,12 +5610,15 @@ type ClientInterface interface {
 
 	// DisconnectForgejo Unlink the Forgejo account
 	//
-	// Deletes the stored token pair. Forgejo has no token revocation
-	// endpoint, so the grant stays at the instance until it is removed under
-	// Settings, Applications, Authorized OAuth2 Applications. When a pasted
-	// Forgejo token is saved, the instance URL and account name stay and the
-	// dashboard goes back to that token; otherwise both are cleared. Passkey
-	// sign-in is unaffected.
+	// Removes everything saved for Forgejo: the token pair, the client ID, a
+	// pasted token, the account name and the instance address. There is no
+	// fallback, and it works with or without a sign-in. The dashboard stops
+	// reading Forgejo at once, and a pending sign-in can no longer finish.
+	// GitHub, the webhook token and secret, and the choices made per
+	// repository stay. Forgejo has no token revocation endpoint, so the grant
+	// stays at the instance until it is removed under Settings, Applications,
+	// Authorized OAuth2 Applications. Webhooks registered there stay too.
+	// Passkey sign-in is unaffected.
 	//
 	// Corresponds with DELETE /api/v1/connections/forgejo (the `DisconnectForgejo` operationId).
 	DisconnectForgejo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5703,20 +5706,28 @@ type ClientInterface interface {
 	// `/settings.html?error=<code>&forge=forgejo#connections`. `<code>` is a
 	// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
 	// included. When `state` is missing, unknown, used or older than ten
-	// minutes (or the server restarted since), the browser goes to
-	// `/setup?error=<code>`, wherever the sign-in was started.
+	// minutes (or the server restarted, or the forge was disconnected,
+	// since), the browser goes to `/setup?error=<code>`, wherever the sign-in
+	// was started. A disconnect that lands while the code is being exchanged
+	// wins too: nothing is stored, and the browser goes to the page the
+	// sign-in was started from with `invalid_state`.
 	//
 	// Corresponds with GET /api/v1/connections/forgejo/callback (the `FinishForgejoConnection` operationId).
 	FinishForgejoConnection(ctx context.Context, params *FinishForgejoConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DisconnectGitHub Unlink the GitHub account
 	//
-	// Asks GitHub to revoke the App's grant for the linked user (the access
-	// and refresh token both stop working), then deletes the stored token
-	// pair. If GitHub is unreachable or refuses, the pair is deleted anyway
-	// and the answer is 200 with `revoked: false`; nothing is retried. Nothing
-	// else changes: a saved personal access token, the GitHub App
-	// installation and the other settings stay. Passkey sign-in is unaffected.
+	// Asks GitHub to revoke the App's grant for the linked user, if there is
+	// one (the access and refresh token both stop working), then removes
+	// everything saved for GitHub: the token pair, every GitHub App
+	// installation, a personal access token and the username. There is no
+	// fallback, and it works with or without a sign-in. The dashboard stops
+	// reading GitHub at once, and a pending sign-in can no longer finish. If
+	// GitHub is unreachable or refuses the revocation, everything is removed
+	// all the same and the answer is 200 with `revoked: false`; nothing is
+	// retried. Forgejo, the webhook token and secret, and the choices made per
+	// repository stay. The App stays installed on GitHub and webhooks
+	// registered there stay too. Passkey sign-in is unaffected.
 	//
 	// Corresponds with DELETE /api/v1/connections/github (the `DisconnectGitHub` operationId).
 	DisconnectGitHub(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5779,8 +5790,11 @@ type ClientInterface interface {
 	// `/settings.html?error=<code>&forge=github#connections`. `<code>` is a
 	// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
 	// included. When `state` is missing, unknown, used or older than ten
-	// minutes (or the server restarted since), the browser goes to
-	// `/setup?error=<code>`, wherever the sign-in was started.
+	// minutes (or the server restarted, or the forge was disconnected,
+	// since), the browser goes to `/setup?error=<code>`, wherever the sign-in
+	// was started. A disconnect that lands while the code is being exchanged
+	// wins too: nothing is stored, and the browser goes to the page the
+	// sign-in was started from with `invalid_state`.
 	//
 	// Corresponds with GET /api/v1/connections/github/callback (the `FinishGitHubConnection` operationId).
 	FinishGitHubConnection(ctx context.Context, params *FinishGitHubConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5792,7 +5806,8 @@ type ClientInterface interface {
 	// `installation_id` and `setup_action`. The redirect is not trusted: the
 	// ID is stored as an installation only when it is in the connected
 	// user's own `GET /user/installations`, read with the linked account's
-	// token. Otherwise nothing is stored. Redirects to `/setup`, with
+	// token. Otherwise nothing is stored, and neither is it when GitHub is
+	// disconnected while it is being checked. Redirects to `/setup`, with
 	// `?error=<code>` when nothing was stored, also when the install was
 	// started from Settings: this redirect carries no `state` that
 	// `returnTo` could be held with. An owner who may not install
@@ -8153,12 +8168,15 @@ func (c *Client) GetCheckLog(ctx context.Context, params *GetCheckLogParams, req
 
 // DisconnectForgejo Unlink the Forgejo account
 //
-// Deletes the stored token pair. Forgejo has no token revocation
-// endpoint, so the grant stays at the instance until it is removed under
-// Settings, Applications, Authorized OAuth2 Applications. When a pasted
-// Forgejo token is saved, the instance URL and account name stay and the
-// dashboard goes back to that token; otherwise both are cleared. Passkey
-// sign-in is unaffected.
+// Removes everything saved for Forgejo: the token pair, the client ID, a
+// pasted token, the account name and the instance address. There is no
+// fallback, and it works with or without a sign-in. The dashboard stops
+// reading Forgejo at once, and a pending sign-in can no longer finish.
+// GitHub, the webhook token and secret, and the choices made per
+// repository stay. Forgejo has no token revocation endpoint, so the grant
+// stays at the instance until it is removed under Settings, Applications,
+// Authorized OAuth2 Applications. Webhooks registered there stay too.
+// Passkey sign-in is unaffected.
 //
 // Corresponds with DELETE /api/v1/connections/forgejo (the `DisconnectForgejo` operationId).
 func (c *Client) DisconnectForgejo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8276,8 +8294,11 @@ func (c *Client) StartForgejoConnection(ctx context.Context, body StartForgejoCo
 // `/settings.html?error=<code>&forge=forgejo#connections`. `<code>` is a
 // `SetupErrorCode`. Every answer uses up the `state`, a denied consent
 // included. When `state` is missing, unknown, used or older than ten
-// minutes (or the server restarted since), the browser goes to
-// `/setup?error=<code>`, wherever the sign-in was started.
+// minutes (or the server restarted, or the forge was disconnected,
+// since), the browser goes to `/setup?error=<code>`, wherever the sign-in
+// was started. A disconnect that lands while the code is being exchanged
+// wins too: nothing is stored, and the browser goes to the page the
+// sign-in was started from with `invalid_state`.
 //
 // Corresponds with GET /api/v1/connections/forgejo/callback (the `FinishForgejoConnection` operationId).
 func (c *Client) FinishForgejoConnection(ctx context.Context, params *FinishForgejoConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8294,12 +8315,17 @@ func (c *Client) FinishForgejoConnection(ctx context.Context, params *FinishForg
 
 // DisconnectGitHub Unlink the GitHub account
 //
-// Asks GitHub to revoke the App's grant for the linked user (the access
-// and refresh token both stop working), then deletes the stored token
-// pair. If GitHub is unreachable or refuses, the pair is deleted anyway
-// and the answer is 200 with `revoked: false`; nothing is retried. Nothing
-// else changes: a saved personal access token, the GitHub App
-// installation and the other settings stay. Passkey sign-in is unaffected.
+// Asks GitHub to revoke the App's grant for the linked user, if there is
+// one (the access and refresh token both stop working), then removes
+// everything saved for GitHub: the token pair, every GitHub App
+// installation, a personal access token and the username. There is no
+// fallback, and it works with or without a sign-in. The dashboard stops
+// reading GitHub at once, and a pending sign-in can no longer finish. If
+// GitHub is unreachable or refuses the revocation, everything is removed
+// all the same and the answer is 200 with `revoked: false`; nothing is
+// retried. Forgejo, the webhook token and secret, and the choices made per
+// repository stay. The App stays installed on GitHub and webhooks
+// registered there stay too. Passkey sign-in is unaffected.
 //
 // Corresponds with DELETE /api/v1/connections/github (the `DisconnectGitHub` operationId).
 func (c *Client) DisconnectGitHub(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8392,8 +8418,11 @@ func (c *Client) StartGitHubConnection(ctx context.Context, body StartGitHubConn
 // `/settings.html?error=<code>&forge=github#connections`. `<code>` is a
 // `SetupErrorCode`. Every answer uses up the `state`, a denied consent
 // included. When `state` is missing, unknown, used or older than ten
-// minutes (or the server restarted since), the browser goes to
-// `/setup?error=<code>`, wherever the sign-in was started.
+// minutes (or the server restarted, or the forge was disconnected,
+// since), the browser goes to `/setup?error=<code>`, wherever the sign-in
+// was started. A disconnect that lands while the code is being exchanged
+// wins too: nothing is stored, and the browser goes to the page the
+// sign-in was started from with `invalid_state`.
 //
 // Corresponds with GET /api/v1/connections/github/callback (the `FinishGitHubConnection` operationId).
 func (c *Client) FinishGitHubConnection(ctx context.Context, params *FinishGitHubConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8415,7 +8444,8 @@ func (c *Client) FinishGitHubConnection(ctx context.Context, params *FinishGitHu
 // `installation_id` and `setup_action`. The redirect is not trusted: the
 // ID is stored as an installation only when it is in the connected
 // user's own `GET /user/installations`, read with the linked account's
-// token. Otherwise nothing is stored. Redirects to `/setup`, with
+// token. Otherwise nothing is stored, and neither is it when GitHub is
+// disconnected while it is being checked. Redirects to `/setup`, with
 // `?error=<code>` when nothing was stored, also when the install was
 // started from Settings: this redirect carries no `state` that
 // `returnTo` could be held with. An owner who may not install
@@ -14970,12 +15000,15 @@ type ClientWithResponsesInterface interface {
 
 	// DisconnectForgejoWithResponse Unlink the Forgejo account
 	//
-	// Deletes the stored token pair. Forgejo has no token revocation
-	// endpoint, so the grant stays at the instance until it is removed under
-	// Settings, Applications, Authorized OAuth2 Applications. When a pasted
-	// Forgejo token is saved, the instance URL and account name stay and the
-	// dashboard goes back to that token; otherwise both are cleared. Passkey
-	// sign-in is unaffected.
+	// Removes everything saved for Forgejo: the token pair, the client ID, a
+	// pasted token, the account name and the instance address. There is no
+	// fallback, and it works with or without a sign-in. The dashboard stops
+	// reading Forgejo at once, and a pending sign-in can no longer finish.
+	// GitHub, the webhook token and secret, and the choices made per
+	// repository stay. Forgejo has no token revocation endpoint, so the grant
+	// stays at the instance until it is removed under Settings, Applications,
+	// Authorized OAuth2 Applications. Webhooks registered there stay too.
+	// Passkey sign-in is unaffected.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -15065,8 +15098,11 @@ type ClientWithResponsesInterface interface {
 	// `/settings.html?error=<code>&forge=forgejo#connections`. `<code>` is a
 	// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
 	// included. When `state` is missing, unknown, used or older than ten
-	// minutes (or the server restarted since), the browser goes to
-	// `/setup?error=<code>`, wherever the sign-in was started.
+	// minutes (or the server restarted, or the forge was disconnected,
+	// since), the browser goes to `/setup?error=<code>`, wherever the sign-in
+	// was started. A disconnect that lands while the code is being exchanged
+	// wins too: nothing is stored, and the browser goes to the page the
+	// sign-in was started from with `invalid_state`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -15075,12 +15111,17 @@ type ClientWithResponsesInterface interface {
 
 	// DisconnectGitHubWithResponse Unlink the GitHub account
 	//
-	// Asks GitHub to revoke the App's grant for the linked user (the access
-	// and refresh token both stop working), then deletes the stored token
-	// pair. If GitHub is unreachable or refuses, the pair is deleted anyway
-	// and the answer is 200 with `revoked: false`; nothing is retried. Nothing
-	// else changes: a saved personal access token, the GitHub App
-	// installation and the other settings stay. Passkey sign-in is unaffected.
+	// Asks GitHub to revoke the App's grant for the linked user, if there is
+	// one (the access and refresh token both stop working), then removes
+	// everything saved for GitHub: the token pair, every GitHub App
+	// installation, a personal access token and the username. There is no
+	// fallback, and it works with or without a sign-in. The dashboard stops
+	// reading GitHub at once, and a pending sign-in can no longer finish. If
+	// GitHub is unreachable or refuses the revocation, everything is removed
+	// all the same and the answer is 200 with `revoked: false`; nothing is
+	// retried. Forgejo, the webhook token and secret, and the choices made per
+	// repository stay. The App stays installed on GitHub and webhooks
+	// registered there stay too. Passkey sign-in is unaffected.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -15145,8 +15186,11 @@ type ClientWithResponsesInterface interface {
 	// `/settings.html?error=<code>&forge=github#connections`. `<code>` is a
 	// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
 	// included. When `state` is missing, unknown, used or older than ten
-	// minutes (or the server restarted since), the browser goes to
-	// `/setup?error=<code>`, wherever the sign-in was started.
+	// minutes (or the server restarted, or the forge was disconnected,
+	// since), the browser goes to `/setup?error=<code>`, wherever the sign-in
+	// was started. A disconnect that lands while the code is being exchanged
+	// wins too: nothing is stored, and the browser goes to the page the
+	// sign-in was started from with `invalid_state`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -15160,7 +15204,8 @@ type ClientWithResponsesInterface interface {
 	// `installation_id` and `setup_action`. The redirect is not trusted: the
 	// ID is stored as an installation only when it is in the connected
 	// user's own `GET /user/installations`, read with the linked account's
-	// token. Otherwise nothing is stored. Redirects to `/setup`, with
+	// token. Otherwise nothing is stored, and neither is it when GitHub is
+	// disconnected while it is being checked. Redirects to `/setup`, with
 	// `?error=<code>` when nothing was stored, also when the install was
 	// started from Settings: this redirect carries no `state` that
 	// `returnTo` could be held with. An owner who may not install
@@ -22232,12 +22277,15 @@ func (c *ClientWithResponses) GetCheckLogWithResponse(ctx context.Context, param
 
 // DisconnectForgejoWithResponse Unlink the Forgejo account
 //
-// Deletes the stored token pair. Forgejo has no token revocation
-// endpoint, so the grant stays at the instance until it is removed under
-// Settings, Applications, Authorized OAuth2 Applications. When a pasted
-// Forgejo token is saved, the instance URL and account name stay and the
-// dashboard goes back to that token; otherwise both are cleared. Passkey
-// sign-in is unaffected.
+// Removes everything saved for Forgejo: the token pair, the client ID, a
+// pasted token, the account name and the instance address. There is no
+// fallback, and it works with or without a sign-in. The dashboard stops
+// reading Forgejo at once, and a pending sign-in can no longer finish.
+// GitHub, the webhook token and secret, and the choices made per
+// repository stay. Forgejo has no token revocation endpoint, so the grant
+// stays at the instance until it is removed under Settings, Applications,
+// Authorized OAuth2 Applications. Webhooks registered there stay too.
+// Passkey sign-in is unaffected.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -22345,8 +22393,11 @@ func (c *ClientWithResponses) StartForgejoConnectionWithResponse(ctx context.Con
 // `/settings.html?error=<code>&forge=forgejo#connections`. `<code>` is a
 // `SetupErrorCode`. Every answer uses up the `state`, a denied consent
 // included. When `state` is missing, unknown, used or older than ten
-// minutes (or the server restarted since), the browser goes to
-// `/setup?error=<code>`, wherever the sign-in was started.
+// minutes (or the server restarted, or the forge was disconnected,
+// since), the browser goes to `/setup?error=<code>`, wherever the sign-in
+// was started. A disconnect that lands while the code is being exchanged
+// wins too: nothing is stored, and the browser goes to the page the
+// sign-in was started from with `invalid_state`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -22361,12 +22412,17 @@ func (c *ClientWithResponses) FinishForgejoConnectionWithResponse(ctx context.Co
 
 // DisconnectGitHubWithResponse Unlink the GitHub account
 //
-// Asks GitHub to revoke the App's grant for the linked user (the access
-// and refresh token both stop working), then deletes the stored token
-// pair. If GitHub is unreachable or refuses, the pair is deleted anyway
-// and the answer is 200 with `revoked: false`; nothing is retried. Nothing
-// else changes: a saved personal access token, the GitHub App
-// installation and the other settings stay. Passkey sign-in is unaffected.
+// Asks GitHub to revoke the App's grant for the linked user, if there is
+// one (the access and refresh token both stop working), then removes
+// everything saved for GitHub: the token pair, every GitHub App
+// installation, a personal access token and the username. There is no
+// fallback, and it works with or without a sign-in. The dashboard stops
+// reading GitHub at once, and a pending sign-in can no longer finish. If
+// GitHub is unreachable or refuses the revocation, everything is removed
+// all the same and the answer is 200 with `revoked: false`; nothing is
+// retried. Forgejo, the webhook token and secret, and the choices made per
+// repository stay. The App stays installed on GitHub and webhooks
+// registered there stay too. Passkey sign-in is unaffected.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -22449,8 +22505,11 @@ func (c *ClientWithResponses) StartGitHubConnectionWithResponse(ctx context.Cont
 // `/settings.html?error=<code>&forge=github#connections`. `<code>` is a
 // `SetupErrorCode`. Every answer uses up the `state`, a denied consent
 // included. When `state` is missing, unknown, used or older than ten
-// minutes (or the server restarted since), the browser goes to
-// `/setup?error=<code>`, wherever the sign-in was started.
+// minutes (or the server restarted, or the forge was disconnected,
+// since), the browser goes to `/setup?error=<code>`, wherever the sign-in
+// was started. A disconnect that lands while the code is being exchanged
+// wins too: nothing is stored, and the browser goes to the page the
+// sign-in was started from with `invalid_state`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -22470,7 +22529,8 @@ func (c *ClientWithResponses) FinishGitHubConnectionWithResponse(ctx context.Con
 // `installation_id` and `setup_action`. The redirect is not trusted: the
 // ID is stored as an installation only when it is in the connected
 // user's own `GET /user/installations`, read with the linked account's
-// token. Otherwise nothing is stored. Redirects to `/setup`, with
+// token. Otherwise nothing is stored, and neither is it when GitHub is
+// disconnected while it is being checked. Redirects to `/setup`, with
 // `?error=<code>` when nothing was stored, also when the install was
 // started from Settings: this redirect carries no `state` that
 // `returnTo` could be held with. An owner who may not install
