@@ -6885,9 +6885,11 @@ type ClientInterface interface {
 	// Forgejo's runs are found by the head commit instead. A failed check
 	// that isn't an Actions job (a third-party check, a legacy status, an
 	// external CI) can't be rerun here and is skipped. On Forgejo the
-	// jobs of each failed run are listed and each failed job is rerun
-	// by itself; Forgejo restarts the jobs that need it, so a job that
-	// passed but waits on a failed one goes again too. Forgejo
+	// jobs of each failed or cancelled run that can still count are listed
+	// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
+	// because another of its jobs was. A cancelled job isn't asked for.
+	// Forgejo restarts the jobs that need a rerun one, so a job that passed
+	// or was cancelled but waits on a failed one goes again too. Forgejo
 	// gained the rerun routes in version 17; an older instance answers 409
 	// with a plain sentence and sends no rerun request to the forge (the
 	// version is checked before the pull request or its runs are looked up),
@@ -6935,9 +6937,11 @@ type ClientInterface interface {
 	// Forgejo's runs are found by the head commit instead. A failed check
 	// that isn't an Actions job (a third-party check, a legacy status, an
 	// external CI) can't be rerun here and is skipped. On Forgejo the
-	// jobs of each failed run are listed and each failed job is rerun
-	// by itself; Forgejo restarts the jobs that need it, so a job that
-	// passed but waits on a failed one goes again too. Forgejo
+	// jobs of each failed or cancelled run that can still count are listed
+	// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
+	// because another of its jobs was. A cancelled job isn't asked for.
+	// Forgejo restarts the jobs that need a rerun one, so a job that passed
+	// or was cancelled but waits on a failed one goes again too. Forgejo
 	// gained the rerun routes in version 17; an older instance answers 409
 	// with a plain sentence and sends no rerun request to the forge (the
 	// version is checked before the pull request or its runs are looked up),
@@ -6975,8 +6979,8 @@ type ClientInterface interface {
 	//
 	// Reads what POST /api/v1/pull-requests/rerun-checks reads and restarts
 	// nothing: on GitHub the failed check runs on the head commit, each mapped
-	// to its workflow run; on Forgejo the failed Actions runs on the head
-	// commit, after the same version check. The bulk "Rerun failed checks"
+	// to its workflow run; on Forgejo the Actions runs on the head
+	// commit and the jobs of the cancelled ones that can still count, after the same version check. The bulk "Rerun failed checks"
 	// control asks it for each failing row, to sort them before it sends a
 	// request.
 	//
@@ -9933,9 +9937,11 @@ func (c *Client) ReopenPullRequest(ctx context.Context, body ReopenPullRequestJS
 // Forgejo's runs are found by the head commit instead. A failed check
 // that isn't an Actions job (a third-party check, a legacy status, an
 // external CI) can't be rerun here and is skipped. On Forgejo the
-// jobs of each failed run are listed and each failed job is rerun
-// by itself; Forgejo restarts the jobs that need it, so a job that
-// passed but waits on a failed one goes again too. Forgejo
+// jobs of each failed or cancelled run that can still count are listed
+// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
+// because another of its jobs was. A cancelled job isn't asked for.
+// Forgejo restarts the jobs that need a rerun one, so a job that passed
+// or was cancelled but waits on a failed one goes again too. Forgejo
 // gained the rerun routes in version 17; an older instance answers 409
 // with a plain sentence and sends no rerun request to the forge (the
 // version is checked before the pull request or its runs are looked up),
@@ -9993,9 +9999,11 @@ func (c *Client) RerunPullRequestChecksWithBody(ctx context.Context, contentType
 // Forgejo's runs are found by the head commit instead. A failed check
 // that isn't an Actions job (a third-party check, a legacy status, an
 // external CI) can't be rerun here and is skipped. On Forgejo the
-// jobs of each failed run are listed and each failed job is rerun
-// by itself; Forgejo restarts the jobs that need it, so a job that
-// passed but waits on a failed one goes again too. Forgejo
+// jobs of each failed or cancelled run that can still count are listed
+// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
+// because another of its jobs was. A cancelled job isn't asked for.
+// Forgejo restarts the jobs that need a rerun one, so a job that passed
+// or was cancelled but waits on a failed one goes again too. Forgejo
 // gained the rerun routes in version 17; an older instance answers 409
 // with a plain sentence and sends no rerun request to the forge (the
 // version is checked before the pull request or its runs are looked up),
@@ -10043,8 +10051,8 @@ func (c *Client) RerunPullRequestChecks(ctx context.Context, body RerunPullReque
 //
 // Reads what POST /api/v1/pull-requests/rerun-checks reads and restarts
 // nothing: on GitHub the failed check runs on the head commit, each mapped
-// to its workflow run; on Forgejo the failed Actions runs on the head
-// commit, after the same version check. The bulk "Rerun failed checks"
+// to its workflow run; on Forgejo the Actions runs on the head
+// commit and the jobs of the cancelled ones that can still count, after the same version check. The bulk "Rerun failed checks"
 // control asks it for each failing row, to sort them before it sends a
 // request.
 //
@@ -16301,9 +16309,11 @@ type ClientWithResponsesInterface interface {
 	// Forgejo's runs are found by the head commit instead. A failed check
 	// that isn't an Actions job (a third-party check, a legacy status, an
 	// external CI) can't be rerun here and is skipped. On Forgejo the
-	// jobs of each failed run are listed and each failed job is rerun
-	// by itself; Forgejo restarts the jobs that need it, so a job that
-	// passed but waits on a failed one goes again too. Forgejo
+	// jobs of each failed or cancelled run that can still count are listed
+	// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
+	// because another of its jobs was. A cancelled job isn't asked for.
+	// Forgejo restarts the jobs that need a rerun one, so a job that passed
+	// or was cancelled but waits on a failed one goes again too. Forgejo
 	// gained the rerun routes in version 17; an older instance answers 409
 	// with a plain sentence and sends no rerun request to the forge (the
 	// version is checked before the pull request or its runs are looked up),
@@ -16351,9 +16361,11 @@ type ClientWithResponsesInterface interface {
 	// Forgejo's runs are found by the head commit instead. A failed check
 	// that isn't an Actions job (a third-party check, a legacy status, an
 	// external CI) can't be rerun here and is skipped. On Forgejo the
-	// jobs of each failed run are listed and each failed job is rerun
-	// by itself; Forgejo restarts the jobs that need it, so a job that
-	// passed but waits on a failed one goes again too. Forgejo
+	// jobs of each failed or cancelled run that can still count are listed
+	// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
+	// because another of its jobs was. A cancelled job isn't asked for.
+	// Forgejo restarts the jobs that need a rerun one, so a job that passed
+	// or was cancelled but waits on a failed one goes again too. Forgejo
 	// gained the rerun routes in version 17; an older instance answers 409
 	// with a plain sentence and sends no rerun request to the forge (the
 	// version is checked before the pull request or its runs are looked up),
@@ -16391,8 +16403,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Reads what POST /api/v1/pull-requests/rerun-checks reads and restarts
 	// nothing: on GitHub the failed check runs on the head commit, each mapped
-	// to its workflow run; on Forgejo the failed Actions runs on the head
-	// commit, after the same version check. The bulk "Rerun failed checks"
+	// to its workflow run; on Forgejo the Actions runs on the head
+	// commit and the jobs of the cancelled ones that can still count, after the same version check. The bulk "Rerun failed checks"
 	// control asks it for each failing row, to sort them before it sends a
 	// request.
 	//
@@ -23872,9 +23884,11 @@ func (c *ClientWithResponses) ReopenPullRequestWithResponse(ctx context.Context,
 // Forgejo's runs are found by the head commit instead. A failed check
 // that isn't an Actions job (a third-party check, a legacy status, an
 // external CI) can't be rerun here and is skipped. On Forgejo the
-// jobs of each failed run are listed and each failed job is rerun
-// by itself; Forgejo restarts the jobs that need it, so a job that
-// passed but waits on a failed one goes again too. Forgejo
+// jobs of each failed or cancelled run that can still count are listed
+// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
+// because another of its jobs was. A cancelled job isn't asked for.
+// Forgejo restarts the jobs that need a rerun one, so a job that passed
+// or was cancelled but waits on a failed one goes again too. Forgejo
 // gained the rerun routes in version 17; an older instance answers 409
 // with a plain sentence and sends no rerun request to the forge (the
 // version is checked before the pull request or its runs are looked up),
@@ -23928,9 +23942,11 @@ func (c *ClientWithResponses) RerunPullRequestChecksWithBodyWithResponse(ctx con
 // Forgejo's runs are found by the head commit instead. A failed check
 // that isn't an Actions job (a third-party check, a legacy status, an
 // external CI) can't be rerun here and is skipped. On Forgejo the
-// jobs of each failed run are listed and each failed job is rerun
-// by itself; Forgejo restarts the jobs that need it, so a job that
-// passed but waits on a failed one goes again too. Forgejo
+// jobs of each failed or cancelled run that can still count are listed
+// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
+// because another of its jobs was. A cancelled job isn't asked for.
+// Forgejo restarts the jobs that need a rerun one, so a job that passed
+// or was cancelled but waits on a failed one goes again too. Forgejo
 // gained the rerun routes in version 17; an older instance answers 409
 // with a plain sentence and sends no rerun request to the forge (the
 // version is checked before the pull request or its runs are looked up),
@@ -23974,8 +23990,8 @@ func (c *ClientWithResponses) RerunPullRequestChecksWithResponse(ctx context.Con
 //
 // Reads what POST /api/v1/pull-requests/rerun-checks reads and restarts
 // nothing: on GitHub the failed check runs on the head commit, each mapped
-// to its workflow run; on Forgejo the failed Actions runs on the head
-// commit, after the same version check. The bulk "Rerun failed checks"
+// to its workflow run; on Forgejo the Actions runs on the head
+// commit and the jobs of the cancelled ones that can still count, after the same version check. The bulk "Rerun failed checks"
 // control asks it for each failing row, to sort them before it sends a
 // request.
 //
