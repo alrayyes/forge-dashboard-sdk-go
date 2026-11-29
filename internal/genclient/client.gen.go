@@ -4756,8 +4756,9 @@ type StackRef struct {
 type StartForgejoConnectionRequest struct {
 	// ClientId The Client ID of a public OAuth client (Confidential client unticked,
 	// PKCE, no secret) the owner created on their own Forgejo. Required
-	// when the server has no Forgejo OAuth client configured. The id is
-	// public, and is kept so refreshes can name it.
+	// when the server has no Forgejo OAuth client configured, except
+	// when signing in again to the connected instance, which reuses the
+	// stored one. The id is public, and is kept so refreshes can name it.
 	ClientId    *string `json:"clientId,omitempty"`
 	InstanceUrl string  `json:"instanceUrl"`
 }
@@ -5582,16 +5583,26 @@ type ClientInterface interface {
 	// Begins the authorization code flow with PKCE (RFC 9700) against the
 	// given Forgejo instance and returns the instance's consent page URL.
 	// The browser goes there; Forgejo sends it back to
-	// `GET /api/v1/connections/forgejo/callback`. Fails with 409 when an
-	// instance is already connected: the instance is locked until
-	// `DELETE /api/v1/connections/forgejo`, and `PUT /api/v1/settings`
-	// refuses to change `forgejoUrl` meanwhile. Replaces pasting a Forgejo
-	// token. The owner creates a public OAuth client on their own instance
+	// `GET /api/v1/connections/forgejo/callback`. With an account already
+	// connected, this signs in over that link, with no disconnect first. The
+	// existing link stays as it is until the callback has stored the new one,
+	// so an attempt that is denied, abandoned or fails changes nothing here.
+	// Forgejo is another matter: by default it retires a client's refresh
+	// token when it issues that client a new one, so an attempt that fails
+	// after the consent was approved can leave the old link working only
+	// until its access token expires. Sign in again then.
+	// An attempt may name another instance, and the link moves there when it
+	// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+	// while an account is connected. Replaces pasting a Forgejo token. The
+	// owner creates a public OAuth client on their own instance
 	// and names its Client ID in `clientId`: no secret, PKCE only, scopes
 	// asked for explicitly (`SetupForgejo.scopes`). A server that has
 	// `FORGEJO_OAUTH_CLIENT_ID` and `FORGEJO_OAUTH_CLIENT_SECRET` set uses
 	// that client when `clientId` is omitted; see
-	// `SettingsResponse.forgejoOAuthConfigured`.
+	// `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
+	// made with a `clientId` and `instanceUrl` is that link's instance,
+	// omitting `clientId` reuses the stored one. It is never reused for
+	// another instance.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5603,16 +5614,26 @@ type ClientInterface interface {
 	// Begins the authorization code flow with PKCE (RFC 9700) against the
 	// given Forgejo instance and returns the instance's consent page URL.
 	// The browser goes there; Forgejo sends it back to
-	// `GET /api/v1/connections/forgejo/callback`. Fails with 409 when an
-	// instance is already connected: the instance is locked until
-	// `DELETE /api/v1/connections/forgejo`, and `PUT /api/v1/settings`
-	// refuses to change `forgejoUrl` meanwhile. Replaces pasting a Forgejo
-	// token. The owner creates a public OAuth client on their own instance
+	// `GET /api/v1/connections/forgejo/callback`. With an account already
+	// connected, this signs in over that link, with no disconnect first. The
+	// existing link stays as it is until the callback has stored the new one,
+	// so an attempt that is denied, abandoned or fails changes nothing here.
+	// Forgejo is another matter: by default it retires a client's refresh
+	// token when it issues that client a new one, so an attempt that fails
+	// after the consent was approved can leave the old link working only
+	// until its access token expires. Sign in again then.
+	// An attempt may name another instance, and the link moves there when it
+	// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+	// while an account is connected. Replaces pasting a Forgejo token. The
+	// owner creates a public OAuth client on their own instance
 	// and names its Client ID in `clientId`: no secret, PKCE only, scopes
 	// asked for explicitly (`SetupForgejo.scopes`). A server that has
 	// `FORGEJO_OAUTH_CLIENT_ID` and `FORGEJO_OAUTH_CLIENT_SECRET` set uses
 	// that client when `clientId` is omitted; see
-	// `SettingsResponse.forgejoOAuthConfigured`.
+	// `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
+	// made with a `clientId` and `instanceUrl` is that link's instance,
+	// omitting `clientId` reuses the stored one. It is never reused for
+	// another instance.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5623,7 +5644,9 @@ type ClientInterface interface {
 	//
 	// Checks `state` (single use, ten minutes), exchanges `code` with the
 	// PKCE verifier, stores the token pair encrypted, and redirects the
-	// browser to `/setup`. Anything that goes wrong stores nothing and
+	// browser to `/setup`. A new link replaces any earlier one, together with
+	// its client ID and the saved instance and account name, in one write.
+	// Anything that goes wrong stores nothing and
 	// redirects to `/setup?error=<code>` (`SetupErrorCode`): the person is
 	// in a browser tab, and a JSON body would be a dead end. The forge's own
 	// error text is never echoed.
@@ -5649,9 +5672,12 @@ type ClientInterface interface {
 	// returns GitHub's consent page URL. The browser goes there; GitHub sends
 	// it back to `GET /api/v1/connections/github/callback`. The token is a
 	// user-to-server token: it expires and its refresh token rotates, and its
-	// reach is whatever the App and the account's installations allow. Fails
-	// with 409 when an account is already connected. Needs
-	// `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET` on the server; see
+	// reach is whatever the App and the account's installations allow. With
+	// an account already connected, this signs in over that link, with no
+	// disconnect first. The existing link stays until the callback has stored
+	// the new one, so an attempt that is denied, abandoned or fails changes
+	// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
+	// `GITHUB_APP_CLIENT_SECRET` on the server; see
 	// `SettingsResponse.githubOAuthConfigured`.
 	//
 	// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
@@ -8059,16 +8085,26 @@ func (c *Client) DisconnectForgejo(ctx context.Context, reqEditors ...RequestEdi
 // Begins the authorization code flow with PKCE (RFC 9700) against the
 // given Forgejo instance and returns the instance's consent page URL.
 // The browser goes there; Forgejo sends it back to
-// `GET /api/v1/connections/forgejo/callback`. Fails with 409 when an
-// instance is already connected: the instance is locked until
-// `DELETE /api/v1/connections/forgejo`, and `PUT /api/v1/settings`
-// refuses to change `forgejoUrl` meanwhile. Replaces pasting a Forgejo
-// token. The owner creates a public OAuth client on their own instance
+// `GET /api/v1/connections/forgejo/callback`. With an account already
+// connected, this signs in over that link, with no disconnect first. The
+// existing link stays as it is until the callback has stored the new one,
+// so an attempt that is denied, abandoned or fails changes nothing here.
+// Forgejo is another matter: by default it retires a client's refresh
+// token when it issues that client a new one, so an attempt that fails
+// after the consent was approved can leave the old link working only
+// until its access token expires. Sign in again then.
+// An attempt may name another instance, and the link moves there when it
+// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+// while an account is connected. Replaces pasting a Forgejo token. The
+// owner creates a public OAuth client on their own instance
 // and names its Client ID in `clientId`: no secret, PKCE only, scopes
 // asked for explicitly (`SetupForgejo.scopes`). A server that has
 // `FORGEJO_OAUTH_CLIENT_ID` and `FORGEJO_OAUTH_CLIENT_SECRET` set uses
 // that client when `clientId` is omitted; see
-// `SettingsResponse.forgejoOAuthConfigured`.
+// `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
+// made with a `clientId` and `instanceUrl` is that link's instance,
+// omitting `clientId` reuses the stored one. It is never reused for
+// another instance.
 //
 // Takes any type of body and a specified content type.
 //
@@ -8090,16 +8126,26 @@ func (c *Client) StartForgejoConnectionWithBody(ctx context.Context, contentType
 // Begins the authorization code flow with PKCE (RFC 9700) against the
 // given Forgejo instance and returns the instance's consent page URL.
 // The browser goes there; Forgejo sends it back to
-// `GET /api/v1/connections/forgejo/callback`. Fails with 409 when an
-// instance is already connected: the instance is locked until
-// `DELETE /api/v1/connections/forgejo`, and `PUT /api/v1/settings`
-// refuses to change `forgejoUrl` meanwhile. Replaces pasting a Forgejo
-// token. The owner creates a public OAuth client on their own instance
+// `GET /api/v1/connections/forgejo/callback`. With an account already
+// connected, this signs in over that link, with no disconnect first. The
+// existing link stays as it is until the callback has stored the new one,
+// so an attempt that is denied, abandoned or fails changes nothing here.
+// Forgejo is another matter: by default it retires a client's refresh
+// token when it issues that client a new one, so an attempt that fails
+// after the consent was approved can leave the old link working only
+// until its access token expires. Sign in again then.
+// An attempt may name another instance, and the link moves there when it
+// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+// while an account is connected. Replaces pasting a Forgejo token. The
+// owner creates a public OAuth client on their own instance
 // and names its Client ID in `clientId`: no secret, PKCE only, scopes
 // asked for explicitly (`SetupForgejo.scopes`). A server that has
 // `FORGEJO_OAUTH_CLIENT_ID` and `FORGEJO_OAUTH_CLIENT_SECRET` set uses
 // that client when `clientId` is omitted; see
-// `SettingsResponse.forgejoOAuthConfigured`.
+// `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
+// made with a `clientId` and `instanceUrl` is that link's instance,
+// omitting `clientId` reuses the stored one. It is never reused for
+// another instance.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -8120,7 +8166,9 @@ func (c *Client) StartForgejoConnection(ctx context.Context, body StartForgejoCo
 //
 // Checks `state` (single use, ten minutes), exchanges `code` with the
 // PKCE verifier, stores the token pair encrypted, and redirects the
-// browser to `/setup`. Anything that goes wrong stores nothing and
+// browser to `/setup`. A new link replaces any earlier one, together with
+// its client ID and the saved instance and account name, in one write.
+// Anything that goes wrong stores nothing and
 // redirects to `/setup?error=<code>` (`SetupErrorCode`): the person is
 // in a browser tab, and a JSON body would be a dead end. The forge's own
 // error text is never echoed.
@@ -8166,9 +8214,12 @@ func (c *Client) DisconnectGitHub(ctx context.Context, reqEditors ...RequestEdit
 // returns GitHub's consent page URL. The browser goes there; GitHub sends
 // it back to `GET /api/v1/connections/github/callback`. The token is a
 // user-to-server token: it expires and its refresh token rotates, and its
-// reach is whatever the App and the account's installations allow. Fails
-// with 409 when an account is already connected. Needs
-// `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET` on the server; see
+// reach is whatever the App and the account's installations allow. With
+// an account already connected, this signs in over that link, with no
+// disconnect first. The existing link stays until the callback has stored
+// the new one, so an attempt that is denied, abandoned or fails changes
+// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
+// `GITHUB_APP_CLIENT_SECRET` on the server; see
 // `SettingsResponse.githubOAuthConfigured`.
 //
 // Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
@@ -14769,16 +14820,26 @@ type ClientWithResponsesInterface interface {
 	// Begins the authorization code flow with PKCE (RFC 9700) against the
 	// given Forgejo instance and returns the instance's consent page URL.
 	// The browser goes there; Forgejo sends it back to
-	// `GET /api/v1/connections/forgejo/callback`. Fails with 409 when an
-	// instance is already connected: the instance is locked until
-	// `DELETE /api/v1/connections/forgejo`, and `PUT /api/v1/settings`
-	// refuses to change `forgejoUrl` meanwhile. Replaces pasting a Forgejo
-	// token. The owner creates a public OAuth client on their own instance
+	// `GET /api/v1/connections/forgejo/callback`. With an account already
+	// connected, this signs in over that link, with no disconnect first. The
+	// existing link stays as it is until the callback has stored the new one,
+	// so an attempt that is denied, abandoned or fails changes nothing here.
+	// Forgejo is another matter: by default it retires a client's refresh
+	// token when it issues that client a new one, so an attempt that fails
+	// after the consent was approved can leave the old link working only
+	// until its access token expires. Sign in again then.
+	// An attempt may name another instance, and the link moves there when it
+	// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+	// while an account is connected. Replaces pasting a Forgejo token. The
+	// owner creates a public OAuth client on their own instance
 	// and names its Client ID in `clientId`: no secret, PKCE only, scopes
 	// asked for explicitly (`SetupForgejo.scopes`). A server that has
 	// `FORGEJO_OAUTH_CLIENT_ID` and `FORGEJO_OAUTH_CLIENT_SECRET` set uses
 	// that client when `clientId` is omitted; see
-	// `SettingsResponse.forgejoOAuthConfigured`.
+	// `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
+	// made with a `clientId` and `instanceUrl` is that link's instance,
+	// omitting `clientId` reuses the stored one. It is never reused for
+	// another instance.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14790,16 +14851,26 @@ type ClientWithResponsesInterface interface {
 	// Begins the authorization code flow with PKCE (RFC 9700) against the
 	// given Forgejo instance and returns the instance's consent page URL.
 	// The browser goes there; Forgejo sends it back to
-	// `GET /api/v1/connections/forgejo/callback`. Fails with 409 when an
-	// instance is already connected: the instance is locked until
-	// `DELETE /api/v1/connections/forgejo`, and `PUT /api/v1/settings`
-	// refuses to change `forgejoUrl` meanwhile. Replaces pasting a Forgejo
-	// token. The owner creates a public OAuth client on their own instance
+	// `GET /api/v1/connections/forgejo/callback`. With an account already
+	// connected, this signs in over that link, with no disconnect first. The
+	// existing link stays as it is until the callback has stored the new one,
+	// so an attempt that is denied, abandoned or fails changes nothing here.
+	// Forgejo is another matter: by default it retires a client's refresh
+	// token when it issues that client a new one, so an attempt that fails
+	// after the consent was approved can leave the old link working only
+	// until its access token expires. Sign in again then.
+	// An attempt may name another instance, and the link moves there when it
+	// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+	// while an account is connected. Replaces pasting a Forgejo token. The
+	// owner creates a public OAuth client on their own instance
 	// and names its Client ID in `clientId`: no secret, PKCE only, scopes
 	// asked for explicitly (`SetupForgejo.scopes`). A server that has
 	// `FORGEJO_OAUTH_CLIENT_ID` and `FORGEJO_OAUTH_CLIENT_SECRET` set uses
 	// that client when `clientId` is omitted; see
-	// `SettingsResponse.forgejoOAuthConfigured`.
+	// `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
+	// made with a `clientId` and `instanceUrl` is that link's instance,
+	// omitting `clientId` reuses the stored one. It is never reused for
+	// another instance.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14810,7 +14881,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// Checks `state` (single use, ten minutes), exchanges `code` with the
 	// PKCE verifier, stores the token pair encrypted, and redirects the
-	// browser to `/setup`. Anything that goes wrong stores nothing and
+	// browser to `/setup`. A new link replaces any earlier one, together with
+	// its client ID and the saved instance and account name, in one write.
+	// Anything that goes wrong stores nothing and
 	// redirects to `/setup?error=<code>` (`SetupErrorCode`): the person is
 	// in a browser tab, and a JSON body would be a dead end. The forge's own
 	// error text is never echoed.
@@ -14840,9 +14913,12 @@ type ClientWithResponsesInterface interface {
 	// returns GitHub's consent page URL. The browser goes there; GitHub sends
 	// it back to `GET /api/v1/connections/github/callback`. The token is a
 	// user-to-server token: it expires and its refresh token rotates, and its
-	// reach is whatever the App and the account's installations allow. Fails
-	// with 409 when an account is already connected. Needs
-	// `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET` on the server; see
+	// reach is whatever the App and the account's installations allow. With
+	// an account already connected, this signs in over that link, with no
+	// disconnect first. The existing link stays until the callback has stored
+	// the new one, so an attempt that is denied, abandoned or fails changes
+	// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
+	// `GITHUB_APP_CLIENT_SECRET` on the server; see
 	// `SettingsResponse.githubOAuthConfigured`.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -17701,8 +17777,6 @@ type StartForgejoConnectionResponse struct {
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -17718,11 +17792,6 @@ func (r StartForgejoConnectionResponse) GetJSON400() *Error {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r StartForgejoConnectionResponse) GetJSON401() *Error {
 	return r.JSON401
-}
-
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r StartForgejoConnectionResponse) GetJSON409() *Error {
-	return r.JSON409
 }
 
 // GetBody returns the raw response body bytes
@@ -17862,8 +17931,6 @@ type StartGitHubConnectionResponse struct {
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -17879,11 +17946,6 @@ func (r StartGitHubConnectionResponse) GetJSON400() *Error {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r StartGitHubConnectionResponse) GetJSON401() *Error {
 	return r.JSON401
-}
-
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r StartGitHubConnectionResponse) GetJSON409() *Error {
-	return r.JSON409
 }
 
 // GetBody returns the raw response body bytes
@@ -21977,16 +22039,26 @@ func (c *ClientWithResponses) DisconnectForgejoWithResponse(ctx context.Context,
 // Begins the authorization code flow with PKCE (RFC 9700) against the
 // given Forgejo instance and returns the instance's consent page URL.
 // The browser goes there; Forgejo sends it back to
-// `GET /api/v1/connections/forgejo/callback`. Fails with 409 when an
-// instance is already connected: the instance is locked until
-// `DELETE /api/v1/connections/forgejo`, and `PUT /api/v1/settings`
-// refuses to change `forgejoUrl` meanwhile. Replaces pasting a Forgejo
-// token. The owner creates a public OAuth client on their own instance
+// `GET /api/v1/connections/forgejo/callback`. With an account already
+// connected, this signs in over that link, with no disconnect first. The
+// existing link stays as it is until the callback has stored the new one,
+// so an attempt that is denied, abandoned or fails changes nothing here.
+// Forgejo is another matter: by default it retires a client's refresh
+// token when it issues that client a new one, so an attempt that fails
+// after the consent was approved can leave the old link working only
+// until its access token expires. Sign in again then.
+// An attempt may name another instance, and the link moves there when it
+// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+// while an account is connected. Replaces pasting a Forgejo token. The
+// owner creates a public OAuth client on their own instance
 // and names its Client ID in `clientId`: no secret, PKCE only, scopes
 // asked for explicitly (`SetupForgejo.scopes`). A server that has
 // `FORGEJO_OAUTH_CLIENT_ID` and `FORGEJO_OAUTH_CLIENT_SECRET` set uses
 // that client when `clientId` is omitted; see
-// `SettingsResponse.forgejoOAuthConfigured`.
+// `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
+// made with a `clientId` and `instanceUrl` is that link's instance,
+// omitting `clientId` reuses the stored one. It is never reused for
+// another instance.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -22004,16 +22076,26 @@ func (c *ClientWithResponses) StartForgejoConnectionWithBodyWithResponse(ctx con
 // Begins the authorization code flow with PKCE (RFC 9700) against the
 // given Forgejo instance and returns the instance's consent page URL.
 // The browser goes there; Forgejo sends it back to
-// `GET /api/v1/connections/forgejo/callback`. Fails with 409 when an
-// instance is already connected: the instance is locked until
-// `DELETE /api/v1/connections/forgejo`, and `PUT /api/v1/settings`
-// refuses to change `forgejoUrl` meanwhile. Replaces pasting a Forgejo
-// token. The owner creates a public OAuth client on their own instance
+// `GET /api/v1/connections/forgejo/callback`. With an account already
+// connected, this signs in over that link, with no disconnect first. The
+// existing link stays as it is until the callback has stored the new one,
+// so an attempt that is denied, abandoned or fails changes nothing here.
+// Forgejo is another matter: by default it retires a client's refresh
+// token when it issues that client a new one, so an attempt that fails
+// after the consent was approved can leave the old link working only
+// until its access token expires. Sign in again then.
+// An attempt may name another instance, and the link moves there when it
+// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+// while an account is connected. Replaces pasting a Forgejo token. The
+// owner creates a public OAuth client on their own instance
 // and names its Client ID in `clientId`: no secret, PKCE only, scopes
 // asked for explicitly (`SetupForgejo.scopes`). A server that has
 // `FORGEJO_OAUTH_CLIENT_ID` and `FORGEJO_OAUTH_CLIENT_SECRET` set uses
 // that client when `clientId` is omitted; see
-// `SettingsResponse.forgejoOAuthConfigured`.
+// `SettingsResponse.forgejoOAuthConfigured`. When the connected link was
+// made with a `clientId` and `instanceUrl` is that link's instance,
+// omitting `clientId` reuses the stored one. It is never reused for
+// another instance.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -22030,7 +22112,9 @@ func (c *ClientWithResponses) StartForgejoConnectionWithResponse(ctx context.Con
 //
 // Checks `state` (single use, ten minutes), exchanges `code` with the
 // PKCE verifier, stores the token pair encrypted, and redirects the
-// browser to `/setup`. Anything that goes wrong stores nothing and
+// browser to `/setup`. A new link replaces any earlier one, together with
+// its client ID and the saved instance and account name, in one write.
+// Anything that goes wrong stores nothing and
 // redirects to `/setup?error=<code>` (`SetupErrorCode`): the person is
 // in a browser tab, and a JSON body would be a dead end. The forge's own
 // error text is never echoed.
@@ -22072,9 +22156,12 @@ func (c *ClientWithResponses) DisconnectGitHubWithResponse(ctx context.Context, 
 // returns GitHub's consent page URL. The browser goes there; GitHub sends
 // it back to `GET /api/v1/connections/github/callback`. The token is a
 // user-to-server token: it expires and its refresh token rotates, and its
-// reach is whatever the App and the account's installations allow. Fails
-// with 409 when an account is already connected. Needs
-// `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET` on the server; see
+// reach is whatever the App and the account's installations allow. With
+// an account already connected, this signs in over that link, with no
+// disconnect first. The existing link stays until the callback has stored
+// the new one, so an attempt that is denied, abandoned or fails changes
+// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
+// `GITHUB_APP_CLIENT_SECRET` on the server; see
 // `SettingsResponse.githubOAuthConfigured`.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -25333,13 +25420,6 @@ func ParseStartForgejoConnectionResponse(rsp *http.Response) (*StartForgejoConne
 		}
 		response.JSON401 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
 	}
 
 	return response, nil
@@ -25449,13 +25529,6 @@ func ParseStartGitHubConnectionResponse(rsp *http.Response) (*StartGitHubConnect
 			return nil, err
 		}
 		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
 
 	}
 
