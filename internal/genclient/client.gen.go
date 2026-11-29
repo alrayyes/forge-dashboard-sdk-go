@@ -7638,9 +7638,9 @@ type ClientInterface interface {
 	// once the request's signature header is verified against that
 	// user's webhook secret — `X-Forgejo-Signature` on a webhook set up
 	// with the "Forgejo" type, `X-Gitea-Signature` on one set up with the
-	// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. Every
-	// delivery means the same thing here — something changed, refresh —
-	// so nothing about the payload itself is parsed.
+	// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. A
+	// delivery refreshes the repository it names, except a release, which
+	// no Forgejo row shows (see docs/webhooks.md).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7653,9 +7653,9 @@ type ClientInterface interface {
 	// once the request's signature header is verified against that
 	// user's webhook secret — `X-Forgejo-Signature` on a webhook set up
 	// with the "Forgejo" type, `X-Gitea-Signature` on one set up with the
-	// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. Every
-	// delivery means the same thing here — something changed, refresh —
-	// so nothing about the payload itself is parsed.
+	// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. A
+	// delivery refreshes the repository it names, except a release, which
+	// no Forgejo row shows (see docs/webhooks.md).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7669,8 +7669,9 @@ type ClientInterface interface {
 	// that user's webhook secret. Every delivery GitHub can send for a
 	// repository webhook (a new pull request, a closed issue, a status or
 	// check-run update, even the `ping` event GitHub sends when the
-	// webhook is first created) means the same thing here — something
-	// changed, refresh — so nothing about the payload itself is parsed.
+	// webhook is first created) refreshes the repository it names, except
+	// one whose signed body shows nothing on the board can have changed
+	// (a push to a branch nothing shown uses, say; see docs/webhooks.md).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7684,8 +7685,9 @@ type ClientInterface interface {
 	// that user's webhook secret. Every delivery GitHub can send for a
 	// repository webhook (a new pull request, a closed issue, a status or
 	// check-run update, even the `ping` event GitHub sends when the
-	// webhook is first created) means the same thing here — something
-	// changed, refresh — so nothing about the payload itself is parsed.
+	// webhook is first created) refreshes the repository it names, except
+	// one whose signed body shows nothing on the board can have changed
+	// (a push to a branch nothing shown uses, say; see docs/webhooks.md).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11150,9 +11152,9 @@ func (c *Client) GetVersion(ctx context.Context, reqEditors ...RequestEditorFn) 
 // once the request's signature header is verified against that
 // user's webhook secret — `X-Forgejo-Signature` on a webhook set up
 // with the "Forgejo" type, `X-Gitea-Signature` on one set up with the
-// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. Every
-// delivery means the same thing here — something changed, refresh —
-// so nothing about the payload itself is parsed.
+// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. A
+// delivery refreshes the repository it names, except a release, which
+// no Forgejo row shows (see docs/webhooks.md).
 //
 // Takes any type of body and a specified content type.
 //
@@ -11175,9 +11177,9 @@ func (c *Client) ReceiveForgejoWebhookWithBody(ctx context.Context, webhookToken
 // once the request's signature header is verified against that
 // user's webhook secret — `X-Forgejo-Signature` on a webhook set up
 // with the "Forgejo" type, `X-Gitea-Signature` on one set up with the
-// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. Every
-// delivery means the same thing here — something changed, refresh —
-// so nothing about the payload itself is parsed.
+// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. A
+// delivery refreshes the repository it names, except a release, which
+// no Forgejo row shows (see docs/webhooks.md).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -11201,8 +11203,9 @@ func (c *Client) ReceiveForgejoWebhook(ctx context.Context, webhookToken PathWeb
 // that user's webhook secret. Every delivery GitHub can send for a
 // repository webhook (a new pull request, a closed issue, a status or
 // check-run update, even the `ping` event GitHub sends when the
-// webhook is first created) means the same thing here — something
-// changed, refresh — so nothing about the payload itself is parsed.
+// webhook is first created) refreshes the repository it names, except
+// one whose signed body shows nothing on the board can have changed
+// (a push to a branch nothing shown uses, say; see docs/webhooks.md).
 //
 // Takes any type of body and a specified content type.
 //
@@ -11226,8 +11229,9 @@ func (c *Client) ReceiveGitHubWebhookWithBody(ctx context.Context, webhookToken 
 // that user's webhook secret. Every delivery GitHub can send for a
 // repository webhook (a new pull request, a closed issue, a status or
 // check-run update, even the `ping` event GitHub sends when the
-// webhook is first created) means the same thing here — something
-// changed, refresh — so nothing about the payload itself is parsed.
+// webhook is first created) refreshes the repository it names, except
+// one whose signed body shows nothing on the board can have changed
+// (a push to a branch nothing shown uses, say; see docs/webhooks.md).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -17090,9 +17094,9 @@ type ClientWithResponsesInterface interface {
 	// once the request's signature header is verified against that
 	// user's webhook secret — `X-Forgejo-Signature` on a webhook set up
 	// with the "Forgejo" type, `X-Gitea-Signature` on one set up with the
-	// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. Every
-	// delivery means the same thing here — something changed, refresh —
-	// so nothing about the payload itself is parsed.
+	// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. A
+	// delivery refreshes the repository it names, except a release, which
+	// no Forgejo row shows (see docs/webhooks.md).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17105,9 +17109,9 @@ type ClientWithResponsesInterface interface {
 	// once the request's signature header is verified against that
 	// user's webhook secret — `X-Forgejo-Signature` on a webhook set up
 	// with the "Forgejo" type, `X-Gitea-Signature` on one set up with the
-	// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. Every
-	// delivery means the same thing here — something changed, refresh —
-	// so nothing about the payload itself is parsed.
+	// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. A
+	// delivery refreshes the repository it names, except a release, which
+	// no Forgejo row shows (see docs/webhooks.md).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17121,8 +17125,9 @@ type ClientWithResponsesInterface interface {
 	// that user's webhook secret. Every delivery GitHub can send for a
 	// repository webhook (a new pull request, a closed issue, a status or
 	// check-run update, even the `ping` event GitHub sends when the
-	// webhook is first created) means the same thing here — something
-	// changed, refresh — so nothing about the payload itself is parsed.
+	// webhook is first created) refreshes the repository it names, except
+	// one whose signed body shows nothing on the board can have changed
+	// (a push to a branch nothing shown uses, say; see docs/webhooks.md).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17136,8 +17141,9 @@ type ClientWithResponsesInterface interface {
 	// that user's webhook secret. Every delivery GitHub can send for a
 	// repository webhook (a new pull request, a closed issue, a status or
 	// check-run update, even the `ping` event GitHub sends when the
-	// webhook is first created) means the same thing here — something
-	// changed, refresh — so nothing about the payload itself is parsed.
+	// webhook is first created) refreshes the repository it names, except
+	// one whose signed body shows nothing on the board can have changed
+	// (a push to a branch nothing shown uses, say; see docs/webhooks.md).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24941,9 +24947,9 @@ func (c *ClientWithResponses) GetVersionWithResponse(ctx context.Context, reqEdi
 // once the request's signature header is verified against that
 // user's webhook secret — `X-Forgejo-Signature` on a webhook set up
 // with the "Forgejo" type, `X-Gitea-Signature` on one set up with the
-// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. Every
-// delivery means the same thing here — something changed, refresh —
-// so nothing about the payload itself is parsed.
+// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. A
+// delivery refreshes the repository it names, except a release, which
+// no Forgejo row shows (see docs/webhooks.md).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -24962,9 +24968,9 @@ func (c *ClientWithResponses) ReceiveForgejoWebhookWithBodyWithResponse(ctx cont
 // once the request's signature header is verified against that
 // user's webhook secret — `X-Forgejo-Signature` on a webhook set up
 // with the "Forgejo" type, `X-Gitea-Signature` on one set up with the
-// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. Every
-// delivery means the same thing here — something changed, refresh —
-// so nothing about the payload itself is parsed.
+// legacy "Gitea" type; both carry the same raw hex HMAC-SHA256. A
+// delivery refreshes the repository it names, except a release, which
+// no Forgejo row shows (see docs/webhooks.md).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -24984,8 +24990,9 @@ func (c *ClientWithResponses) ReceiveForgejoWebhookWithResponse(ctx context.Cont
 // that user's webhook secret. Every delivery GitHub can send for a
 // repository webhook (a new pull request, a closed issue, a status or
 // check-run update, even the `ping` event GitHub sends when the
-// webhook is first created) means the same thing here — something
-// changed, refresh — so nothing about the payload itself is parsed.
+// webhook is first created) refreshes the repository it names, except
+// one whose signed body shows nothing on the board can have changed
+// (a push to a branch nothing shown uses, say; see docs/webhooks.md).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -25005,8 +25012,9 @@ func (c *ClientWithResponses) ReceiveGitHubWebhookWithBodyWithResponse(ctx conte
 // that user's webhook secret. Every delivery GitHub can send for a
 // repository webhook (a new pull request, a closed issue, a status or
 // check-run update, even the `ping` event GitHub sends when the
-// webhook is first created) means the same thing here — something
-// changed, refresh — so nothing about the payload itself is parsed.
+// webhook is first created) refreshes the repository it names, except
+// one whose signed body shows nothing on the board can have changed
+// (a push to a branch nothing shown uses, say; see docs/webhooks.md).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
