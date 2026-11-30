@@ -5615,7 +5615,8 @@ type ClientInterface interface {
 	// fallback, and it works with or without a sign-in. The dashboard stops
 	// reading Forgejo at once, and a pending sign-in can no longer finish.
 	// GitHub, the webhook token and secret, and the choices made per
-	// repository stay. Forgejo has no token revocation endpoint, so the grant
+	// repository stay. The Forgejo ones are deleted if a different instance is
+	// saved later. Forgejo has no token revocation endpoint, so the grant
 	// stays at the instance until it is removed under Settings, Applications,
 	// Authorized OAuth2 Applications. Webhooks registered there stay too.
 	// Passkey sign-in is unaffected.
@@ -5637,7 +5638,9 @@ type ClientInterface interface {
 	// after the consent was approved can leave the old link working only
 	// until its access token expires. Sign in again then.
 	// An attempt may name another instance, and the link moves there when it
-	// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+	// finishes, deleting the Forgejo choices made per repository (armed
+	// auto-merges and queued actions included). Saving another `forgejoUrl`
+	// does the same. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
 	// while an account is connected. Replaces pasting a Forgejo token. The
 	// owner creates a public OAuth client on their own instance
 	// and names its Client ID in `clientId`: no secret, PKCE only, scopes
@@ -5669,7 +5672,9 @@ type ClientInterface interface {
 	// after the consent was approved can leave the old link working only
 	// until its access token expires. Sign in again then.
 	// An attempt may name another instance, and the link moves there when it
-	// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+	// finishes, deleting the Forgejo choices made per repository (armed
+	// auto-merges and queued actions included). Saving another `forgejoUrl`
+	// does the same. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
 	// while an account is connected. Replaces pasting a Forgejo token. The
 	// owner creates a public OAuth client on their own instance
 	// and names its Client ID in `clientId`: no secret, PKCE only, scopes
@@ -8179,7 +8184,8 @@ func (c *Client) GetCheckLog(ctx context.Context, params *GetCheckLogParams, req
 // fallback, and it works with or without a sign-in. The dashboard stops
 // reading Forgejo at once, and a pending sign-in can no longer finish.
 // GitHub, the webhook token and secret, and the choices made per
-// repository stay. Forgejo has no token revocation endpoint, so the grant
+// repository stay. The Forgejo ones are deleted if a different instance is
+// saved later. Forgejo has no token revocation endpoint, so the grant
 // stays at the instance until it is removed under Settings, Applications,
 // Authorized OAuth2 Applications. Webhooks registered there stay too.
 // Passkey sign-in is unaffected.
@@ -8211,7 +8217,9 @@ func (c *Client) DisconnectForgejo(ctx context.Context, reqEditors ...RequestEdi
 // after the consent was approved can leave the old link working only
 // until its access token expires. Sign in again then.
 // An attempt may name another instance, and the link moves there when it
-// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+// finishes, deleting the Forgejo choices made per repository (armed
+// auto-merges and queued actions included). Saving another `forgejoUrl`
+// does the same. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
 // while an account is connected. Replaces pasting a Forgejo token. The
 // owner creates a public OAuth client on their own instance
 // and names its Client ID in `clientId`: no secret, PKCE only, scopes
@@ -8253,7 +8261,9 @@ func (c *Client) StartForgejoConnectionWithBody(ctx context.Context, contentType
 // after the consent was approved can leave the old link working only
 // until its access token expires. Sign in again then.
 // An attempt may name another instance, and the link moves there when it
-// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+// finishes, deleting the Forgejo choices made per repository (armed
+// auto-merges and queued actions included). Saving another `forgejoUrl`
+// does the same. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
 // while an account is connected. Replaces pasting a Forgejo token. The
 // owner creates a public OAuth client on their own instance
 // and names its Client ID in `clientId`: no secret, PKCE only, scopes
@@ -15017,7 +15027,8 @@ type ClientWithResponsesInterface interface {
 	// fallback, and it works with or without a sign-in. The dashboard stops
 	// reading Forgejo at once, and a pending sign-in can no longer finish.
 	// GitHub, the webhook token and secret, and the choices made per
-	// repository stay. Forgejo has no token revocation endpoint, so the grant
+	// repository stay. The Forgejo ones are deleted if a different instance is
+	// saved later. Forgejo has no token revocation endpoint, so the grant
 	// stays at the instance until it is removed under Settings, Applications,
 	// Authorized OAuth2 Applications. Webhooks registered there stay too.
 	// Passkey sign-in is unaffected.
@@ -15041,7 +15052,9 @@ type ClientWithResponsesInterface interface {
 	// after the consent was approved can leave the old link working only
 	// until its access token expires. Sign in again then.
 	// An attempt may name another instance, and the link moves there when it
-	// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+	// finishes, deleting the Forgejo choices made per repository (armed
+	// auto-merges and queued actions included). Saving another `forgejoUrl`
+	// does the same. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
 	// while an account is connected. Replaces pasting a Forgejo token. The
 	// owner creates a public OAuth client on their own instance
 	// and names its Client ID in `clientId`: no secret, PKCE only, scopes
@@ -15073,7 +15086,9 @@ type ClientWithResponsesInterface interface {
 	// after the consent was approved can leave the old link working only
 	// until its access token expires. Sign in again then.
 	// An attempt may name another instance, and the link moves there when it
-	// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+	// finishes, deleting the Forgejo choices made per repository (armed
+	// auto-merges and queued actions included). Saving another `forgejoUrl`
+	// does the same. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
 	// while an account is connected. Replaces pasting a Forgejo token. The
 	// owner creates a public OAuth client on their own instance
 	// and names its Client ID in `clientId`: no secret, PKCE only, scopes
@@ -22300,7 +22315,8 @@ func (c *ClientWithResponses) GetCheckLogWithResponse(ctx context.Context, param
 // fallback, and it works with or without a sign-in. The dashboard stops
 // reading Forgejo at once, and a pending sign-in can no longer finish.
 // GitHub, the webhook token and secret, and the choices made per
-// repository stay. Forgejo has no token revocation endpoint, so the grant
+// repository stay. The Forgejo ones are deleted if a different instance is
+// saved later. Forgejo has no token revocation endpoint, so the grant
 // stays at the instance until it is removed under Settings, Applications,
 // Authorized OAuth2 Applications. Webhooks registered there stay too.
 // Passkey sign-in is unaffected.
@@ -22330,7 +22346,9 @@ func (c *ClientWithResponses) DisconnectForgejoWithResponse(ctx context.Context,
 // after the consent was approved can leave the old link working only
 // until its access token expires. Sign in again then.
 // An attempt may name another instance, and the link moves there when it
-// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+// finishes, deleting the Forgejo choices made per repository (armed
+// auto-merges and queued actions included). Saving another `forgejoUrl`
+// does the same. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
 // while an account is connected. Replaces pasting a Forgejo token. The
 // owner creates a public OAuth client on their own instance
 // and names its Client ID in `clientId`: no secret, PKCE only, scopes
@@ -22368,7 +22386,9 @@ func (c *ClientWithResponses) StartForgejoConnectionWithBodyWithResponse(ctx con
 // after the consent was approved can leave the old link working only
 // until its access token expires. Sign in again then.
 // An attempt may name another instance, and the link moves there when it
-// finishes. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
+// finishes, deleting the Forgejo choices made per repository (armed
+// auto-merges and queued actions included). Saving another `forgejoUrl`
+// does the same. `PUT /api/v1/settings` still refuses to change `forgejoUrl`
 // while an account is connected. Replaces pasting a Forgejo token. The
 // owner creates a public OAuth client on their own instance
 // and names its Client ID in `clientId`: no secret, PKCE only, scopes
