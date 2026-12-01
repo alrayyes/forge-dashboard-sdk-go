@@ -4735,11 +4735,19 @@ type SetupGitHub struct {
 
 // SetupInstallation defines model for SetupInstallation.
 type SetupInstallation struct {
+	// AccountLogin The account or organization the App is installed on. It can be
+	// empty when `installationsUnavailable` is true, for an installation
+	// saved without its account name.
 	AccountLogin string `json:"accountLogin"`
 	Id           int64  `json:"id"`
 
-	// Saved Whether this installation is the one the board reads.
+	// Saved Whether this server has saved the installation.
 	Saved bool `json:"saved"`
+
+	// Suspended Whether GitHub has the installation suspended, as GitHub lists it
+	// on this read. When `installationsUnavailable` is true, it is what
+	// this server last stored.
+	Suspended bool `json:"suspended"`
 }
 
 // SetupResponse defines model for SetupResponse.
@@ -7527,8 +7535,10 @@ type ClientInterface interface {
 	// which state a forge is in and whether Continue is enabled. Reads no
 	// secret: a Forgejo Client ID is public, tokens are never returned.
 	// `github.installations` is the signed-in GitHub account's own
-	// installations of the App, read live with its token; when GitHub can't
-	// be asked it is empty and `installationsUnavailable` is true.
+	// installations of the App, read live with its token. When GitHub can't
+	// be asked, `installationsUnavailable` is true and the list holds only
+	// the installations this server has saved, as it last stored them. It is
+	// empty without a linked account.
 	// It stores nothing, with one exception: after a sign-in that ended in
 	// `installations_unavailable`, the first read that lists them saves them
 	// before answering.
@@ -10968,8 +10978,10 @@ func (c *Client) SetTimezone(ctx context.Context, body SetTimezoneJSONRequestBod
 // which state a forge is in and whether Continue is enabled. Reads no
 // secret: a Forgejo Client ID is public, tokens are never returned.
 // `github.installations` is the signed-in GitHub account's own
-// installations of the App, read live with its token; when GitHub can't
-// be asked it is empty and `installationsUnavailable` is true.
+// installations of the App, read live with its token. When GitHub can't
+// be asked, `installationsUnavailable` is true and the list holds only
+// the installations this server has saved, as it last stored them. It is
+// empty without a linked account.
 // It stores nothing, with one exception: after a sign-in that ended in
 // `installations_unavailable`, the first read that lists them saves them
 // before answering.
@@ -17007,8 +17019,10 @@ type ClientWithResponsesInterface interface {
 	// which state a forge is in and whether Continue is enabled. Reads no
 	// secret: a Forgejo Client ID is public, tokens are never returned.
 	// `github.installations` is the signed-in GitHub account's own
-	// installations of the App, read live with its token; when GitHub can't
-	// be asked it is empty and `installationsUnavailable` is true.
+	// installations of the App, read live with its token. When GitHub can't
+	// be asked, `installationsUnavailable` is true and the list holds only
+	// the installations this server has saved, as it last stored them. It is
+	// empty without a linked account.
 	// It stores nothing, with one exception: after a sign-in that ended in
 	// `installations_unavailable`, the first read that lists them saves them
 	// before answering.
@@ -24823,8 +24837,10 @@ func (c *ClientWithResponses) SetTimezoneWithResponse(ctx context.Context, body 
 // which state a forge is in and whether Continue is enabled. Reads no
 // secret: a Forgejo Client ID is public, tokens are never returned.
 // `github.installations` is the signed-in GitHub account's own
-// installations of the App, read live with its token; when GitHub can't
-// be asked it is empty and `installationsUnavailable` is true.
+// installations of the App, read live with its token. When GitHub can't
+// be asked, `installationsUnavailable` is true and the list holds only
+// the installations this server has saved, as it last stored them. It is
+// empty without a linked account.
 // It stores nothing, with one exception: after a sign-in that ended in
 // `installations_unavailable`, the first read that lists them saves them
 // before answering.
