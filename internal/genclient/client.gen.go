@@ -4462,8 +4462,9 @@ type SessionUser struct {
 // already saved for that forge rather than clearing it — this is
 // the only way to update the username fields without having to
 // resubmit a token you don't want to re-paste. githubAppInstallationId
-// is different: a plain replace like githubUsername, not coalesced —
-// 0 or omitted really does disconnect the App. A new ID is rejected
+// is different: not coalesced. 0 or omitted removes the installation
+// that SettingsResponse reports and no other, so with another enabled
+// one saved the response reports that next one. A new ID is rejected
 // (400) if the server has no GitHub App configured (see
 // SettingsResponse.githubAppConfigured). Theme isn't settable
 // here at all — see PUT /api/v1/settings/theme.
@@ -4483,9 +4484,9 @@ type SettingsRequest struct {
 	ForgejoUrl      *string `json:"forgejoUrl,omitempty"`
 	ForgejoUsername *string `json:"forgejoUsername,omitempty"`
 
-	// GithubAppInstallationId 0 means none. A negative or non-integer value is a 400 naming
-	// this field, as is a value other than 0 or the saved one on a
-	// server with no GitHub App configured.
+	// GithubAppInstallationId 0 removes the reported installation. A negative or non-integer
+	// value is a 400 naming this field, as is a value other than 0 or the
+	// saved one on a server with no GitHub App configured.
 	GithubAppInstallationId *int64  `json:"githubAppInstallationId,omitempty"`
 	GithubToken             *string `json:"githubToken,omitempty"`
 	GithubUsername          *string `json:"githubUsername,omitempty"`
@@ -4554,8 +4555,8 @@ type SettingsResponse struct {
 	// it's false.
 	GithubAppConfigured bool `json:"githubAppConfigured"`
 
-	// GithubAppInstallationId The installation ID of the server's GitHub App that this user
-	// has connected, or 0 if none. Not a
+	// GithubAppInstallationId The first enabled installation of the server's GitHub App that
+	// this user has saved, or 0 if none is enabled. Not a
 	// secret — it's an opaque integer GitHub already shows the
 	// user on its own installation settings page — so, unlike
 	// githubTokenSet, this round-trips as a plain value. Takes
@@ -7386,7 +7387,9 @@ type ClientInterface interface {
 	// whatever's already saved" rather than "clear it" — the only
 	// sensible behavior for a field the browser is never shown the
 	// current value of. Saving triggers that user's dashboard to start
-	// refreshing from the new configuration.
+	// refreshing from the new configuration. The response holds what is
+	// saved afterwards, as a following `GET /api/v1/settings` reports it,
+	// so `githubAppInstallationId` can differ from the one sent.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7399,7 +7402,9 @@ type ClientInterface interface {
 	// whatever's already saved" rather than "clear it" — the only
 	// sensible behavior for a field the browser is never shown the
 	// current value of. Saving triggers that user's dashboard to start
-	// refreshing from the new configuration.
+	// refreshing from the new configuration. The response holds what is
+	// saved afterwards, as a following `GET /api/v1/settings` reports it,
+	// so `githubAppInstallationId` can differ from the one sent.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10709,7 +10714,9 @@ func (c *Client) GetSettings(ctx context.Context, reqEditors ...RequestEditorFn)
 // whatever's already saved" rather than "clear it" — the only
 // sensible behavior for a field the browser is never shown the
 // current value of. Saving triggers that user's dashboard to start
-// refreshing from the new configuration.
+// refreshing from the new configuration. The response holds what is
+// saved afterwards, as a following `GET /api/v1/settings` reports it,
+// so `githubAppInstallationId` can differ from the one sent.
 //
 // Takes any type of body and a specified content type.
 //
@@ -10732,7 +10739,9 @@ func (c *Client) PutSettingsWithBody(ctx context.Context, contentType string, bo
 // whatever's already saved" rather than "clear it" — the only
 // sensible behavior for a field the browser is never shown the
 // current value of. Saving triggers that user's dashboard to start
-// refreshing from the new configuration.
+// refreshing from the new configuration. The response holds what is
+// saved afterwards, as a following `GET /api/v1/settings` reports it,
+// so `githubAppInstallationId` can differ from the one sent.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16862,7 +16871,9 @@ type ClientWithResponsesInterface interface {
 	// whatever's already saved" rather than "clear it" — the only
 	// sensible behavior for a field the browser is never shown the
 	// current value of. Saving triggers that user's dashboard to start
-	// refreshing from the new configuration.
+	// refreshing from the new configuration. The response holds what is
+	// saved afterwards, as a following `GET /api/v1/settings` reports it,
+	// so `githubAppInstallationId` can differ from the one sent.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16875,7 +16886,9 @@ type ClientWithResponsesInterface interface {
 	// whatever's already saved" rather than "clear it" — the only
 	// sensible behavior for a field the browser is never shown the
 	// current value of. Saving triggers that user's dashboard to start
-	// refreshing from the new configuration.
+	// refreshing from the new configuration. The response holds what is
+	// saved afterwards, as a following `GET /api/v1/settings` reports it,
+	// so `githubAppInstallationId` can differ from the one sent.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24608,7 +24621,9 @@ func (c *ClientWithResponses) GetSettingsWithResponse(ctx context.Context, reqEd
 // whatever's already saved" rather than "clear it" — the only
 // sensible behavior for a field the browser is never shown the
 // current value of. Saving triggers that user's dashboard to start
-// refreshing from the new configuration.
+// refreshing from the new configuration. The response holds what is
+// saved afterwards, as a following `GET /api/v1/settings` reports it,
+// so `githubAppInstallationId` can differ from the one sent.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -24627,7 +24642,9 @@ func (c *ClientWithResponses) PutSettingsWithBodyWithResponse(ctx context.Contex
 // whatever's already saved" rather than "clear it" — the only
 // sensible behavior for a field the browser is never shown the
 // current value of. Saving triggers that user's dashboard to start
-// refreshing from the new configuration.
+// refreshing from the new configuration. The response holds what is
+// saved afterwards, as a following `GET /api/v1/settings` reports it,
+// so `githubAppInstallationId` can differ from the one sent.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
