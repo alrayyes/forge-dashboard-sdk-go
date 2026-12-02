@@ -2049,8 +2049,18 @@ type Dashboard struct {
 	// expired. Always present, so a client can render "Hidden (N)"
 	// without a special case. With `includeHidden=true` they are in
 	// `pullRequests`, marked `hidden`, and this still counts them.
-	HiddenPullRequests *int    `json:"hiddenPullRequests,omitempty"`
-	Issues             []Issue `json:"issues"`
+	HiddenPullRequests *int `json:"hiddenPullRequests,omitempty"`
+
+	// HideDependencyDashboard The signed-in user's own `hideDependencyDashboard` setting, so a
+	// client knows whether the Dependency Dashboard issue is left out of
+	// `issues` without reading GET /api/v1/settings. Always present.
+	HideDependencyDashboard bool `json:"hideDependencyDashboard"`
+
+	// IgnoredTitlesSet True when the signed-in user's ignored-titles list has at least
+	// one pattern, whether or not a pattern matches anything. Always
+	// present.
+	IgnoredTitlesSet bool    `json:"ignoredTitlesSet"`
+	Issues           []Issue `json:"issues"`
 
 	// MainBranchPage What `GET /api/v1/main-branches` answers, from the same snapshot and
 	// with the same ignore list, so the Main branches page redraws from
