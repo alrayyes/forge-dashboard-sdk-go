@@ -1,9 +1,9 @@
-# gitleaks scans the index (rules/secrets.md). Needs gitleaks on PATH.
+# gitleaks scans the index (rules/secrets.md), run from its pinned image.
 pre-commit:
   parallel: false
   commands:
     gitleaks:
-      run: gitleaks git --staged --redact --no-banner
+      run: scripts/hook-tool.sh gitleaks git --staged --redact --no-banner
     gofmt:
       glob: "*.go"
       run: ./scripts/go-docker.sh gofmt -w {staged_files}
@@ -20,7 +20,7 @@ pre-push:
   parallel: false
   commands:
     gitleaks:
-      run: gitleaks git --redact --no-banner
+      run: scripts/hook-tool.sh gitleaks git --redact --no-banner
     go-mod-tidy:
       run: ./scripts/go-docker.sh sh -c "go mod tidy -diff"
     go-vet:
