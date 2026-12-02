@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.282.0](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v1.281.0...v1.282.0) (2026-12-02)
+
+
+### Features
+
+* **spec:** regenerate client from forge-dashboard openapi.yaml ([#624](https://github.com/alrayyes/forge-dashboard-sdk-go/issues/624)) ([5c24183](https://github.com/alrayyes/forge-dashboard-sdk-go/commit/5c24183519eced3d5b0d4dce93fb474c6b6ad94a))
+
 ## [1.281.0](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v1.280.0...v1.281.0) (2026-12-02)
 
 
