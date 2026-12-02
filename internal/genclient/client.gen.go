@@ -3328,11 +3328,11 @@ type ProviderStatus struct {
 	// Incidents Titles of the open incidents on those components.
 	Incidents *[]string `json:"incidents,omitempty"`
 
-	// Indicator The status page's overall level. It covers every GitHub component, including ones the dashboard doesn't use, so read incidents and components for what concerns this service.
+	// Indicator The status page's overall level. It covers every GitHub component, including ones the dashboard doesn't use, so read incidents and components for what concerns this service. A word the page sends that isn't listed here is reported as `minor`.
 	Indicator ProviderStatusIndicator `json:"indicator"`
 }
 
-// ProviderStatusIndicator The status page's overall level. It covers every GitHub component, including ones the dashboard doesn't use, so read incidents and components for what concerns this service.
+// ProviderStatusIndicator The status page's overall level. It covers every GitHub component, including ones the dashboard doesn't use, so read incidents and components for what concerns this service. A word the page sends that isn't listed here is reported as `minor`.
 type ProviderStatusIndicator string
 
 // PullRequest defines model for PullRequest.
