@@ -989,6 +989,30 @@ func (e SettingsSummaryTheme) Valid() bool {
 	}
 }
 
+// Defines values for SharedFailureSignals.
+const (
+	SharedFailureSignalsDeadline  SharedFailureSignals = "deadline"
+	SharedFailureSignalsDns       SharedFailureSignals = "dns"
+	SharedFailureSignalsResources SharedFailureSignals = "resources"
+	SharedFailureSignalsTimeout   SharedFailureSignals = "timeout"
+)
+
+// Valid indicates whether the value is a known member of the SharedFailureSignals enum.
+func (e SharedFailureSignals) Valid() bool {
+	switch e {
+	case SharedFailureSignalsDeadline:
+		return true
+	case SharedFailureSignalsDns:
+		return true
+	case SharedFailureSignalsResources:
+		return true
+	case SharedFailureSignalsTimeout:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SignInReturnTo.
 const (
 	Settings SignInReturnTo = "settings"
@@ -2201,6 +2225,9 @@ type Dashboard struct {
 	// that out, the issues are not sent. Always present once the
 	// server applies the settings; 0 when none are hidden.
 	SettingsHiddenIssueCount *int `json:"settingsHiddenIssueCount,omitempty"`
+
+	// SharedFailure Present only while every configured forge carries a `failure`, and those failures were recorded within three minutes of each other. It says whether that looks like this server's own fault (its network, DNS or resources) and not the forges'. Omitted otherwise, including while one forge still works. The page words it; the server only reports the facts.
+	SharedFailure *SharedFailure `json:"sharedFailure,omitempty"`
 
 	// WebhookOriginProblem Why the automatic webhook pass creates no hook on any repo: the
 	// dashboard's public origin (RP_ORIGIN) is not a full URL, is plain
@@ -4984,6 +5011,21 @@ type SetupResponse struct {
 	// repositories can't be counted yet.
 	Refreshed bool `json:"refreshed"`
 }
+
+// SharedFailure What every forge failing together says about where the fault is (Dashboard.sharedFailure). Facts only, read from each forge's `failure` and never from error text.
+type SharedFailure struct {
+	// LooksLocal True only when every forge's failure carries a signal, so the cause looks like this server's side. It says "looks", not "is": a shared timeout can still be a network path outside the host.
+	LooksLocal bool `json:"looksLocal"`
+
+	// Signals The distinct signals across the forges, in the order listed in the items. Empty when no forge's failure carries one.
+	Signals []SharedFailureSignals `json:"signals"`
+}
+
+// SharedFailureSignals "deadline": a `failure.path` of `deadline` or `skipped`, so the
+// forge did not answer in the scheduled time or was not asked
+// because an earlier read was still running. "timeout", "dns" and
+// "resources": the forge's `failure.fault`.
+type SharedFailureSignals string
 
 // SignInReturnTo The page a sign-in comes back to: `setup` is the first-login page
 // (`/setup`), `settings` is Settings, Connections
