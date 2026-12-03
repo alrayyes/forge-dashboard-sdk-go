@@ -437,6 +437,27 @@ func (e ForgeErrorKind) Valid() bool {
 	}
 }
 
+// Defines values for ForgeFailurePath.
+const (
+	ForgeFailurePathDeadline ForgeFailurePath = "deadline"
+	ForgeFailurePathError    ForgeFailurePath = "error"
+	ForgeFailurePathSkipped  ForgeFailurePath = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the ForgeFailurePath enum.
+func (e ForgeFailurePath) Valid() bool {
+	switch e {
+	case ForgeFailurePathDeadline:
+		return true
+	case ForgeFailurePathError:
+		return true
+	case ForgeFailurePathSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ForgeHealthCause.
 const (
 	Slow     ForgeHealthCause = "slow"
@@ -1693,6 +1714,14 @@ type Check struct {
 	// a forge with no step data, a token without access).
 	FailedStep *string `json:"failedStep,omitempty"`
 
+	// JobAttempt Which attempt of this job alone it is, on a forge that numbers
+	// attempts per job. Forgejo does: a rerun bumps only the job asked
+	// for and those that need it, and keeps their ids and pages, so this
+	// is what tells a rerun's output from the first attempt's. It says
+	// nothing about the run: jobs of one run can differ, and none
+	// replaces another. Absent on other forges.
+	JobAttempt *int `json:"jobAttempt,omitempty"`
+
 	// JobId The Actions job (or check run) id to pass to GET /api/v1/checks/log.
 	// Absent for a legacy commit status and for a workflow held for
 	// approval, which have no output to read.
@@ -1721,12 +1750,14 @@ type Check struct {
 	// mapped to a protection entry. Absent is not the same as false.
 	Required *bool `json:"required,omitempty"`
 
-	// RunAttempt Which attempt of its workflow run the job belongs to. Both
-	// forges keep a run's id when it is retried, and Forgejo keeps the
-	// job's id and page too, so this is what tells a retry's output
-	// from the first attempt's. On GitHub it is absent for a check that
-	// isn't an Actions job, and when neither the job's page address nor
-	// the lookup of the commit's runs gives one.
+	// RunAttempt Which attempt of its workflow run the job belongs to, on a forge
+	// that numbers attempts per run. GitHub does, and keeps a run's id
+	// when it is retried, so this is what tells a retry's output from
+	// the first attempt's. Jobs are grouped into runs by it, and a later
+	// attempt replaces an earlier one. Absent on Forgejo (see
+	// jobAttempt), and on GitHub for a check that isn't an Actions job
+	// and when neither the job's page address nor the lookup of the
+	// commit's runs gives one.
 	RunAttempt *int `json:"runAttempt,omitempty"`
 
 	// RunId The Actions workflow run this job belongs to, to pass to
@@ -2348,6 +2379,30 @@ type ForgeCapabilities struct {
 // service doesn't recognize, rather than a guessed-at specific cause.
 type ForgeErrorKind string
 
+// ForgeFailure The facts about a forge's last failed or missed refresh. What kind of error it was is ForgeHealth.errorKind, once the forge is shown as down.
+type ForgeFailure struct {
+	// At When that failure or miss was recorded.
+	At time.Time `json:"at"`
+
+	// Consecutive How many refreshes in a row have failed or missed, this one included. It starts again after a full read that answers, and after a restart.
+	Consecutive int `json:"consecutive"`
+
+	// LastReadAt About when the forge's rows were last read before this failure, worked out as `staleSince` is, with the same limits. Omitted for a forge never read.
+	LastReadAt *time.Time `json:"lastReadAt,omitempty"`
+
+	// Path "error": the read ended in a failure. "deadline": the forge had
+	// not answered within the scheduled deadline of three minutes and the
+	// read was given up. "skipped": an earlier read was still running past
+	// that deadline, so the forge was not asked.
+	Path ForgeFailurePath `json:"path"`
+}
+
+// ForgeFailurePath "error": the read ended in a failure. "deadline": the forge had
+// not answered within the scheduled deadline of three minutes and the
+// read was given up. "skipped": an earlier read was still running past
+// that deadline, so the forge was not asked.
+type ForgeFailurePath string
+
 // ForgeHealth defines model for ForgeHealth.
 type ForgeHealth struct {
 	// Capabilities What one forge can do, as facts a client reads instead of testing the forge's name. A forge this service learns to talk to is one more set of values here, so a client that reads these needs no change for it.
@@ -2395,7 +2450,10 @@ type ForgeHealth struct {
 
 	// FailedInstallations The GitHub App installations that did not answer this refresh while the forge itself did (reachable is true). Each one's pull requests and issues keep the last rows read, and the other installations load as usual. Set only for GitHub, and only when more than one installation is read. Omitted when every installation answered.
 	FailedInstallations *[]FailedInstallation `json:"failedInstallations,omitempty"`
-	Forge               Forge                 `json:"forge"`
+
+	// Failure How the last refresh that asked or missed this forge failed. Present from the first such failure, including while the rows are still held and `reachable` is true. The next full read that answers removes it. A webhook refresh doesn't, since it says nothing about the full refresh, so it can be present on a forge that reads as reachable again. A refresh a person asked for that is still waiting, and a pass that doesn't ask the forge to save its rate limit, leave it as it was. Omitted otherwise.
+	Failure *ForgeFailure `json:"failure,omitempty"`
+	Forge   Forge         `json:"forge"`
 
 	// ProviderStatus What the forge's own status page reports, set only for GitHub, only while it is unreachable (reachable is false, errorKind unreachable, upstream_error or unknown), and only when the page names an incident or a degraded component the dashboard uses (API Requests, Pull Requests, Actions or Webhooks). The page is read only after a failed call, at most once a minute, with a request that carries nothing about the user. Omitted when the page reports nothing there, when it can't be read, and for Forgejo, which has no such page. A client says "GitHub reports an incident" and leaves the cause of a failure with no incident to the forge's own error.
 	ProviderStatus *ProviderStatus `json:"providerStatus,omitempty"`
@@ -5024,9 +5082,10 @@ type GetCheckLogParams struct {
 	// response is still `Cache-Control: no-store`, so a browser asks again.
 	FinishedAt *time.Time `form:"finishedAt,omitempty" json:"finishedAt,omitempty"`
 
-	// Attempt Matching a Check.runAttempt, 0 or left out where the forge doesn't
-	// number attempts. With `finishedAt` it names the run the kept output
-	// belongs to, so a rerun reads afresh.
+	// Attempt Matching the check's Check.jobAttempt where the forge numbers
+	// attempts per job, and its Check.runAttempt otherwise, 0 or left out
+	// where it numbers neither. With `finishedAt` it names the run the
+	// kept output belongs to, so a rerun reads afresh.
 	Attempt *int `form:"attempt,omitempty" json:"attempt,omitempty"`
 
 	// Excerpt True to answer the job's excerpt (the last lines, at most 2,000
