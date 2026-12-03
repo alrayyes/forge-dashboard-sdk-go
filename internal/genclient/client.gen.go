@@ -6326,19 +6326,28 @@ type ClientInterface interface {
 	//
 	// The branch twin of POST /api/v1/pull-requests/rerun-checks. Asks the forge
 	// to rerun the failed jobs of the Actions workflow runs on the commit
-	// the branch's job list shows, and nothing that passed. It
+	// the branch's job list shows, and no run without a failed job. It
 	// answers once the forge has queued them, not when they finish, so a
 	// client shows a queued state and lets the next refresh carry the result.
+	// On Forgejo the jobs that need a rerun job restart with it, and a run
+	// that a newer run of its workflow replaced on the row is left alone.
 	//
-	// A Main branches row offers it when its `status` is `failed`. A failed
-	// check that isn't an Actions job (a third-party check, a legacy status,
-	// an external CI) can't be rerun here and is skipped. Refusals are an
-	// `ActionError`; a 409 means the branch has no failed job to rerun, or
-	// that the forge is a Forgejo older than version 17, which has no rerun
-	// route (`ForgeHealth.rerunChecksBlocked` says so beforehand). On
-	// Forgejo the version is checked before the runs are looked up, as for a
-	// pull request, and a refusal that comes after some jobs restarted ends
-	// with which jobs restarted and which did not.
+	// The Main branches page offers it when a job of the row has failed. On
+	// Forgejo that can be a job in a run still running or waiting (blocked and
+	// unknown count as waiting), and this call restarts it, while the row's
+	// `status` reads `running` unless another run on the commit has already
+	// failed. When the job list of such a run, or of a cancelled one, can't be
+	// read or is cut short, the call fails and nothing restarts. A row with a
+	// `jobsTruncated` run is drawn from its `status`, so the page can show it
+	// running and still offer this call, which fails if it has to read the cut
+	// list. A failed check that isn't an Actions job (a third-party check, a
+	// legacy status, an external CI) can't be rerun here and is skipped.
+	// Refusals are an `ActionError`; a 409 means the branch has no failed job
+	// to rerun, or that the forge is a Forgejo older than version 17, which
+	// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
+	// beforehand). On Forgejo the version is checked before the runs are
+	// looked up, as for a pull request, and a refusal that comes after some
+	// jobs restarted ends with which jobs restarted and which did not.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6349,19 +6358,28 @@ type ClientInterface interface {
 	//
 	// The branch twin of POST /api/v1/pull-requests/rerun-checks. Asks the forge
 	// to rerun the failed jobs of the Actions workflow runs on the commit
-	// the branch's job list shows, and nothing that passed. It
+	// the branch's job list shows, and no run without a failed job. It
 	// answers once the forge has queued them, not when they finish, so a
 	// client shows a queued state and lets the next refresh carry the result.
+	// On Forgejo the jobs that need a rerun job restart with it, and a run
+	// that a newer run of its workflow replaced on the row is left alone.
 	//
-	// A Main branches row offers it when its `status` is `failed`. A failed
-	// check that isn't an Actions job (a third-party check, a legacy status,
-	// an external CI) can't be rerun here and is skipped. Refusals are an
-	// `ActionError`; a 409 means the branch has no failed job to rerun, or
-	// that the forge is a Forgejo older than version 17, which has no rerun
-	// route (`ForgeHealth.rerunChecksBlocked` says so beforehand). On
-	// Forgejo the version is checked before the runs are looked up, as for a
-	// pull request, and a refusal that comes after some jobs restarted ends
-	// with which jobs restarted and which did not.
+	// The Main branches page offers it when a job of the row has failed. On
+	// Forgejo that can be a job in a run still running or waiting (blocked and
+	// unknown count as waiting), and this call restarts it, while the row's
+	// `status` reads `running` unless another run on the commit has already
+	// failed. When the job list of such a run, or of a cancelled one, can't be
+	// read or is cut short, the call fails and nothing restarts. A row with a
+	// `jobsTruncated` run is drawn from its `status`, so the page can show it
+	// running and still offer this call, which fails if it has to read the cut
+	// list. A failed check that isn't an Actions job (a third-party check, a
+	// legacy status, an external CI) can't be rerun here and is skipped.
+	// Refusals are an `ActionError`; a 409 means the branch has no failed job
+	// to rerun, or that the forge is a Forgejo older than version 17, which
+	// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
+	// beforehand). On Forgejo the version is checked before the runs are
+	// looked up, as for a pull request, and a refusal that comes after some
+	// jobs restarted ends with which jobs restarted and which did not.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9163,19 +9181,28 @@ func (c *Client) ListAdvisories(ctx context.Context, params *ListAdvisoriesParam
 //
 // The branch twin of POST /api/v1/pull-requests/rerun-checks. Asks the forge
 // to rerun the failed jobs of the Actions workflow runs on the commit
-// the branch's job list shows, and nothing that passed. It
+// the branch's job list shows, and no run without a failed job. It
 // answers once the forge has queued them, not when they finish, so a
 // client shows a queued state and lets the next refresh carry the result.
+// On Forgejo the jobs that need a rerun job restart with it, and a run
+// that a newer run of its workflow replaced on the row is left alone.
 //
-// A Main branches row offers it when its `status` is `failed`. A failed
-// check that isn't an Actions job (a third-party check, a legacy status,
-// an external CI) can't be rerun here and is skipped. Refusals are an
-// `ActionError`; a 409 means the branch has no failed job to rerun, or
-// that the forge is a Forgejo older than version 17, which has no rerun
-// route (`ForgeHealth.rerunChecksBlocked` says so beforehand). On
-// Forgejo the version is checked before the runs are looked up, as for a
-// pull request, and a refusal that comes after some jobs restarted ends
-// with which jobs restarted and which did not.
+// The Main branches page offers it when a job of the row has failed. On
+// Forgejo that can be a job in a run still running or waiting (blocked and
+// unknown count as waiting), and this call restarts it, while the row's
+// `status` reads `running` unless another run on the commit has already
+// failed. When the job list of such a run, or of a cancelled one, can't be
+// read or is cut short, the call fails and nothing restarts. A row with a
+// `jobsTruncated` run is drawn from its `status`, so the page can show it
+// running and still offer this call, which fails if it has to read the cut
+// list. A failed check that isn't an Actions job (a third-party check, a
+// legacy status, an external CI) can't be rerun here and is skipped.
+// Refusals are an `ActionError`; a 409 means the branch has no failed job
+// to rerun, or that the forge is a Forgejo older than version 17, which
+// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
+// beforehand). On Forgejo the version is checked before the runs are
+// looked up, as for a pull request, and a refusal that comes after some
+// jobs restarted ends with which jobs restarted and which did not.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9196,19 +9223,28 @@ func (c *Client) RerunMainBranchChecksWithBody(ctx context.Context, contentType 
 //
 // The branch twin of POST /api/v1/pull-requests/rerun-checks. Asks the forge
 // to rerun the failed jobs of the Actions workflow runs on the commit
-// the branch's job list shows, and nothing that passed. It
+// the branch's job list shows, and no run without a failed job. It
 // answers once the forge has queued them, not when they finish, so a
 // client shows a queued state and lets the next refresh carry the result.
+// On Forgejo the jobs that need a rerun job restart with it, and a run
+// that a newer run of its workflow replaced on the row is left alone.
 //
-// A Main branches row offers it when its `status` is `failed`. A failed
-// check that isn't an Actions job (a third-party check, a legacy status,
-// an external CI) can't be rerun here and is skipped. Refusals are an
-// `ActionError`; a 409 means the branch has no failed job to rerun, or
-// that the forge is a Forgejo older than version 17, which has no rerun
-// route (`ForgeHealth.rerunChecksBlocked` says so beforehand). On
-// Forgejo the version is checked before the runs are looked up, as for a
-// pull request, and a refusal that comes after some jobs restarted ends
-// with which jobs restarted and which did not.
+// The Main branches page offers it when a job of the row has failed. On
+// Forgejo that can be a job in a run still running or waiting (blocked and
+// unknown count as waiting), and this call restarts it, while the row's
+// `status` reads `running` unless another run on the commit has already
+// failed. When the job list of such a run, or of a cancelled one, can't be
+// read or is cut short, the call fails and nothing restarts. A row with a
+// `jobsTruncated` run is drawn from its `status`, so the page can show it
+// running and still offer this call, which fails if it has to read the cut
+// list. A failed check that isn't an Actions job (a third-party check, a
+// legacy status, an external CI) can't be rerun here and is skipped.
+// Refusals are an `ActionError`; a 409 means the branch has no failed job
+// to rerun, or that the forge is a Forgejo older than version 17, which
+// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
+// beforehand). On Forgejo the version is checked before the runs are
+// looked up, as for a pull request, and a refusal that comes after some
+// jobs restarted ends with which jobs restarted and which did not.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15818,19 +15854,28 @@ type ClientWithResponsesInterface interface {
 	//
 	// The branch twin of POST /api/v1/pull-requests/rerun-checks. Asks the forge
 	// to rerun the failed jobs of the Actions workflow runs on the commit
-	// the branch's job list shows, and nothing that passed. It
+	// the branch's job list shows, and no run without a failed job. It
 	// answers once the forge has queued them, not when they finish, so a
 	// client shows a queued state and lets the next refresh carry the result.
+	// On Forgejo the jobs that need a rerun job restart with it, and a run
+	// that a newer run of its workflow replaced on the row is left alone.
 	//
-	// A Main branches row offers it when its `status` is `failed`. A failed
-	// check that isn't an Actions job (a third-party check, a legacy status,
-	// an external CI) can't be rerun here and is skipped. Refusals are an
-	// `ActionError`; a 409 means the branch has no failed job to rerun, or
-	// that the forge is a Forgejo older than version 17, which has no rerun
-	// route (`ForgeHealth.rerunChecksBlocked` says so beforehand). On
-	// Forgejo the version is checked before the runs are looked up, as for a
-	// pull request, and a refusal that comes after some jobs restarted ends
-	// with which jobs restarted and which did not.
+	// The Main branches page offers it when a job of the row has failed. On
+	// Forgejo that can be a job in a run still running or waiting (blocked and
+	// unknown count as waiting), and this call restarts it, while the row's
+	// `status` reads `running` unless another run on the commit has already
+	// failed. When the job list of such a run, or of a cancelled one, can't be
+	// read or is cut short, the call fails and nothing restarts. A row with a
+	// `jobsTruncated` run is drawn from its `status`, so the page can show it
+	// running and still offer this call, which fails if it has to read the cut
+	// list. A failed check that isn't an Actions job (a third-party check, a
+	// legacy status, an external CI) can't be rerun here and is skipped.
+	// Refusals are an `ActionError`; a 409 means the branch has no failed job
+	// to rerun, or that the forge is a Forgejo older than version 17, which
+	// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
+	// beforehand). On Forgejo the version is checked before the runs are
+	// looked up, as for a pull request, and a refusal that comes after some
+	// jobs restarted ends with which jobs restarted and which did not.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15841,19 +15886,28 @@ type ClientWithResponsesInterface interface {
 	//
 	// The branch twin of POST /api/v1/pull-requests/rerun-checks. Asks the forge
 	// to rerun the failed jobs of the Actions workflow runs on the commit
-	// the branch's job list shows, and nothing that passed. It
+	// the branch's job list shows, and no run without a failed job. It
 	// answers once the forge has queued them, not when they finish, so a
 	// client shows a queued state and lets the next refresh carry the result.
+	// On Forgejo the jobs that need a rerun job restart with it, and a run
+	// that a newer run of its workflow replaced on the row is left alone.
 	//
-	// A Main branches row offers it when its `status` is `failed`. A failed
-	// check that isn't an Actions job (a third-party check, a legacy status,
-	// an external CI) can't be rerun here and is skipped. Refusals are an
-	// `ActionError`; a 409 means the branch has no failed job to rerun, or
-	// that the forge is a Forgejo older than version 17, which has no rerun
-	// route (`ForgeHealth.rerunChecksBlocked` says so beforehand). On
-	// Forgejo the version is checked before the runs are looked up, as for a
-	// pull request, and a refusal that comes after some jobs restarted ends
-	// with which jobs restarted and which did not.
+	// The Main branches page offers it when a job of the row has failed. On
+	// Forgejo that can be a job in a run still running or waiting (blocked and
+	// unknown count as waiting), and this call restarts it, while the row's
+	// `status` reads `running` unless another run on the commit has already
+	// failed. When the job list of such a run, or of a cancelled one, can't be
+	// read or is cut short, the call fails and nothing restarts. A row with a
+	// `jobsTruncated` run is drawn from its `status`, so the page can show it
+	// running and still offer this call, which fails if it has to read the cut
+	// list. A failed check that isn't an Actions job (a third-party check, a
+	// legacy status, an external CI) can't be rerun here and is skipped.
+	// Refusals are an `ActionError`; a 409 means the branch has no failed job
+	// to rerun, or that the forge is a Forgejo older than version 17, which
+	// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
+	// beforehand). On Forgejo the version is checked before the runs are
+	// looked up, as for a pull request, and a refusal that comes after some
+	// jobs restarted ends with which jobs restarted and which did not.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -23285,19 +23339,28 @@ func (c *ClientWithResponses) ListAdvisoriesWithResponse(ctx context.Context, pa
 //
 // The branch twin of POST /api/v1/pull-requests/rerun-checks. Asks the forge
 // to rerun the failed jobs of the Actions workflow runs on the commit
-// the branch's job list shows, and nothing that passed. It
+// the branch's job list shows, and no run without a failed job. It
 // answers once the forge has queued them, not when they finish, so a
 // client shows a queued state and lets the next refresh carry the result.
+// On Forgejo the jobs that need a rerun job restart with it, and a run
+// that a newer run of its workflow replaced on the row is left alone.
 //
-// A Main branches row offers it when its `status` is `failed`. A failed
-// check that isn't an Actions job (a third-party check, a legacy status,
-// an external CI) can't be rerun here and is skipped. Refusals are an
-// `ActionError`; a 409 means the branch has no failed job to rerun, or
-// that the forge is a Forgejo older than version 17, which has no rerun
-// route (`ForgeHealth.rerunChecksBlocked` says so beforehand). On
-// Forgejo the version is checked before the runs are looked up, as for a
-// pull request, and a refusal that comes after some jobs restarted ends
-// with which jobs restarted and which did not.
+// The Main branches page offers it when a job of the row has failed. On
+// Forgejo that can be a job in a run still running or waiting (blocked and
+// unknown count as waiting), and this call restarts it, while the row's
+// `status` reads `running` unless another run on the commit has already
+// failed. When the job list of such a run, or of a cancelled one, can't be
+// read or is cut short, the call fails and nothing restarts. A row with a
+// `jobsTruncated` run is drawn from its `status`, so the page can show it
+// running and still offer this call, which fails if it has to read the cut
+// list. A failed check that isn't an Actions job (a third-party check, a
+// legacy status, an external CI) can't be rerun here and is skipped.
+// Refusals are an `ActionError`; a 409 means the branch has no failed job
+// to rerun, or that the forge is a Forgejo older than version 17, which
+// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
+// beforehand). On Forgejo the version is checked before the runs are
+// looked up, as for a pull request, and a refusal that comes after some
+// jobs restarted ends with which jobs restarted and which did not.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -23314,19 +23377,28 @@ func (c *ClientWithResponses) RerunMainBranchChecksWithBodyWithResponse(ctx cont
 //
 // The branch twin of POST /api/v1/pull-requests/rerun-checks. Asks the forge
 // to rerun the failed jobs of the Actions workflow runs on the commit
-// the branch's job list shows, and nothing that passed. It
+// the branch's job list shows, and no run without a failed job. It
 // answers once the forge has queued them, not when they finish, so a
 // client shows a queued state and lets the next refresh carry the result.
+// On Forgejo the jobs that need a rerun job restart with it, and a run
+// that a newer run of its workflow replaced on the row is left alone.
 //
-// A Main branches row offers it when its `status` is `failed`. A failed
-// check that isn't an Actions job (a third-party check, a legacy status,
-// an external CI) can't be rerun here and is skipped. Refusals are an
-// `ActionError`; a 409 means the branch has no failed job to rerun, or
-// that the forge is a Forgejo older than version 17, which has no rerun
-// route (`ForgeHealth.rerunChecksBlocked` says so beforehand). On
-// Forgejo the version is checked before the runs are looked up, as for a
-// pull request, and a refusal that comes after some jobs restarted ends
-// with which jobs restarted and which did not.
+// The Main branches page offers it when a job of the row has failed. On
+// Forgejo that can be a job in a run still running or waiting (blocked and
+// unknown count as waiting), and this call restarts it, while the row's
+// `status` reads `running` unless another run on the commit has already
+// failed. When the job list of such a run, or of a cancelled one, can't be
+// read or is cut short, the call fails and nothing restarts. A row with a
+// `jobsTruncated` run is drawn from its `status`, so the page can show it
+// running and still offer this call, which fails if it has to read the cut
+// list. A failed check that isn't an Actions job (a third-party check, a
+// legacy status, an external CI) can't be rerun here and is skipped.
+// Refusals are an `ActionError`; a 409 means the branch has no failed job
+// to rerun, or that the forge is a Forgejo older than version 17, which
+// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
+// beforehand). On Forgejo the version is checked before the runs are
+// looked up, as for a pull request, and a refusal that comes after some
+// jobs restarted ends with which jobs restarted and which did not.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
