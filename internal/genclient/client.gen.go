@@ -2540,6 +2540,15 @@ type ForgeHealth struct {
 	Failure *ForgeFailure `json:"failure,omitempty"`
 	Forge   Forge         `json:"forge"`
 
+	// FreshestReadAt When anything of the forge last read fine: the newest of
+	// `staleSince` and the last read of a single repository since, by a
+	// webhook refresh. It is `staleSince` itself when no repository has
+	// been read since. Set with `staleRepoCount`, and omitted with it.
+	// With both a client can say "3 of 40 repositories are from 11:00,
+	// the rest are current". Worked out from a repository's read, never
+	// from an error.
+	FreshestReadAt *time.Time `json:"freshestReadAt,omitempty"`
+
 	// ProviderStatus What the forge's own status page reports, set only for GitHub, only while it is unreachable (reachable is false, errorKind unreachable, upstream_error or unknown), and only when the page names an incident or a degraded component the dashboard uses (API Requests, Pull Requests, Actions or Webhooks). The page is read only after a failed call, at most once a minute, with a request that carries nothing about the user. Omitted when the page reports nothing there, when it can't be read, and for Forgejo, which has no such page. A client says "GitHub reports an incident" and leaves the cause of a failure with no incident to the forge's own error.
 	ProviderStatus *ProviderStatus `json:"providerStatus,omitempty"`
 
@@ -2572,6 +2581,12 @@ type ForgeHealth struct {
 	// locked. A client can say "slow to answer, showing data from 3
 	// minutes ago".
 	RowsReadAt *time.Time `json:"rowsReadAt,omitempty"`
+
+	// StaleRepoCount How many of the forge's repositories still show an earlier answer
+	// (those whose own `staleSince` is set), while `staleSince` is set.
+	// The rest were read since, by a webhook refresh. Omitted with
+	// `staleSince`, so it never reads 0.
+	StaleRepoCount *int `json:"staleRepoCount,omitempty"`
 
 	// StaleSince Present when the last refresh against this forge failed, or the
 	// forge has not been asked yet since the app started (see
