@@ -437,6 +437,36 @@ func (e ForgeErrorKind) Valid() bool {
 	}
 }
 
+// Defines values for ForgeFailureFault.
+const (
+	ForgeFailureFaultDns       ForgeFailureFault = "dns"
+	ForgeFailureFaultRefused   ForgeFailureFault = "refused"
+	ForgeFailureFaultReset     ForgeFailureFault = "reset"
+	ForgeFailureFaultResources ForgeFailureFault = "resources"
+	ForgeFailureFaultTimeout   ForgeFailureFault = "timeout"
+	ForgeFailureFaultTls       ForgeFailureFault = "tls"
+)
+
+// Valid indicates whether the value is a known member of the ForgeFailureFault enum.
+func (e ForgeFailureFault) Valid() bool {
+	switch e {
+	case ForgeFailureFaultDns:
+		return true
+	case ForgeFailureFaultRefused:
+		return true
+	case ForgeFailureFaultReset:
+		return true
+	case ForgeFailureFaultResources:
+		return true
+	case ForgeFailureFaultTimeout:
+		return true
+	case ForgeFailureFaultTls:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ForgeFailurePath.
 const (
 	ForgeFailurePathDeadline ForgeFailurePath = "deadline"
@@ -452,6 +482,27 @@ func (e ForgeFailurePath) Valid() bool {
 	case ForgeFailurePathError:
 		return true
 	case ForgeFailurePathSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ForgeFailureRequest.
+const (
+	Listing  ForgeFailureRequest = "listing"
+	Querying ForgeFailureRequest = "querying"
+	Refresh  ForgeFailureRequest = "refresh"
+)
+
+// Valid indicates whether the value is a known member of the ForgeFailureRequest enum.
+func (e ForgeFailureRequest) Valid() bool {
+	switch e {
+	case Listing:
+		return true
+	case Querying:
+		return true
+	case Refresh:
 		return true
 	default:
 		return false
@@ -2384,8 +2435,19 @@ type ForgeFailure struct {
 	// At When that failure or miss was recorded.
 	At time.Time `json:"at"`
 
-	// Consecutive How many refreshes in a row have failed or missed, this one included. It starts again after a full read that answers, and after a restart.
+	// Consecutive How many refreshes in a row have failed or missed, this one included. It starts again after a full read that answers. A restart or a change of settings rebuilds the aggregator, which clears both the count and `failure` until the next failed refresh.
 	Consecutive int `json:"consecutive"`
+
+	// Fault For a request that got no response, how it came to none: "timeout"
+	// (no answer in time), "dns" (the name did not resolve), "refused"
+	// (nothing listening), "reset" (the connection was dropped), "tls"
+	// (the secure handshake failed) or "resources" (this host ran out of
+	// file handles, memory, buffers or local ports). Omitted when the
+	// forge answered, when the failure is a "deadline" or a "skipped"
+	// pass, and when none of these can be told. It is a class read from
+	// the transport error, never the error's text, so it carries no
+	// address or URL.
+	Fault *ForgeFailureFault `json:"fault,omitempty"`
 
 	// LastReadAt About when the forge's rows were last read before this failure, worked out as `staleSince` is, with the same limits. Omitted for a forge never read.
 	LastReadAt *time.Time `json:"lastReadAt,omitempty"`
@@ -2395,13 +2457,36 @@ type ForgeFailure struct {
 	// read was given up. "skipped": an earlier read was still running past
 	// that deadline, so the forge was not asked.
 	Path ForgeFailurePath `json:"path"`
+
+	// Request What was being asked. "listing": which repositories the forge has.
+	// "querying": the repositories themselves. "refresh": the whole
+	// refresh, when no single request is known, which is always so for
+	// a "deadline" or a "skipped" pass.
+	Request ForgeFailureRequest `json:"request"`
 }
+
+// ForgeFailureFault For a request that got no response, how it came to none: "timeout"
+// (no answer in time), "dns" (the name did not resolve), "refused"
+// (nothing listening), "reset" (the connection was dropped), "tls"
+// (the secure handshake failed) or "resources" (this host ran out of
+// file handles, memory, buffers or local ports). Omitted when the
+// forge answered, when the failure is a "deadline" or a "skipped"
+// pass, and when none of these can be told. It is a class read from
+// the transport error, never the error's text, so it carries no
+// address or URL.
+type ForgeFailureFault string
 
 // ForgeFailurePath "error": the read ended in a failure. "deadline": the forge had
 // not answered within the scheduled deadline of three minutes and the
 // read was given up. "skipped": an earlier read was still running past
 // that deadline, so the forge was not asked.
 type ForgeFailurePath string
+
+// ForgeFailureRequest What was being asked. "listing": which repositories the forge has.
+// "querying": the repositories themselves. "refresh": the whole
+// refresh, when no single request is known, which is always so for
+// a "deadline" or a "skipped" pass.
+type ForgeFailureRequest string
 
 // ForgeHealth defines model for ForgeHealth.
 type ForgeHealth struct {
