@@ -1629,9 +1629,11 @@ type BranchDeletionReason string
 // cancelled reads as cancelled in that fold. GitHub says `cancelled`
 // here too when cancelled runs are the only reason its rollup reads
 // failed (no failed check, no held run, nothing running). Forgejo's does
-// when every failure status is a cancelled Actions job and nothing waits. `cancelled` is not failing (the failing filter and
-// the failed counts leave it out) and not a pass (merge rules that want a
-// pass still wait).
+// when every failure status is a cancelled Actions job and nothing
+// waits, and never says `success` while it counts a cancelled job.
+// `cancelled` is not failing (the failing filter and the failed counts
+// leave it out) and not a pass (merge rules that want a pass still
+// wait).
 type CIStatus string
 
 // CancelRunRequest defines model for CancelRunRequest.
@@ -2863,9 +2865,11 @@ type LinkedPullRequest struct {
 	// cancelled reads as cancelled in that fold. GitHub says `cancelled`
 	// here too when cancelled runs are the only reason its rollup reads
 	// failed (no failed check, no held run, nothing running). Forgejo's does
-	// when every failure status is a cancelled Actions job and nothing waits. `cancelled` is not failing (the failing filter and
-	// the failed counts leave it out) and not a pass (merge rules that want a
-	// pass still wait).
+	// when every failure status is a cancelled Actions job and nothing
+	// waits, and never says `success` while it counts a cancelled job.
+	// `cancelled` is not failing (the failing filter and the failed counts
+	// leave it out) and not a pass (merge rules that want a pass still
+	// wait).
 	Ci CIStatus `json:"ci"`
 
 	// Draft True while the pull request is a draft. Otherwise it is open.
@@ -3549,9 +3553,11 @@ type PullRequest struct {
 	// cancelled reads as cancelled in that fold. GitHub says `cancelled`
 	// here too when cancelled runs are the only reason its rollup reads
 	// failed (no failed check, no held run, nothing running). Forgejo's does
-	// when every failure status is a cancelled Actions job and nothing waits. `cancelled` is not failing (the failing filter and
-	// the failed counts leave it out) and not a pass (merge rules that want a
-	// pass still wait).
+	// when every failure status is a cancelled Actions job and nothing
+	// waits, and never says `success` while it counts a cancelled job.
+	// `cancelled` is not failing (the failing filter and the failed counts
+	// leave it out) and not a pass (merge rules that want a pass still
+	// wait).
 	Ci CIStatus `json:"ci"`
 
 	// ClosesIssues The issues the pull request will close when it merges. Always
@@ -4473,11 +4479,17 @@ type SessionUser struct {
 // A blank `githubToken` or `forgejoToken` keeps whatever token is
 // already saved for that forge rather than clearing it — this is
 // the only way to update the username fields without having to
-// resubmit a token you don't want to re-paste. githubAppInstallationId
-// is different: not coalesced. 0 or omitted removes the installation
-// that SettingsResponse reports and no other, so with another enabled
-// one saved the response reports that next one. A new ID is rejected
-// (400) if the server has no GitHub App configured (see
+// resubmit a token you don't want to re-paste. A user can have several
+// GitHub App installations saved, and a client may not have read the
+// latest list, so a save says what it changes:
+// previousGithubAppInstallationId is the ID the client last saw saved,
+// and githubAppInstallationId the one it wants in its place. When the
+// two are equal, an omitted one counting as 0, no installation changes.
+// When they differ, the previous one is removed, if it is still saved,
+// and no other. Then the new one, unless it is 0 or already saved,
+// enabled or suspended, is added as the first. Sending the same save
+// again changes nothing more. Adding an installation is rejected (400)
+// if the server has no GitHub App configured (see
 // SettingsResponse.githubAppConfigured). Theme isn't settable
 // here at all — see PUT /api/v1/settings/theme.
 type SettingsRequest struct {
@@ -4496,9 +4508,11 @@ type SettingsRequest struct {
 	ForgejoUrl      *string `json:"forgejoUrl,omitempty"`
 	ForgejoUsername *string `json:"forgejoUsername,omitempty"`
 
-	// GithubAppInstallationId 0 removes the reported installation. A negative or non-integer
-	// value is a 400 naming this field, as is a value other than 0 or the
-	// saved one on a server with no GitHub App configured.
+	// GithubAppInstallationId The installation wanted in place of
+	// previousGithubAppInstallationId, 0 or omitted for none. On its own
+	// 0 removes nothing. A negative or non-integer value is a 400 naming
+	// this field, as is one that would add an installation on a server
+	// with no GitHub App configured.
 	GithubAppInstallationId *int64  `json:"githubAppInstallationId,omitempty"`
 	GithubToken             *string `json:"githubToken,omitempty"`
 	GithubUsername          *string `json:"githubUsername,omitempty"`
@@ -4516,6 +4530,14 @@ type SettingsRequest struct {
 	// and nothing is saved. More than 20 entries, or an entry over 200
 	// characters, is a 400 too. See SettingsResponse.ignoredTitles.
 	IgnoredTitles *[]string `json:"ignoredTitles,omitempty"`
+
+	// PreviousGithubAppInstallationId The installation ID the client last saw saved, as
+	// SettingsResponse.githubAppInstallationId reported it when the
+	// client's value was set, 0 or omitted for none. It is the only
+	// installation this save can remove, and only when
+	// githubAppInstallationId differs from it. A negative or
+	// non-integer value is a 400 naming this field.
+	PreviousGithubAppInstallationId *int64 `json:"previousGithubAppInstallationId,omitempty"`
 
 	// RenovateAuthors Replaces the saved list. Entries are trimmed; blanks and
 	// repeats (ignoring case) are dropped. Omitted or empty clears it.
@@ -7402,10 +7424,13 @@ type ClientInterface interface {
 	// Replaces every field except a blank token, which means "keep
 	// whatever's already saved" rather than "clear it" — the only
 	// sensible behavior for a field the browser is never shown the
-	// current value of. Saving triggers that user's dashboard to start
-	// refreshing from the new configuration. The response holds what is
-	// saved afterwards, as a following `GET /api/v1/settings` reports it,
-	// so `githubAppInstallationId` can differ from the one sent.
+	// current value of. The GitHub App installations are the other
+	// exception: they change only when `githubAppInstallationId` differs
+	// from `previousGithubAppInstallationId`. Saving triggers that user's
+	// dashboard to start refreshing from the new configuration. The
+	// response holds what is saved afterwards, as a following
+	// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
+	// differ from the one sent.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7417,10 +7442,13 @@ type ClientInterface interface {
 	// Replaces every field except a blank token, which means "keep
 	// whatever's already saved" rather than "clear it" — the only
 	// sensible behavior for a field the browser is never shown the
-	// current value of. Saving triggers that user's dashboard to start
-	// refreshing from the new configuration. The response holds what is
-	// saved afterwards, as a following `GET /api/v1/settings` reports it,
-	// so `githubAppInstallationId` can differ from the one sent.
+	// current value of. The GitHub App installations are the other
+	// exception: they change only when `githubAppInstallationId` differs
+	// from `previousGithubAppInstallationId`. Saving triggers that user's
+	// dashboard to start refreshing from the new configuration. The
+	// response holds what is saved afterwards, as a following
+	// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
+	// differ from the one sent.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10733,10 +10761,13 @@ func (c *Client) GetSettings(ctx context.Context, reqEditors ...RequestEditorFn)
 // Replaces every field except a blank token, which means "keep
 // whatever's already saved" rather than "clear it" — the only
 // sensible behavior for a field the browser is never shown the
-// current value of. Saving triggers that user's dashboard to start
-// refreshing from the new configuration. The response holds what is
-// saved afterwards, as a following `GET /api/v1/settings` reports it,
-// so `githubAppInstallationId` can differ from the one sent.
+// current value of. The GitHub App installations are the other
+// exception: they change only when `githubAppInstallationId` differs
+// from `previousGithubAppInstallationId`. Saving triggers that user's
+// dashboard to start refreshing from the new configuration. The
+// response holds what is saved afterwards, as a following
+// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
+// differ from the one sent.
 //
 // Takes any type of body and a specified content type.
 //
@@ -10758,10 +10789,13 @@ func (c *Client) PutSettingsWithBody(ctx context.Context, contentType string, bo
 // Replaces every field except a blank token, which means "keep
 // whatever's already saved" rather than "clear it" — the only
 // sensible behavior for a field the browser is never shown the
-// current value of. Saving triggers that user's dashboard to start
-// refreshing from the new configuration. The response holds what is
-// saved afterwards, as a following `GET /api/v1/settings` reports it,
-// so `githubAppInstallationId` can differ from the one sent.
+// current value of. The GitHub App installations are the other
+// exception: they change only when `githubAppInstallationId` differs
+// from `previousGithubAppInstallationId`. Saving triggers that user's
+// dashboard to start refreshing from the new configuration. The
+// response holds what is saved afterwards, as a following
+// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
+// differ from the one sent.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16894,10 +16928,13 @@ type ClientWithResponsesInterface interface {
 	// Replaces every field except a blank token, which means "keep
 	// whatever's already saved" rather than "clear it" — the only
 	// sensible behavior for a field the browser is never shown the
-	// current value of. Saving triggers that user's dashboard to start
-	// refreshing from the new configuration. The response holds what is
-	// saved afterwards, as a following `GET /api/v1/settings` reports it,
-	// so `githubAppInstallationId` can differ from the one sent.
+	// current value of. The GitHub App installations are the other
+	// exception: they change only when `githubAppInstallationId` differs
+	// from `previousGithubAppInstallationId`. Saving triggers that user's
+	// dashboard to start refreshing from the new configuration. The
+	// response holds what is saved afterwards, as a following
+	// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
+	// differ from the one sent.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16909,10 +16946,13 @@ type ClientWithResponsesInterface interface {
 	// Replaces every field except a blank token, which means "keep
 	// whatever's already saved" rather than "clear it" — the only
 	// sensible behavior for a field the browser is never shown the
-	// current value of. Saving triggers that user's dashboard to start
-	// refreshing from the new configuration. The response holds what is
-	// saved afterwards, as a following `GET /api/v1/settings` reports it,
-	// so `githubAppInstallationId` can differ from the one sent.
+	// current value of. The GitHub App installations are the other
+	// exception: they change only when `githubAppInstallationId` differs
+	// from `previousGithubAppInstallationId`. Saving triggers that user's
+	// dashboard to start refreshing from the new configuration. The
+	// response holds what is saved afterwards, as a following
+	// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
+	// differ from the one sent.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24655,10 +24695,13 @@ func (c *ClientWithResponses) GetSettingsWithResponse(ctx context.Context, reqEd
 // Replaces every field except a blank token, which means "keep
 // whatever's already saved" rather than "clear it" — the only
 // sensible behavior for a field the browser is never shown the
-// current value of. Saving triggers that user's dashboard to start
-// refreshing from the new configuration. The response holds what is
-// saved afterwards, as a following `GET /api/v1/settings` reports it,
-// so `githubAppInstallationId` can differ from the one sent.
+// current value of. The GitHub App installations are the other
+// exception: they change only when `githubAppInstallationId` differs
+// from `previousGithubAppInstallationId`. Saving triggers that user's
+// dashboard to start refreshing from the new configuration. The
+// response holds what is saved afterwards, as a following
+// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
+// differ from the one sent.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -24676,10 +24719,13 @@ func (c *ClientWithResponses) PutSettingsWithBodyWithResponse(ctx context.Contex
 // Replaces every field except a blank token, which means "keep
 // whatever's already saved" rather than "clear it" — the only
 // sensible behavior for a field the browser is never shown the
-// current value of. Saving triggers that user's dashboard to start
-// refreshing from the new configuration. The response holds what is
-// saved afterwards, as a following `GET /api/v1/settings` reports it,
-// so `githubAppInstallationId` can differ from the one sent.
+// current value of. The GitHub App installations are the other
+// exception: they change only when `githubAppInstallationId` differs
+// from `previousGithubAppInstallationId`. Saving triggers that user's
+// dashboard to start refreshing from the new configuration. The
+// response holds what is saved afterwards, as a following
+// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
+// differ from the one sent.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
