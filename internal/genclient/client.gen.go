@@ -6950,20 +6950,22 @@ type ClientInterface interface {
 	// Forgejo commit status doesn't say which workflow run it came from, so
 	// Forgejo's runs are found by the head commit instead. A failed check
 	// that isn't an Actions job (a third-party check, a legacy status, an
-	// external CI) can't be rerun here and is skipped. On Forgejo the
-	// jobs of each failed or cancelled run that can still count are listed
-	// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
-	// because another of its jobs was. A cancelled job isn't asked for.
-	// Forgejo restarts the jobs that need a rerun one, so a job that passed
-	// or was cancelled but waits on a failed one goes again too. Forgejo
-	// gained the rerun routes in version 17; an older instance answers 409
-	// with a plain sentence and sends no rerun request to the forge (the
-	// version is checked before the pull request or its runs are looked up),
-	// and says so up front in `ForgeHealth.rerunChecksBlocked`.
-	// `rerun_checks` still appears in `allowedActions` for such a Forgejo: a
-	// caller learns of the block from that health entry or from the 409. The
-	// block is per forge kind, so with an old and a new Forgejo side by side
-	// the 409 answers a click on the old one.
+	// external CI) can't be rerun here and is skipped. On Forgejo the jobs
+	// of each failed, cancelled, running or waiting run that can still
+	// count are listed and each failed job is rerun by itself, including a
+	// failed job of a run that reads cancelled, running or waiting because
+	// of its other jobs. A cancelled or still-going job isn't asked for.
+	// Forgejo restarts the jobs that need a rerun one, so a job that
+	// passed, was cancelled or is still going but waits on a failed one
+	// goes again too. Forgejo gained the rerun routes in version 17; an
+	// older instance answers 409 with a plain sentence and sends no rerun
+	// request to the forge (the version is checked before the pull request
+	// or its runs are looked up), and says so up front in
+	// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
+	// `allowedActions` for such a Forgejo: a caller learns of the block
+	// from that health entry or from the 409. The block is per forge kind,
+	// so with an old and a new Forgejo side by side the 409 answers a
+	// click on the old one.
 	//
 	// Refusals are an `ActionError` (see Merge). `not_mergeable` with a 409
 	// means the pull request has no failed check to rerun. Anything the
@@ -7002,20 +7004,22 @@ type ClientInterface interface {
 	// Forgejo commit status doesn't say which workflow run it came from, so
 	// Forgejo's runs are found by the head commit instead. A failed check
 	// that isn't an Actions job (a third-party check, a legacy status, an
-	// external CI) can't be rerun here and is skipped. On Forgejo the
-	// jobs of each failed or cancelled run that can still count are listed
-	// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
-	// because another of its jobs was. A cancelled job isn't asked for.
-	// Forgejo restarts the jobs that need a rerun one, so a job that passed
-	// or was cancelled but waits on a failed one goes again too. Forgejo
-	// gained the rerun routes in version 17; an older instance answers 409
-	// with a plain sentence and sends no rerun request to the forge (the
-	// version is checked before the pull request or its runs are looked up),
-	// and says so up front in `ForgeHealth.rerunChecksBlocked`.
-	// `rerun_checks` still appears in `allowedActions` for such a Forgejo: a
-	// caller learns of the block from that health entry or from the 409. The
-	// block is per forge kind, so with an old and a new Forgejo side by side
-	// the 409 answers a click on the old one.
+	// external CI) can't be rerun here and is skipped. On Forgejo the jobs
+	// of each failed, cancelled, running or waiting run that can still
+	// count are listed and each failed job is rerun by itself, including a
+	// failed job of a run that reads cancelled, running or waiting because
+	// of its other jobs. A cancelled or still-going job isn't asked for.
+	// Forgejo restarts the jobs that need a rerun one, so a job that
+	// passed, was cancelled or is still going but waits on a failed one
+	// goes again too. Forgejo gained the rerun routes in version 17; an
+	// older instance answers 409 with a plain sentence and sends no rerun
+	// request to the forge (the version is checked before the pull request
+	// or its runs are looked up), and says so up front in
+	// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
+	// `allowedActions` for such a Forgejo: a caller learns of the block
+	// from that health entry or from the 409. The block is per forge kind,
+	// so with an old and a new Forgejo side by side the 409 answers a
+	// click on the old one.
 	//
 	// Refusals are an `ActionError` (see Merge). `not_mergeable` with a 409
 	// means the pull request has no failed check to rerun. Anything the
@@ -10027,20 +10031,22 @@ func (c *Client) ReopenPullRequest(ctx context.Context, body ReopenPullRequestJS
 // Forgejo commit status doesn't say which workflow run it came from, so
 // Forgejo's runs are found by the head commit instead. A failed check
 // that isn't an Actions job (a third-party check, a legacy status, an
-// external CI) can't be rerun here and is skipped. On Forgejo the
-// jobs of each failed or cancelled run that can still count are listed
-// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
-// because another of its jobs was. A cancelled job isn't asked for.
-// Forgejo restarts the jobs that need a rerun one, so a job that passed
-// or was cancelled but waits on a failed one goes again too. Forgejo
-// gained the rerun routes in version 17; an older instance answers 409
-// with a plain sentence and sends no rerun request to the forge (the
-// version is checked before the pull request or its runs are looked up),
-// and says so up front in `ForgeHealth.rerunChecksBlocked`.
-// `rerun_checks` still appears in `allowedActions` for such a Forgejo: a
-// caller learns of the block from that health entry or from the 409. The
-// block is per forge kind, so with an old and a new Forgejo side by side
-// the 409 answers a click on the old one.
+// external CI) can't be rerun here and is skipped. On Forgejo the jobs
+// of each failed, cancelled, running or waiting run that can still
+// count are listed and each failed job is rerun by itself, including a
+// failed job of a run that reads cancelled, running or waiting because
+// of its other jobs. A cancelled or still-going job isn't asked for.
+// Forgejo restarts the jobs that need a rerun one, so a job that
+// passed, was cancelled or is still going but waits on a failed one
+// goes again too. Forgejo gained the rerun routes in version 17; an
+// older instance answers 409 with a plain sentence and sends no rerun
+// request to the forge (the version is checked before the pull request
+// or its runs are looked up), and says so up front in
+// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
+// `allowedActions` for such a Forgejo: a caller learns of the block
+// from that health entry or from the 409. The block is per forge kind,
+// so with an old and a new Forgejo side by side the 409 answers a
+// click on the old one.
 //
 // Refusals are an `ActionError` (see Merge). `not_mergeable` with a 409
 // means the pull request has no failed check to rerun. Anything the
@@ -10089,20 +10095,22 @@ func (c *Client) RerunPullRequestChecksWithBody(ctx context.Context, contentType
 // Forgejo commit status doesn't say which workflow run it came from, so
 // Forgejo's runs are found by the head commit instead. A failed check
 // that isn't an Actions job (a third-party check, a legacy status, an
-// external CI) can't be rerun here and is skipped. On Forgejo the
-// jobs of each failed or cancelled run that can still count are listed
-// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
-// because another of its jobs was. A cancelled job isn't asked for.
-// Forgejo restarts the jobs that need a rerun one, so a job that passed
-// or was cancelled but waits on a failed one goes again too. Forgejo
-// gained the rerun routes in version 17; an older instance answers 409
-// with a plain sentence and sends no rerun request to the forge (the
-// version is checked before the pull request or its runs are looked up),
-// and says so up front in `ForgeHealth.rerunChecksBlocked`.
-// `rerun_checks` still appears in `allowedActions` for such a Forgejo: a
-// caller learns of the block from that health entry or from the 409. The
-// block is per forge kind, so with an old and a new Forgejo side by side
-// the 409 answers a click on the old one.
+// external CI) can't be rerun here and is skipped. On Forgejo the jobs
+// of each failed, cancelled, running or waiting run that can still
+// count are listed and each failed job is rerun by itself, including a
+// failed job of a run that reads cancelled, running or waiting because
+// of its other jobs. A cancelled or still-going job isn't asked for.
+// Forgejo restarts the jobs that need a rerun one, so a job that
+// passed, was cancelled or is still going but waits on a failed one
+// goes again too. Forgejo gained the rerun routes in version 17; an
+// older instance answers 409 with a plain sentence and sends no rerun
+// request to the forge (the version is checked before the pull request
+// or its runs are looked up), and says so up front in
+// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
+// `allowedActions` for such a Forgejo: a caller learns of the block
+// from that health entry or from the 409. The block is per forge kind,
+// so with an old and a new Forgejo side by side the 409 answers a
+// click on the old one.
 //
 // Refusals are an `ActionError` (see Merge). `not_mergeable` with a 409
 // means the pull request has no failed check to rerun. Anything the
@@ -16424,20 +16432,22 @@ type ClientWithResponsesInterface interface {
 	// Forgejo commit status doesn't say which workflow run it came from, so
 	// Forgejo's runs are found by the head commit instead. A failed check
 	// that isn't an Actions job (a third-party check, a legacy status, an
-	// external CI) can't be rerun here and is skipped. On Forgejo the
-	// jobs of each failed or cancelled run that can still count are listed
-	// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
-	// because another of its jobs was. A cancelled job isn't asked for.
-	// Forgejo restarts the jobs that need a rerun one, so a job that passed
-	// or was cancelled but waits on a failed one goes again too. Forgejo
-	// gained the rerun routes in version 17; an older instance answers 409
-	// with a plain sentence and sends no rerun request to the forge (the
-	// version is checked before the pull request or its runs are looked up),
-	// and says so up front in `ForgeHealth.rerunChecksBlocked`.
-	// `rerun_checks` still appears in `allowedActions` for such a Forgejo: a
-	// caller learns of the block from that health entry or from the 409. The
-	// block is per forge kind, so with an old and a new Forgejo side by side
-	// the 409 answers a click on the old one.
+	// external CI) can't be rerun here and is skipped. On Forgejo the jobs
+	// of each failed, cancelled, running or waiting run that can still
+	// count are listed and each failed job is rerun by itself, including a
+	// failed job of a run that reads cancelled, running or waiting because
+	// of its other jobs. A cancelled or still-going job isn't asked for.
+	// Forgejo restarts the jobs that need a rerun one, so a job that
+	// passed, was cancelled or is still going but waits on a failed one
+	// goes again too. Forgejo gained the rerun routes in version 17; an
+	// older instance answers 409 with a plain sentence and sends no rerun
+	// request to the forge (the version is checked before the pull request
+	// or its runs are looked up), and says so up front in
+	// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
+	// `allowedActions` for such a Forgejo: a caller learns of the block
+	// from that health entry or from the 409. The block is per forge kind,
+	// so with an old and a new Forgejo side by side the 409 answers a
+	// click on the old one.
 	//
 	// Refusals are an `ActionError` (see Merge). `not_mergeable` with a 409
 	// means the pull request has no failed check to rerun. Anything the
@@ -16476,20 +16486,22 @@ type ClientWithResponsesInterface interface {
 	// Forgejo commit status doesn't say which workflow run it came from, so
 	// Forgejo's runs are found by the head commit instead. A failed check
 	// that isn't an Actions job (a third-party check, a legacy status, an
-	// external CI) can't be rerun here and is skipped. On Forgejo the
-	// jobs of each failed or cancelled run that can still count are listed
-	// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
-	// because another of its jobs was. A cancelled job isn't asked for.
-	// Forgejo restarts the jobs that need a rerun one, so a job that passed
-	// or was cancelled but waits on a failed one goes again too. Forgejo
-	// gained the rerun routes in version 17; an older instance answers 409
-	// with a plain sentence and sends no rerun request to the forge (the
-	// version is checked before the pull request or its runs are looked up),
-	// and says so up front in `ForgeHealth.rerunChecksBlocked`.
-	// `rerun_checks` still appears in `allowedActions` for such a Forgejo: a
-	// caller learns of the block from that health entry or from the 409. The
-	// block is per forge kind, so with an old and a new Forgejo side by side
-	// the 409 answers a click on the old one.
+	// external CI) can't be rerun here and is skipped. On Forgejo the jobs
+	// of each failed, cancelled, running or waiting run that can still
+	// count are listed and each failed job is rerun by itself, including a
+	// failed job of a run that reads cancelled, running or waiting because
+	// of its other jobs. A cancelled or still-going job isn't asked for.
+	// Forgejo restarts the jobs that need a rerun one, so a job that
+	// passed, was cancelled or is still going but waits on a failed one
+	// goes again too. Forgejo gained the rerun routes in version 17; an
+	// older instance answers 409 with a plain sentence and sends no rerun
+	// request to the forge (the version is checked before the pull request
+	// or its runs are looked up), and says so up front in
+	// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
+	// `allowedActions` for such a Forgejo: a caller learns of the block
+	// from that health entry or from the 409. The block is per forge kind,
+	// so with an old and a new Forgejo side by side the 409 answers a
+	// click on the old one.
 	//
 	// Refusals are an `ActionError` (see Merge). `not_mergeable` with a 409
 	// means the pull request has no failed check to rerun. Anything the
@@ -24031,20 +24043,22 @@ func (c *ClientWithResponses) ReopenPullRequestWithResponse(ctx context.Context,
 // Forgejo commit status doesn't say which workflow run it came from, so
 // Forgejo's runs are found by the head commit instead. A failed check
 // that isn't an Actions job (a third-party check, a legacy status, an
-// external CI) can't be rerun here and is skipped. On Forgejo the
-// jobs of each failed or cancelled run that can still count are listed
-// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
-// because another of its jobs was. A cancelled job isn't asked for.
-// Forgejo restarts the jobs that need a rerun one, so a job that passed
-// or was cancelled but waits on a failed one goes again too. Forgejo
-// gained the rerun routes in version 17; an older instance answers 409
-// with a plain sentence and sends no rerun request to the forge (the
-// version is checked before the pull request or its runs are looked up),
-// and says so up front in `ForgeHealth.rerunChecksBlocked`.
-// `rerun_checks` still appears in `allowedActions` for such a Forgejo: a
-// caller learns of the block from that health entry or from the 409. The
-// block is per forge kind, so with an old and a new Forgejo side by side
-// the 409 answers a click on the old one.
+// external CI) can't be rerun here and is skipped. On Forgejo the jobs
+// of each failed, cancelled, running or waiting run that can still
+// count are listed and each failed job is rerun by itself, including a
+// failed job of a run that reads cancelled, running or waiting because
+// of its other jobs. A cancelled or still-going job isn't asked for.
+// Forgejo restarts the jobs that need a rerun one, so a job that
+// passed, was cancelled or is still going but waits on a failed one
+// goes again too. Forgejo gained the rerun routes in version 17; an
+// older instance answers 409 with a plain sentence and sends no rerun
+// request to the forge (the version is checked before the pull request
+// or its runs are looked up), and says so up front in
+// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
+// `allowedActions` for such a Forgejo: a caller learns of the block
+// from that health entry or from the 409. The block is per forge kind,
+// so with an old and a new Forgejo side by side the 409 answers a
+// click on the old one.
 //
 // Refusals are an `ActionError` (see Merge). `not_mergeable` with a 409
 // means the pull request has no failed check to rerun. Anything the
@@ -24089,20 +24103,22 @@ func (c *ClientWithResponses) RerunPullRequestChecksWithBodyWithResponse(ctx con
 // Forgejo commit status doesn't say which workflow run it came from, so
 // Forgejo's runs are found by the head commit instead. A failed check
 // that isn't an Actions job (a third-party check, a legacy status, an
-// external CI) can't be rerun here and is skipped. On Forgejo the
-// jobs of each failed or cancelled run that can still count are listed
-// and each failed job is rerun by itself, including a failed job of a run that reads cancelled
-// because another of its jobs was. A cancelled job isn't asked for.
-// Forgejo restarts the jobs that need a rerun one, so a job that passed
-// or was cancelled but waits on a failed one goes again too. Forgejo
-// gained the rerun routes in version 17; an older instance answers 409
-// with a plain sentence and sends no rerun request to the forge (the
-// version is checked before the pull request or its runs are looked up),
-// and says so up front in `ForgeHealth.rerunChecksBlocked`.
-// `rerun_checks` still appears in `allowedActions` for such a Forgejo: a
-// caller learns of the block from that health entry or from the 409. The
-// block is per forge kind, so with an old and a new Forgejo side by side
-// the 409 answers a click on the old one.
+// external CI) can't be rerun here and is skipped. On Forgejo the jobs
+// of each failed, cancelled, running or waiting run that can still
+// count are listed and each failed job is rerun by itself, including a
+// failed job of a run that reads cancelled, running or waiting because
+// of its other jobs. A cancelled or still-going job isn't asked for.
+// Forgejo restarts the jobs that need a rerun one, so a job that
+// passed, was cancelled or is still going but waits on a failed one
+// goes again too. Forgejo gained the rerun routes in version 17; an
+// older instance answers 409 with a plain sentence and sends no rerun
+// request to the forge (the version is checked before the pull request
+// or its runs are looked up), and says so up front in
+// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
+// `allowedActions` for such a Forgejo: a caller learns of the block
+// from that health entry or from the 409. The block is per forge kind,
+// so with an old and a new Forgejo side by side the 409 answers a
+// click on the old one.
 //
 // Refusals are an `ActionError` (see Merge). `not_mergeable` with a 409
 // means the pull request has no failed check to rerun. Anything the
