@@ -404,6 +404,30 @@ func (e Forge) Valid() bool {
 	}
 }
 
+// Defines values for ForgeCapabilitiesBadgeTone.
+const (
+	ForgeCapabilitiesBadgeToneNone    ForgeCapabilitiesBadgeTone = "none"
+	ForgeCapabilitiesBadgeToneOrange  ForgeCapabilitiesBadgeTone = "orange"
+	ForgeCapabilitiesBadgeToneSlate   ForgeCapabilitiesBadgeTone = "slate"
+	ForgeCapabilitiesBadgeToneUnknown ForgeCapabilitiesBadgeTone = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ForgeCapabilitiesBadgeTone enum.
+func (e ForgeCapabilitiesBadgeTone) Valid() bool {
+	switch e {
+	case ForgeCapabilitiesBadgeToneNone:
+		return true
+	case ForgeCapabilitiesBadgeToneOrange:
+		return true
+	case ForgeCapabilitiesBadgeToneSlate:
+		return true
+	case ForgeCapabilitiesBadgeToneUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ForgeErrorKind.
 const (
 	ForgeErrorKindConflict      ForgeErrorKind = "conflict"
@@ -2406,6 +2430,9 @@ type ForgeCapabilities struct {
 	// AvatarHosts Further fixed hosts that only avatars and repository logos load from. Empty when they live on the forge's own instance.
 	AvatarHosts []string `json:"avatarHosts"`
 
+	// BadgeTone The tone the forge's badge takes, from a short fixed set. `slate` and `orange` are two tones that pass the 4.5:1 contrast floor in light and dark, each with its own text and background colour in the client's palette. `none` says the forge takes no tone, so its badge is neutral and still names the forge. `unknown` says the server has no answer for this forge, which is not the same as `none`; a client treats it like `none` and does not guess from the forge's identifier. A later release may add a tone, and a client that doesn't know one shows the neutral badge.
+	BadgeTone ForgeCapabilitiesBadgeTone `json:"badgeTone"`
+
 	// ChecksViaWebhook True when the forge reports check results by webhook, so a pending run is polled only when no event arrived. False when results are found by polling.
 	ChecksViaWebhook bool `json:"checksViaWebhook"`
 
@@ -2445,6 +2472,9 @@ type ForgeCapabilities struct {
 	// StatusPageUrl The forge's public status page, or an empty string when it has none.
 	StatusPageUrl string `json:"statusPageUrl"`
 }
+
+// ForgeCapabilitiesBadgeTone The tone the forge's badge takes, from a short fixed set. `slate` and `orange` are two tones that pass the 4.5:1 contrast floor in light and dark, each with its own text and background colour in the client's palette. `none` says the forge takes no tone, so its badge is neutral and still names the forge. `unknown` says the server has no answer for this forge, which is not the same as `none`; a client treats it like `none` and does not guess from the forge's identifier. A later release may add a tone, and a client that doesn't know one shows the neutral badge.
+type ForgeCapabilitiesBadgeTone string
 
 // ForgeErrorKind Why a forge is unreachable, or why a write to it was rejected, as
 // coarse as every forge this service talks to can agree on.
