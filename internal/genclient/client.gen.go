@@ -2571,6 +2571,10 @@ type ForgeHealth struct {
 	// `staleSince` and the last read of a single repository since, by a
 	// webhook refresh. It is `staleSince` itself when no repository has
 	// been read since. Set with `staleRepoCount`, and omitted with it.
+	// It can be later than `staleSince` while every repository is
+	// still old, when a webhook refresh read one before a full read
+	// failed, so it shows that some data is current only when
+	// `staleRepoCount` is below the number of repositories.
 	// With both a client can say "3 of 40 repositories are from 11:00,
 	// the rest are current". Worked out from a repository's read, never
 	// from an error.
@@ -2612,7 +2616,8 @@ type ForgeHealth struct {
 	// StaleRepoCount How many of the forge's repositories still show an earlier answer
 	// (those whose own `staleSince` is set), while `staleSince` is set.
 	// The rest were read since, by a webhook refresh. Omitted with
-	// `staleSince`, so it never reads 0.
+	// `staleSince`, and omitted when the forge last answered with no
+	// repositories (nothing is old), so it never reads 0.
 	StaleRepoCount *int `json:"staleRepoCount,omitempty"`
 
 	// StaleSince Present when the last refresh against this forge failed, or the
