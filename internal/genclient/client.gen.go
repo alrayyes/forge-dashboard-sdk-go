@@ -107,6 +107,27 @@ func (e AdvisoryState) Valid() bool {
 	}
 }
 
+// Defines values for ApprovalWait.
+const (
+	ApprovalWaitNotWaiting ApprovalWait = "not_waiting"
+	ApprovalWaitUnknown    ApprovalWait = "unknown"
+	ApprovalWaitWaiting    ApprovalWait = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the ApprovalWait enum.
+func (e ApprovalWait) Valid() bool {
+	switch e {
+	case ApprovalWaitNotWaiting:
+		return true
+	case ApprovalWaitUnknown:
+		return true
+	case ApprovalWaitWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AutoMergeStatusState.
 const (
 	AutoMergeStatusStateStopped AutoMergeStatusState = "stopped"
@@ -305,6 +326,27 @@ func (e CheckWaitingFor) Valid() bool {
 	case Jobs:
 		return true
 	case Runner:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CheckLogAvailability.
+const (
+	CheckLogAvailabilityNo      CheckLogAvailability = "no"
+	CheckLogAvailabilityUnknown CheckLogAvailability = "unknown"
+	CheckLogAvailabilityYes     CheckLogAvailability = "yes"
+)
+
+// Valid indicates whether the value is a known member of the CheckLogAvailability enum.
+func (e CheckLogAvailability) Valid() bool {
+	switch e {
+	case CheckLogAvailabilityNo:
+		return true
+	case CheckLogAvailabilityUnknown:
+		return true
+	case CheckLogAvailabilityYes:
 		return true
 	default:
 		return false
@@ -551,6 +593,96 @@ func (e ForgeHealthCause) Valid() bool {
 	}
 }
 
+// Defines values for GitHubAppSource.
+const (
+	GitHubAppSourceSaved  GitHubAppSource = "saved"
+	GitHubAppSourceServer GitHubAppSource = "server"
+)
+
+// Valid indicates whether the value is a known member of the GitHubAppSource enum.
+func (e GitHubAppSource) Valid() bool {
+	switch e {
+	case GitHubAppSourceSaved:
+		return true
+	case GitHubAppSourceServer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GitHubAppWebhook.
+const (
+	NotSet    GitHubAppWebhook = "not_set"
+	Set       GitHubAppWebhook = "set"
+	Unmanaged GitHubAppWebhook = "unmanaged"
+)
+
+// Valid indicates whether the value is a known member of the GitHubAppWebhook enum.
+func (e GitHubAppWebhook) Valid() bool {
+	switch e {
+	case NotSet:
+		return true
+	case Set:
+		return true
+	case Unmanaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GitHubAppFallbackSource.
+const (
+	GitHubAppFallbackSourceServer GitHubAppFallbackSource = "server"
+)
+
+// Valid indicates whether the value is a known member of the GitHubAppFallbackSource enum.
+func (e GitHubAppFallbackSource) Valid() bool {
+	switch e {
+	case GitHubAppFallbackSourceServer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GitHubAppPermissionGranted.
+const (
+	GitHubAppPermissionGrantedNone GitHubAppPermissionGranted = "none"
+	GitHubAppPermissionGrantedRead GitHubAppPermissionGranted = "read"
+)
+
+// Valid indicates whether the value is a known member of the GitHubAppPermissionGranted enum.
+func (e GitHubAppPermissionGranted) Valid() bool {
+	switch e {
+	case GitHubAppPermissionGrantedNone:
+		return true
+	case GitHubAppPermissionGrantedRead:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GitHubAppPermissionRequired.
+const (
+	GitHubAppPermissionRequiredRead  GitHubAppPermissionRequired = "read"
+	GitHubAppPermissionRequiredWrite GitHubAppPermissionRequired = "write"
+)
+
+// Valid indicates whether the value is a known member of the GitHubAppPermissionRequired enum.
+func (e GitHubAppPermissionRequired) Valid() bool {
+	switch e {
+	case GitHubAppPermissionRequiredRead:
+		return true
+	case GitHubAppPermissionRequiredWrite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	HealthStatusOk HealthStatus = "ok"
@@ -638,6 +770,27 @@ func (e IssueRelation) Valid() bool {
 	case IssueRelationMentions:
 		return true
 	case IssueRelationRefs:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueState.
+const (
+	IssueStateClosed  IssueState = "closed"
+	IssueStateOpen    IssueState = "open"
+	IssueStateUnknown IssueState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the IssueState enum.
+func (e IssueState) Valid() bool {
+	switch e {
+	case IssueStateClosed:
+		return true
+	case IssueStateOpen:
+		return true
+	case IssueStateUnknown:
 		return true
 	default:
 		return false
@@ -785,6 +938,24 @@ func (e MergeStatus) Valid() bool {
 	}
 }
 
+// Defines values for PollCostState.
+const (
+	PollCostStateKnown   PollCostState = "known"
+	PollCostStateUnknown PollCostState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the PollCostState enum.
+func (e PollCostState) Valid() bool {
+	switch e {
+	case PollCostStateKnown:
+		return true
+	case PollCostStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProviderStatusIndicator.
 const (
 	ProviderStatusIndicatorCritical ProviderStatusIndicator = "critical"
@@ -914,6 +1085,24 @@ func (e QueuedActionRequestAction) Valid() bool {
 	}
 }
 
+// Defines values for RateLimitBudgetName.
+const (
+	Graphql RateLimitBudgetName = "graphql"
+	Rest    RateLimitBudgetName = "rest"
+)
+
+// Valid indicates whether the value is a known member of the RateLimitBudgetName enum.
+func (e RateLimitBudgetName) Valid() bool {
+	switch e {
+	case Graphql:
+		return true
+	case Rest:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReadyStatus.
 const (
 	ReadyStatusOk ReadyStatus = "ok"
@@ -923,6 +1112,21 @@ const (
 func (e ReadyStatus) Valid() bool {
 	switch e {
 	case ReadyStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RestartingEventRestarting.
+const (
+	True RestartingEventRestarting = true
+)
+
+// Valid indicates whether the value is a known member of the RestartingEventRestarting enum.
+func (e RestartingEventRestarting) Valid() bool {
+	switch e {
+	case True:
 		return true
 	default:
 		return false
@@ -1049,6 +1253,27 @@ func (e SignInReturnTo) Valid() bool {
 	case Settings:
 		return true
 	case Setup:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubjectEventKind.
+const (
+	SubjectEventKindIssue       SubjectEventKind = "issue"
+	SubjectEventKindMainBranch  SubjectEventKind = "mainBranch"
+	SubjectEventKindPullRequest SubjectEventKind = "pullRequest"
+)
+
+// Valid indicates whether the value is a known member of the SubjectEventKind enum.
+func (e SubjectEventKind) Valid() bool {
+	switch e {
+	case SubjectEventKindIssue:
+		return true
+	case SubjectEventKindMainBranch:
+		return true
+	case SubjectEventKindPullRequest:
 		return true
 	default:
 		return false
@@ -1519,6 +1744,19 @@ type AllowedAction struct {
 		// Code The same codes as `ActionError.code`. The server may learn
 		// more, so a client should show `message` for a code it doesn't
 		// know. Declared with `x-extensible-enum`.
+		//
+		// Two codes say the forge itself would refuse the action, whatever
+		// the pull request's state. `dependabot_unavailable` is on
+		// `dependabot_rebase` and `dependabot_recreate` when the forge's
+		// credential can't send Dependabot commands (a GitHub App with no
+		// personal access token saved), and `rerun_unsupported` is on
+		// `rerun_checks` when the forge has no rerun route (a Forgejo
+		// older than version 17). `message` is the reason to show. A row
+		// names its forge kind, not its host, so either is set only when
+		// every configured host of the kind refuses. A host whose answer
+		// isn't known yet (its version unread) sets neither: the action
+		// stays open and the forge's own refusal answers a click. An action
+		// already blocked for its own reason keeps that reason.
 		Code string `json:"code"`
 
 		// Message Plain words, safe to show a person.
@@ -1561,6 +1799,16 @@ type AllowedAction struct {
 	// forge's own block. `status` gives the reason there.
 	Primary *bool `json:"primary,omitempty"`
 }
+
+// ApprovalWait Whether a workflow run on a pull request's head commit waits for
+// someone to approve it. "waiting" and "not_waiting" are answers;
+// "unknown" is no answer (the forge's rollup was of an earlier commit,
+// or was not read), and a client must show it as neither waiting nor
+// approved. Always present. Forgejo has no such state and says
+// "not_waiting". The server sends no text: the client words it.
+// `awaitingWorkflowApproval` is the older boolean and reads false for
+// "unknown".
+type ApprovalWait string
 
 // AutoMergeStatus Where an armed pull request stands, so the row can say why
 // auto-merge is waiting or stopped in words and not by colour. Present
@@ -1650,6 +1898,133 @@ type AutoUpdateUnavailable struct {
 
 // AutoUpdateUnavailableCode defines model for AutoUpdateUnavailable.Code.
 type AutoUpdateUnavailableCode string
+
+// BoardFacts The `data` of a `board` event on the dashboard stream: every field of
+// GET /api/v1/dashboard that belongs to no single pull request, issue
+// or main branch. It carries the whole set each time, and a client
+// replaces what it holds.
+type BoardFacts struct {
+	// AutoMerged Pull requests this app auto-merged in the last ten minutes, newest
+	// first. They have already left `pullRequests`, so this is how a
+	// client shows "Auto-merged owner/repo#N after checks passed". Always
+	// present, empty when there are none. A client shows each one once,
+	// matched on `forge`, `fullName`, `number` and `mergedAt`.
+	AutoMerged []AutoMergedPullRequest `json:"autoMerged"`
+
+	// FirstRefreshDone False from process start until this viewer's first refresh has
+	// finished, whether it succeeded or failed; true from then on,
+	// including after later refreshes. Per viewer: another user's
+	// refresh does not flip it. A client shows a loading state instead
+	// of empty lists while it is false; a failed first refresh is
+	// reported through forge health, not by keeping this false. It is
+	// false again while there are no pull requests to show and a forge's
+	// first read is still running ("slow" with no `rowsReadAt`), since
+	// that is not an empty board. It is
+	// also true when the server started from the snapshot saved by its
+	// last run: those rows are on the page, and their forge reports
+	// `reachable: false` with `staleSince` until the first refresh
+	// succeeds. The same
+	// on `GET /api/v1/dashboard`, the stream and the MCP `get_dashboard`
+	// output. Always present. A client of an older server that
+	// lacks it should treat a missing flag as true (loaded).
+	FirstRefreshDone bool          `json:"firstRefreshDone"`
+	Forges           []ForgeHealth `json:"forges"`
+
+	// GeneratedAt When this snapshot was refreshed, not when it was requested.
+	GeneratedAt time.Time `json:"generatedAt"`
+
+	// HiddenDrafts How many draft pull requests `pullRequests` leaves out. Always
+	// present, and `0` when the request set `includeDrafts=true`, so
+	// a client can render "N hidden" without a special case. Drafts
+	// in a repo the account ignores aren't counted, since none of
+	// that repo's pull requests show. The sum of `hiddenDraftsByPage`.
+	HiddenDrafts int `json:"hiddenDrafts"`
+
+	// HiddenDraftsByPage How many draft pull requests the board left out, per page that lists
+	// them: release pull requests under `releases`, Dependabot and Renovate
+	// under `bots`, the rest under `pullRequests`, the same split as
+	// `navCounts`. A page shows its Show drafts button only when its own
+	// number is above zero, so the button never appears on a page where it
+	// would reveal nothing. Always present, with zeros when there is nothing
+	// hidden or the request set `includeDrafts=true`.
+	HiddenDraftsByPage HiddenDraftCounts `json:"hiddenDraftsByPage"`
+
+	// HiddenPullRequests How many pull requests the user hid that are still open and not
+	// expired. Always present, so a client can render "Hidden (N)"
+	// without a special case. With `includeHidden=true` they are in
+	// `pullRequests`, marked `hidden`, and this still counts them.
+	HiddenPullRequests int `json:"hiddenPullRequests"`
+
+	// HideDependencyDashboard The signed-in user's own `hideDependencyDashboard` setting, so a
+	// client knows whether the Dependency Dashboard issue is left out of
+	// `issues` without reading GET /api/v1/settings. Always present.
+	HideDependencyDashboard bool `json:"hideDependencyDashboard"`
+
+	// IgnoredTitlesSet True when the signed-in user's ignored-titles list has at least
+	// one pattern, whether or not a pattern matches anything. Always
+	// present.
+	IgnoredTitlesSet bool `json:"ignoredTitlesSet"`
+
+	// NavCounts The numbers behind the navigation badges, counted from what the
+	// board shows by default, so they match each page when it opens. Pull
+	// requests leave out ignored repos, draft pull requests and hidden pull
+	// requests whatever `includeDrafts` and `includeHidden` ask for, so the
+	// badge doesn't jump when a toggle flips. Pull requests are
+	// split by `kind`
+	// (release pull requests under `releases`, Dependabot and Renovate
+	// under `bots`, the rest under `pullRequests`). Always present, with
+	// zeros when there is nothing. A client hides a page's whole nav item at
+	// zero total, and a state's number at zero. Every page except Issues also
+	// carries `running`, `passed` and `cancelled`. The Branches badge isn't here: a
+	// client counts the rows of `mainBranchPage`.
+	NavCounts NavCounts `json:"navCounts"`
+
+	// OpenIssueCount How many of `issues` are real work: all of them except the
+	// `housekeeping` ones. What the Issues badge shows.
+	OpenIssueCount int `json:"openIssueCount"`
+
+	// QueuedActions The signed-in user's queued actions, waiting and finished in the
+	// last 24 hours (GET /api/v1/queued-actions), so a client lists them in
+	// its Activity panel and learns an outcome from the stream it
+	// already reads. Always present, empty when there are none.
+	QueuedActions []QueuedAction `json:"queuedActions"`
+
+	// ReadIntervalSeconds How often, in seconds, a client should re-read GET
+	// /api/v1/dashboard. The server's advice, so a client needs no
+	// interval of its own. The read is cheap and never calls a
+	// forge; this is not the backend's refresh schedule. It is
+	// shorter (2) until the viewer's first refresh has finished, so a
+	// page that is still loading picks the data up soon after it is
+	// ready, and the normal 30 from then on.
+	ReadIntervalSeconds int `json:"readIntervalSeconds"`
+
+	// RecentlyStarted True for the first five minutes after the server process started.
+	// A restart empties the in-memory state and the first full refresh is
+	// the heaviest moment, so a forge that has not answered yet is
+	// starting up, not down. A client words its unreachable banner as
+	// starting up while this is true. Always present.
+	RecentlyStarted bool         `json:"recentlyStarted"`
+	Repos           []RepoStatus `json:"repos"`
+
+	// SettingsHiddenIssueCount How many open issues the user's own settings (`hideDependencyDashboard`
+	// and `ignoredTitles`) left out of `issues`, so a client can say
+	// "N hidden by your settings" and link to Settings; it cannot work
+	// that out, the issues are not sent. Always present once the
+	// server applies the settings; 0 when none are hidden.
+	SettingsHiddenIssueCount int `json:"settingsHiddenIssueCount"`
+
+	// SharedFailure Present only while every configured forge carries a `failure`, and those failures were recorded within three minutes of each other. It says whether that looks like this server's own fault (its network, DNS or resources) and not the forges'. Omitted otherwise, including while one forge still works. The page words it; the server only reports the facts.
+	SharedFailure *SharedFailure `json:"sharedFailure,omitempty"`
+
+	// WebhookOriginProblem Why the automatic webhook pass creates no hook on any repo: the
+	// dashboard's public origin (RP_ORIGIN) is not a full URL, is plain
+	// HTTP, or points at localhost or a private address a forge can't
+	// reach. One sentence, the same for every repo, so a client shows
+	// it once and not on each row. Present only while at least one repo
+	// has no hook and the credential could create one; absent when
+	// the origin is fine or there is nothing to create.
+	WebhookOriginProblem *string `json:"webhookOriginProblem,omitempty"`
+}
 
 // BotRequest defines model for BotRequest.
 type BotRequest struct {
@@ -1808,6 +2183,15 @@ type Check struct {
 	// through GET /api/v1/checks/log.
 	Excerpt *string `json:"excerpt,omitempty"`
 
+	// ExcerptUrl Where to read a failed job's excerpt from, as a path on this API
+	// (GET /api/v1/checks/log with `excerpt=true`, its parameters already
+	// filled in). Present only for a failed or timed-out job whose list
+	// doesn't carry the `excerpt` itself, so a client asks for it without
+	// choosing by forge. Absent otherwise, which means there is nothing
+	// to ask for, not that the excerpt is missing. A newer field, so a
+	// client treats a missing one as absent.
+	ExcerptUrl *string `json:"excerptUrl,omitempty"`
+
 	// FailedStep The name of the step of a failed job that broke. Absent when
 	// the check isn't a job the token can read (a third-party check,
 	// a forge with no step data, a token without access).
@@ -1824,8 +2208,16 @@ type Check struct {
 	// JobId The Actions job (or check run) id to pass to GET /api/v1/checks/log.
 	// Absent for a legacy commit status and for a workflow held for
 	// approval, which have no output to read.
-	JobId *int   `json:"jobId,omitempty"`
-	Name  string `json:"name"`
+	JobId *int `json:"jobId,omitempty"`
+
+	// LogAvailable Whether a check's log can be read now. "yes" is a log the forge serves
+	// for it. "no" is one it doesn't: the check has no job to read (a legacy
+	// commit status, a workflow held for approval), hasn't started, was
+	// skipped, or runs on a forge that serves a log only once the job
+	// finishes. "unknown" is the server not knowing, and must never be shown
+	// as "no". A newer field, so a client treats a missing one as "unknown".
+	LogAvailable *CheckLogAvailability `json:"logAvailable,omitempty"`
+	Name         string                `json:"name"`
 
 	// NotReported Set on a required check the base branch names that nothing on the
 	// head commit has reported: no job, no status. It is not a job. Its
@@ -2049,6 +2441,14 @@ type CheckLog struct {
 	Truncated bool `json:"truncated"`
 }
 
+// CheckLogAvailability Whether a check's log can be read now. "yes" is a log the forge serves
+// for it. "no" is one it doesn't: the check has no job to read (a legacy
+// commit status, a workflow held for approval), hasn't started, was
+// skipped, or runs on a forge that serves a log only once the job
+// finishes. "unknown" is the server not knowing, and must never be shown
+// as "no". A newer field, so a client treats a missing one as "unknown".
+type CheckLogAvailability string
+
 // CheckStatus How far one job has got, as a fact. The page works out what to show
 // from it and `conclusion`.
 //
@@ -2104,6 +2504,13 @@ type ClosingIssue struct {
 
 	// Repo The issue's repository as `owner/name`, which is not always the pull request's own.
 	Repo string `json:"repo"`
+
+	// State Whether the issue is open or closed on its forge. `unknown` means the
+	// dashboard did not read it (Forgejo and text mentions carry no state in
+	// the data already fetched, and an extra call per pull request is not
+	// made). It is its own value: a client draws it as neither open nor
+	// closed.
+	State IssueState `json:"state"`
 
 	// Title The issue's title as the board holds it, so a client can show it
 	// on hover. Left out when the dashboard does not hold the issue
@@ -2394,11 +2801,16 @@ type ForgeApiBucket struct {
 type ForgeApiBudget struct {
 	Forge Forge `json:"forge"`
 
-	// RateLimitGraphQL The forge's GraphQL budget as last reported; absent when it has none.
+	// RateLimitGraphQL Deprecated: read the `graphql` entry of `rateLimits`. The forge's GraphQL budget as last reported; absent when it has none.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RateLimitGraphQL *RateLimit `json:"rateLimitGraphQL,omitempty"`
 
-	// RateLimitREST The forge's REST budget as last reported; absent when not reported.
+	// RateLimitREST Deprecated: read the `rest` entry of `rateLimits`. The forge's REST budget as last reported; absent when not reported.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RateLimitREST *RateLimit `json:"rateLimitREST,omitempty"`
+
+	// RateLimits The forge's request budgets as last reported, one entry per budget, named with the same tokens as `ForgeHealth.rateLimits`. Empty when the forge has no readable budget; nothing is guessed.
+	RateLimits []RateLimitBudget `json:"rateLimits"`
 }
 
 // ForgeApiStats defines model for ForgeApiStats.
@@ -2418,14 +2830,21 @@ type ForgeCapabilities struct {
 	// AdvisorySource Where the repository advisories come from. Open-ended, so a new source is not a breaking change; today `dependabot` and `osv`. A client keys its advisory wording (notice text, unreadable reasons) by this value, not by the forge's name, and says something neutral for a source it has no words for.
 	AdvisorySource string `json:"advisorySource"`
 
+	// AdvisorySourceLabel The advisory source's name as a person reads it, such as `Dependabot` or `OSV`. A client names the source with it and needs no change for a new one. Empty when the server does not know the forge, which says nothing about its advisories: a client shows no source name and never reads it as no advisories.
+	AdvisorySourceLabel string `json:"advisorySourceLabel"`
+
 	// AdvisoryUnknownNeedsReason True when an `unknown` advisory answer is worth showing only if the row names a reason. Without one it usually means a repository with nothing to check. False when every `unknown` answer is a failure to read.
 	AdvisoryUnknownNeedsReason bool `json:"advisoryUnknownNeedsReason"`
 
 	// ApprovalGatedRuns True when a run can be held until a person approves it.
 	ApprovalGatedRuns bool `json:"approvalGatedRuns"`
 
-	// AutoMergeHeldByApp True when this app holds an armed auto-merge and merges the pull request itself once its checks pass. False when the forge holds it and merges on its own.
+	// AutoMergeHeldByApp True when this app holds an armed auto-merge and merges the pull request itself once its checks pass. False when the forge holds it and merges on its own. Deprecated: read `autoMergeManager`, which can also say it doesn't know, where this flag can only say no.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	AutoMergeHeldByApp bool `json:"autoMergeHeldByApp"`
+
+	// AutoMergeManager Who manages auto-merge on this forge, for wording that has no pull request at hand (the group callout, the Settings cards). `app` means this app stores the intent and merges the pull request itself. `forge` means the forge's own auto-merge does it. `unknown` says the server has no answer for this forge, which is not the same as `forge`: a client keeps cautious wording, never says auto-merge is unavailable, and doesn't guess from the forge's identifier. A client treats a value it doesn't know like `unknown`. For one pull request, read its `autoMergeManager`.
+	AutoMergeManager string `json:"autoMergeManager"`
 
 	// AvatarHosts Further fixed hosts that only avatars and repository logos load from. Empty when they live on the forge's own instance.
 	AvatarHosts []string `json:"avatarHosts"`
@@ -2433,11 +2852,8 @@ type ForgeCapabilities struct {
 	// BadgeTone The tone the forge's badge takes, from a short fixed set. `slate` and `orange` are two tones that pass the 4.5:1 contrast floor in light and dark, each with its own text and background colour in the client's palette. `none` says the forge takes no tone, so its badge is neutral and still names the forge. `unknown` says the server has no answer for this forge, which is not the same as `none`; a client treats it like `none` and does not guess from the forge's identifier. A later release may add a tone, and a client that doesn't know one shows the neutral badge.
 	BadgeTone ForgeCapabilitiesBadgeTone `json:"badgeTone"`
 
-	// ChecksViaWebhook True when the forge reports check results by webhook, so a pending run is polled only when no event arrived. False when results are found by polling.
-	ChecksViaWebhook bool `json:"checksViaWebhook"`
-
-	// DependabotCommands True when a `@dependabot` comment does anything on this forge.
-	DependabotCommands bool `json:"dependabotCommands"`
+	// BrandMark Which logo the forge has, as a stable slug. Open-ended, so a new mark is not a breaking change; today `github` and `forgejo`. A client draws the mark it has for the slug and shows none for a slug it doesn't know. Null when the forge has no known mark. It is a different fact from the forge's name, so a client keys its logo by this value, not by the forge's id or `label`.
+	BrandMark *string `json:"brandMark"`
 
 	// ImageHosts The fixed public hosts an image embedded in the forge's text may come from, each matched by its exact name, over https on the default port. Empty means the forge's own saved instance. See `GET /api/v1/images`.
 	ImageHosts []string `json:"imageHosts"`
@@ -2456,15 +2872,6 @@ type ForgeCapabilities struct {
 
 	// RateLimitModel How the forge budgets requests. Open-ended; today `graphql_and_rest` (two separate allowances) and `rest`.
 	RateLimitModel string `json:"rateLimitModel"`
-
-	// ReportsRepoPermissions True when the forge sends the signed-in user's permissions with each repo it lists, so a repo that arrives without them is the forge's omission and says nothing about the user's role. False when the dashboard finds out by trying the endpoint instead.
-	ReportsRepoPermissions bool `json:"reportsRepoPermissions"`
-
-	// ServerLogExcerpts True when a failed job's excerpt is read from the log endpoint (`excerpt=true`). False when the check list already carries it.
-	ServerLogExcerpts bool `json:"serverLogExcerpts"`
-
-	// ServesRunningLog True when a job's log can be read while the job runs.
-	ServesRunningLog bool `json:"servesRunningLog"`
 
 	// SignedAttachmentPrefix The address prefix of an attachment the forge serves only at a signed link found in the item's rendered body, such as `https://github.com/user-attachments/`. Empty when the forge has no such links. Passing `fullName` with the item then lets the server find the signed link.
 	SignedAttachmentPrefix string `json:"signedAttachmentPrefix"`
@@ -2547,6 +2954,16 @@ type ForgeFailureRequest string
 
 // ForgeHealth defines model for ForgeHealth.
 type ForgeHealth struct {
+	// Blocks What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no personal access token saved), with the same `message` as the block on a pull request's `dependabot_rebase` and `dependabot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none.
+	Blocks *[]struct {
+		// Code The same codes as `AllowedAction.blocked.code`. A client
+		// should show `message` for a code it doesn't know.
+		Code string `json:"code"`
+
+		// Message Plain words, safe to show a person.
+		Message string `json:"message"`
+	} `json:"blocks,omitempty"`
+
 	// Capabilities What one forge can do, as facts a client reads instead of testing the forge's name. A forge this service learns to talk to is one more set of values here, so a client that reads these needs no change for it.
 	Capabilities ForgeCapabilities `json:"capabilities"`
 
@@ -2573,7 +2990,8 @@ type ForgeHealth struct {
 	// and does not call the rows live.
 	Cause *ForgeHealthCause `json:"cause,omitempty"`
 
-	// DependabotCommandsBlocked Why a "@dependabot" comment sent through this forge's credential would be refused. Dependabot only honours commands from a user with push access and ignores GitHub App accounts whatever permissions the App holds. Set only for GitHub when the connected credential is an App with no personal access token saved to send commands as. The Dependabot buttons lock with this text, auto-update-branch skips Dependabot pull requests, and the dependabot-action endpoint answers 409 with it. Omitted when commands work.
+	// DependabotCommandsBlocked Deprecated: read the `dependabot_unavailable` block on a pull request's `dependabot_rebase` and `dependabot_recreate` in `allowedActions`. Why a "@dependabot" comment sent through this forge's credential would be refused. Dependabot only honours commands from a user with push access and ignores GitHub App accounts whatever permissions the App holds. Set only for GitHub when the connected credential is an App with no personal access token saved to send commands as. The Dependabot buttons lock with this text, auto-update-branch skips Dependabot pull requests, and the dependabot-action endpoint answers 409 with it. Omitted when commands work.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	DependabotCommandsBlocked *string `json:"dependabotCommandsBlocked,omitempty"`
 
 	// Error A human-readable explanation of the last failure, if reachable is false. Mapped from errorKind, not the raw underlying error text. Omitted when reachable.
@@ -2613,11 +3031,16 @@ type ForgeHealth struct {
 	// ProviderStatus What the forge's own status page reports, set only for GitHub, only while it is unreachable (reachable is false, errorKind unreachable, upstream_error or unknown), and only when the page names an incident or a degraded component the dashboard uses (API Requests, Pull Requests, Actions or Webhooks). The page is read only after a failed call, at most once a minute, with a request that carries nothing about the user. Omitted when the page reports nothing there, when it can't be read, and for Forgejo, which has no such page. A client says "GitHub reports an incident" and leaves the cause of a failure with no incident to the forge's own error.
 	ProviderStatus *ProviderStatus `json:"providerStatus,omitempty"`
 
-	// RateLimitGraphQL GitHub's GraphQL budget — a completely separate 5000/hour allowance from rateLimitREST, populated from the rateLimit block GitHub embeds in every GraphQL response. Never set for a forge with no GraphQL API (Forgejo).
+	// RateLimitGraphQL Deprecated: read `rateLimits`. GitHub's GraphQL budget — a completely separate 5000/hour allowance from rateLimitREST, populated from the rateLimit block GitHub embeds in every GraphQL response. Never set for a forge with no GraphQL API (Forgejo).
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RateLimitGraphQL *RateLimit `json:"rateLimitGraphQL,omitempty"`
 
-	// RateLimitREST The forge's REST budget, from real X-RateLimit-* response headers. For GitHub, this is checkWebhooks and every write action (merge, update branch, comment, label) — a different 5000/hour allowance from rateLimitGraphQL, not a duplicate of it. Omitted on a poll that made no REST call at all (no webhook path configured). For Forgejo, or any forge reached through GenericSource, this is the only budget there is to report — GenericSource makes exclusively REST-style calls.
+	// RateLimitREST Deprecated: read `rateLimits`. The forge's REST budget, from real X-RateLimit-* response headers. For GitHub, this is checkWebhooks and every write action (merge, update branch, comment, label) — a different 5000/hour allowance from rateLimitGraphQL, not a duplicate of it. Omitted on a poll that made no REST call at all (no webhook path configured). For Forgejo, or any forge reached through GenericSource, this is the only budget there is to report — GenericSource makes exclusively REST-style calls.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RateLimitREST *RateLimit `json:"rateLimitREST,omitempty"`
+
+	// RateLimits The request budgets this forge reported on the last refresh, each named, so the page shows one entry per budget without knowing which forge has which. Omitted when none was reported. Replaces `rateLimitGraphQL` and `rateLimitREST`, which stay for now.
+	RateLimits *[]RateLimitBudget `json:"rateLimits,omitempty"`
 
 	// Reachable Whether the last refresh attempt against this forge succeeded.
 	Reachable bool `json:"reachable"`
@@ -2625,7 +3048,8 @@ type ForgeHealth struct {
 	// RepoCount Repositories with write access this forge reported.
 	RepoCount int `json:"repoCount"`
 
-	// RerunChecksBlocked Why this forge can't rerun checks. Set only for a Forgejo whose version is 7 to 16, which has no API route for it. A version below 7 is left to the forge, because a Gitea numbers itself that way. The version is read in the background, read again after an hour while it blocks, and retried after a failed read or one that gives no number. A block that has gone stale is dropped when the read fails. Rerun failed checks is not offered for the forge, and the page shows this text where the button would be. Omitted when rerunning works or the version could not be read.
+	// RerunChecksBlocked Deprecated: read the `rerun_unsupported` block on a pull request's `rerun_checks` in `allowedActions`. Why this forge can't rerun checks. Set only for a Forgejo whose version is 7 to 16, which has no API route for it. A version below 7 is left to the forge, because a Gitea numbers itself that way. The version is read in the background, read again after an hour while it blocks, and retried after a failed read or one that gives no number. A block that has gone stale is dropped when the read fails. Rerun failed checks is not offered for the forge, and the page shows this text where the button would be. Omitted when rerunning works or the version could not be read.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	RerunChecksBlocked *string `json:"rerunChecksBlocked,omitempty"`
 
 	// RowsReadAt Present only while `cause` is "slow": about when the held rows
@@ -2714,6 +3138,122 @@ type ForgeHealthCause string
 // ForgejoInstanceCheck defines model for ForgejoInstanceCheck.
 type ForgejoInstanceCheck struct {
 	InstanceUrl string `json:"instanceUrl"`
+}
+
+// GitHubApp defines model for GitHubApp.
+type GitHubApp struct {
+	// Active Whether the running board reads with this app now. Saving or removing an app applies at once, so a saved app is active as soon as it is saved.
+	Active bool `json:"active"`
+
+	// AppId GitHub's numeric App ID. Always set; an app with no ID is not an app.
+	AppId int64 `json:"appId"`
+
+	// ClientId Public by design. The client secret is never returned.
+	ClientId string `json:"clientId"`
+
+	// Fallback What removing a saved app leaves. Null for a server app, or when the server has none.
+	Fallback *GitHubAppFallback `json:"fallback"`
+
+	// MissingPermissions Null means they could not be checked.
+	MissingPermissions *[]GitHubAppPermission `json:"missingPermissions"`
+
+	// Name Empty when unknown.
+	Name string `json:"name"`
+
+	// Owner The owning login; empty when unknown.
+	Owner string `json:"owner"`
+
+	// SettingsUrl The app's page on GitHub, which its owner reaches the settings from; empty when the slug is unknown.
+	SettingsUrl string `json:"settingsUrl"`
+
+	// Slug The app's URL name; empty when unknown.
+	Slug   string          `json:"slug"`
+	Source GitHubAppSource `json:"source"`
+
+	// Webhook `unmanaged`: the board was not asked to set it.
+	Webhook GitHubAppWebhook `json:"webhook"`
+}
+
+// GitHubAppSource defines model for GitHubApp.Source.
+type GitHubAppSource string
+
+// GitHubAppWebhook `unmanaged`: the board was not asked to set it.
+type GitHubAppWebhook string
+
+// GitHubAppChange defines model for GitHubAppChange.
+type GitHubAppChange struct {
+	// Revoked Whether the old grant was revoked; null when no revocation was tried.
+	Revoked *bool `json:"revoked"`
+
+	// SignInRemoved A linked sign-in existed and was removed with the old app's installations.
+	SignInRemoved bool            `json:"signInRemoved"`
+	Status        GitHubAppStatus `json:"status"`
+}
+
+// GitHubAppFallback defines model for GitHubAppFallback.
+type GitHubAppFallback struct {
+	AppId int64 `json:"appId"`
+
+	// Name Empty when unknown.
+	Name   string                  `json:"name"`
+	Source GitHubAppFallbackSource `json:"source"`
+}
+
+// GitHubAppFallbackSource defines model for GitHubAppFallback.Source.
+type GitHubAppFallbackSource string
+
+// GitHubAppInput defines model for GitHubAppInput.
+type GitHubAppInput struct {
+	// AppId The numeric App ID from the app's settings page.
+	AppId int64 `json:"appId"`
+
+	// ClientId The Client ID, which is not the App ID.
+	ClientId     string  `json:"clientId"`
+	ClientSecret *string `json:"clientSecret,omitempty"`
+
+	// PrivateKey The `.pem` file's text.
+	PrivateKey *string `json:"privateKey,omitempty"`
+}
+
+// GitHubAppPermission defines model for GitHubAppPermission.
+type GitHubAppPermission struct {
+	Granted GitHubAppPermissionGranted `json:"granted"`
+
+	// Name GitHub's own name, such as `pull_requests`.
+	Name     string                      `json:"name"`
+	Optional bool                        `json:"optional"`
+	Required GitHubAppPermissionRequired `json:"required"`
+}
+
+// GitHubAppPermissionGranted defines model for GitHubAppPermission.Granted.
+type GitHubAppPermissionGranted string
+
+// GitHubAppPermissionRequired defines model for GitHubAppPermission.Required.
+type GitHubAppPermissionRequired string
+
+// GitHubAppStatus defines model for GitHubAppStatus.
+type GitHubAppStatus struct {
+	// App The app in effect, or null when there is none.
+	App *GitHubApp `json:"app"`
+
+	// CanSave False when the server has no `ENCRYPTION_KEY`, so no secret can be saved.
+	CanSave bool `json:"canSave"`
+
+	// PublicAddress Whether GitHub can be expected to reach the board's address (`RP_ORIGIN`). False for localhost and private addresses.
+	PublicAddress bool `json:"publicAddress"`
+
+	// SavedUnreadable True when an app is saved but can't be opened with this server's `ENCRYPTION_KEY`. `app` then shows the server's app, if any.
+	SavedUnreadable bool `json:"savedUnreadable"`
+	Urls            struct {
+		// Callback The app's user authorization callback URL.
+		Callback string `json:"callback"`
+
+		// Homepage The board's origin, for the app's homepage URL.
+		Homepage string `json:"homepage"`
+
+		// Setup The app's setup URL, with "Redirect on update" on.
+		Setup string `json:"setup"`
+	} `json:"urls"`
 }
 
 // Health defines model for Health.
@@ -2897,6 +3437,13 @@ type IssuePullRequest struct {
 
 	// Title The pull request's title, as the forge has it now.
 	Title string `json:"title"`
+
+	// Url The pull request's own web address on the forge, built here so the
+	// page needs no forge's path segment. Absent when the server can't
+	// tell where the forge's web UI lives (the board holds no item of
+	// that forge yet): unknown, never a guess. A client then keeps the
+	// address it already has.
+	Url *string `json:"url,omitempty"`
 }
 
 // IssuePullRequestState Where the pull request stands. `closed` means closed without merging.
@@ -2908,6 +3455,13 @@ type IssuePullRequestState string
 // in passing). A pull request holds an issue under one relation, closes
 // first.
 type IssueRelation string
+
+// IssueState Whether the issue is open or closed on its forge. `unknown` means the
+// dashboard did not read it (Forgejo and text mentions carry no state in
+// the data already fetched, and an extra call per pull request is not
+// made). It is its own value: a client draws it as neither open nor
+// closed.
+type IssueState string
 
 // ItemReference One issue or pull request that is related to the item whose details were asked for.
 type ItemReference struct {
@@ -3399,6 +3953,13 @@ type MentionedIssue struct {
 	// Repo The repository as `owner/name`, which is not always the pull request's own.
 	Repo string `json:"repo"`
 
+	// State Whether the issue is open or closed on its forge. `unknown` means the
+	// dashboard did not read it (Forgejo and text mentions carry no state in
+	// the data already fetched, and an extra call per pull request is not
+	// made). It is its own value: a client draws it as neither open nor
+	// closed.
+	State IssueState `json:"state"`
+
 	// Title The title of the issue or pull request as the board holds it, so
 	// a client can show it on hover. Left out when the dashboard does
 	// not hold it, and a client then words the pill without it. Text,
@@ -3529,6 +4090,18 @@ type Person struct {
 	Url string `json:"url"`
 }
 
+// PollCost What one refresh of a GraphQL budget costs, in points. `unknown` means the backend has no cost for it yet, which is not a cost of zero.
+type PollCost struct {
+	// Points The points the most recent call was charged. Present only when `state` is `known`.
+	Points *int `json:"points,omitempty"`
+
+	// State Whether the backend knows the cost.
+	State PollCostState `json:"state"`
+}
+
+// PollCostState Whether the backend knows the cost.
+type PollCostState string
+
 // PresenceAnswer defines model for PresenceAnswer.
 type PresenceAnswer struct {
 	// HeartbeatSeconds How often a visible tab reports itself visible again.
@@ -3631,6 +4204,17 @@ type PullRequest struct {
 	// guess it from other fields, and should treat a value it doesn't
 	// know like an omitted one.
 	AutoMergeHeldBy *string `json:"autoMergeHeldBy,omitempty"`
+
+	// AutoMergeManager Who manages auto-merge on this pull request, whether or not it
+	// is armed, so a client words the control without knowing the
+	// forge. `dashboard` means this app stores the intent and performs
+	// the merge itself (Forgejo). `forge` means the forge's own
+	// auto-merge does it (GitHub). Omitted means unknown: a client
+	// must not guess it from the forge's name, must not say auto-merge
+	// is unavailable, and should treat a value it doesn't know like an
+	// omitted one. Unlike `autoMergeHeldBy`, it is not limited to an
+	// armed pull request.
+	AutoMergeManager *string `json:"autoMergeManager,omitempty"`
 
 	// AutoUpdate Whether the dashboard brings this pull request's branch up to date by
 	// itself: the pull request's own choice when it has one
@@ -3990,6 +4574,14 @@ type PullRequest struct {
 	// present. A pull request with no checks isn't ready.
 	ReadyToMerge bool `json:"readyToMerge"`
 
+	// Rechecking True while `checks`, `ci` and `mergeStatus` were read before a
+	// check delivery the server trusts said they moved, and the pull
+	// request is being read again. Those values are not guessed from
+	// the delivery; a client shouldn't present them as final. A fact
+	// only; the client decides how to say it. Left out when false, and
+	// ends when the read arrives or five minutes after the first delivery.
+	Rechecking *bool `json:"rechecking,omitempty"`
+
 	// RefsIssues The issues the title or description references with a keyword,
 	// work on a ticket that stays open: `Refs`, `Ref`, `Related to` or
 	// `See`, with an optional colon, then `#NUMBER` or
@@ -4043,6 +4635,16 @@ type PullRequest struct {
 	// username saved in Settings for its forge. False when no
 	// username is saved for that forge. Always present.
 	ReviewRequestedFromMe bool `json:"reviewRequestedFromMe"`
+
+	// RunAwaitingApproval Whether a workflow run on a pull request's head commit waits for
+	// someone to approve it. "waiting" and "not_waiting" are answers;
+	// "unknown" is no answer (the forge's rollup was of an earlier commit,
+	// or was not read), and a client must show it as neither waiting nor
+	// approved. Always present. Forgejo has no such state and says
+	// "not_waiting". The server sends no text: the client words it.
+	// `awaitingWorkflowApproval` is the older boolean and reads false for
+	// "unknown".
+	RunAwaitingApproval ApprovalWait `json:"runAwaitingApproval"`
 
 	// Stack Where this pull request sits in a stack of pull requests, or
 	// null when it is in none. A stack is worked out on the server:
@@ -4344,6 +4946,30 @@ type RateLimit struct {
 	ResetsAt time.Time `json:"resetsAt"`
 }
 
+// RateLimitBudget One named request budget of a forge. The name is an identifier the page words, not display text.
+type RateLimitBudget struct {
+	// HelpUrl The forge's published rules for this budget. Omitted when the forge has none.
+	HelpUrl *string `json:"helpUrl,omitempty"`
+
+	// Limit Requests allowed per window.
+	Limit int `json:"limit"`
+
+	// Name Which budget this is.
+	Name RateLimitBudgetName `json:"name"`
+
+	// PollCost What one poll of this budget costs. Sent for the `graphql` budget only; a `rest` request is one point and carries none.
+	PollCost *PollCost `json:"pollCost,omitempty"`
+
+	// Remaining Requests left in the current window.
+	Remaining int `json:"remaining"`
+
+	// ResetsAt When the window resets and remaining goes back to limit.
+	ResetsAt time.Time `json:"resetsAt"`
+}
+
+// RateLimitBudgetName Which budget this is.
+type RateLimitBudgetName string
+
 // RateLimitedError A read the forge rate-limited.
 type RateLimitedError struct {
 	Error string `json:"error"`
@@ -4584,6 +5210,17 @@ type RepoStatus struct {
 	// a dashboard sentence as the forge's.
 	WebhookReasonDetail *string `json:"webhookReasonDetail,omitempty"`
 }
+
+// RestartingEvent The `data` of a `restarting` event on the dashboard stream. The
+// server sends it once to every open stream when it starts shutting
+// down, just before it closes the connection. A client that doesn't
+// know the event can ignore it.
+type RestartingEvent struct {
+	Restarting RestartingEventRestarting `json:"restarting"`
+}
+
+// RestartingEventRestarting defines model for RestartingEvent.Restarting.
+type RestartingEventRestarting bool
 
 // ReviewState Where a pull request stands on code review. The whole object is
 // omitted when the owning forge couldn't report it (a Forgejo
@@ -5122,6 +5759,39 @@ type StreamWatchRequest struct {
 	Subjects []CheckSubject `json:"subjects"`
 }
 
+// SubjectEvent The `data` of a `subject` event on the dashboard stream: one pull
+// request, issue or main branch as GET /api/v1/dashboard lists it, or
+// the news that it is no longer listed. A later event for the same
+// subject replaces the earlier one. A subject is named by `kind`,
+// `forge`, `repo` and `number` (a main branch by `branch` instead).
+type SubjectEvent struct {
+	// Branch The branch name. Present for a main branch only.
+	Branch *string          `json:"branch,omitempty"`
+	Forge  string           `json:"forge"`
+	Issue  *Issue           `json:"issue,omitempty"`
+	Kind   SubjectEventKind `json:"kind"`
+
+	// MainBranch One tracked repository and the CI status of its default branch.
+	MainBranch *MainBranch `json:"mainBranch,omitempty"`
+
+	// Number The pull request or issue number. Absent for a main branch.
+	Number      *int         `json:"number,omitempty"`
+	PullRequest *PullRequest `json:"pullRequest,omitempty"`
+
+	// Removed True when the subject is no longer in the list this connection
+	// would get from GET /api/v1/dashboard, because it was closed,
+	// merged or deleted, or because it stopped matching `includeDrafts`
+	// or `includeHidden` or the user's settings. The data fields are
+	// then absent.
+	Removed bool `json:"removed"`
+
+	// Repo The repository, as `owner/repo`.
+	Repo string `json:"repo"`
+}
+
+// SubjectEventKind defines model for SubjectEvent.Kind.
+type SubjectEventKind string
+
 // ThemeRequest See PUT /api/v1/settings/theme's own description.
 type ThemeRequest struct {
 	Theme ThemeRequestTheme `json:"theme"`
@@ -5493,6 +6163,9 @@ type StartForgejoConnectionJSONRequestBody = StartForgejoConnectionRequest
 
 // StartGitHubConnectionJSONRequestBody defines body for StartGitHubConnection for application/json ContentType.
 type StartGitHubConnectionJSONRequestBody = StartGitHubConnectionRequest
+
+// SaveGitHubAppJSONRequestBody defines body for SaveGitHubApp for application/json ContentType.
+type SaveGitHubAppJSONRequestBody = GitHubAppInput
 
 // WatchDashboardStreamChecksJSONRequestBody defines body for WatchDashboardStreamChecks for application/json ContentType.
 type WatchDashboardStreamChecksJSONRequestBody = StreamWatchRequest
@@ -6089,6 +6762,147 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
 	StartGitHubConnection(ctx context.Context, body StartGitHubConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RemoveGitHubApp Remove the app saved in the board
+	//
+	// Forgets the saved app with its client secret, private key and webhook
+	// secret, so the server's `GITHUB_APP_*` variables apply again, or no
+	// app if there are none. With no saved app it changes nothing and
+	// answers 200 the same way. Nothing is deleted or uninstalled on GitHub.
+	//
+	// The answer is `GitHubAppChange`, and the app it reports is in effect
+	// already: no restart. When the app's ID changes (the server's app is a
+	// different one, or there is none), or the saved app could not be read,
+	// the linked GitHub sign-in and the installations belonged to the old
+	// app and are removed together with it, in one step. `signInRemoved` is
+	// `true` when a sign-in was linked and is now gone. `revoked` says
+	// whether GitHub confirmed revoking the sign-in's grant (`false` when it
+	// refused or could not be reached, so the grant may still be live and is
+	// worth checking on GitHub; `null` when no revocation was tried: there
+	// was no sign-in, or no app in effect to revoke it as). Removing a saved
+	// app that has the server's own ID keeps both, and `signInRemoved` is
+	// `false`. If the answer is a 500, nothing was half done: send the
+	// request again.
+	//
+	// A signed-in browser session only: a personal API token is refused
+	// with 403.
+	//
+	// Corresponds with DELETE /api/v1/connections/github/app (the `RemoveGitHubApp` operationId).
+	RemoveGitHubApp(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetGitHubApp The GitHub App in effect
+	//
+	// Facts about the one GitHub App the board uses, never a verdict. An app
+	// saved in the board comes first, then the server's `GITHUB_APP_*`
+	// variables, then none (`app: null`). Nothing hardcodes an app.
+	//
+	// No secret is ever returned: not the client secret, the private key or
+	// the webhook secret, whichever way the app came. `app.source` says which
+	// one is in effect. For a saved app, `app.fallback` is what removing it
+	// leaves (`DELETE /api/v1/connections/github/app`), or `null` when the
+	// server has no app either.
+	//
+	// `app.active` is whether the running board reads with that app. A saved
+	// or removed app applies at once, with no restart: the reads, installation
+	// tokens and sign-ins after the change use the app now in effect, and
+	// nothing cached for the old one is used again. `active` is `false` for
+	// an app that is not in effect, such as a saved app whose secrets could
+	// not be opened.
+	//
+	// A saved app that can't be opened (the server has no `ENCRYPTION_KEY`,
+	// or another one than the key it was saved with) is not an error here:
+	// `savedUnreadable` is `true` and `app` is the server's app or `null`.
+	// The board starts without the saved app. `DELETE` removes it, which
+	// recovers; so does setting the key it was saved with.
+	//
+	// `app.name` and `app.owner` are `""` when unknown: the server's own
+	// variables carry no name, and GitHub's answer for them is not read. A
+	// client decides the wording and never reads an unknown as a no.
+	// `missingPermissions` is `null` because permissions are not checked
+	// yet, and `webhook` is `unmanaged` for the same reason: the board has
+	// not been asked to set one.
+	//
+	// A signed-in browser session only: a personal API token is refused
+	// with 403.
+	//
+	// Corresponds with GET /api/v1/connections/github/app (the `GetGitHubApp` operationId).
+	GetGitHubApp(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SaveGitHubAppWithBody Save a GitHub App entered by hand
+	//
+	// Saves an app the owner already has on GitHub, with its App ID, client
+	// ID, client secret and private key, and makes it the app in effect with
+	// no restart. The three secrets are stored encrypted with
+	// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
+	// returns them.
+	//
+	// Nothing changes unless the app checks out. The server asks GitHub for
+	// the app the key signs for (`GET /app`) and takes the slug, name and
+	// owner from the answer. A key that doesn't belong to `appId`, or a
+	// `clientId` that is not the app's, is a 400 naming the field, and so is
+	// a missing or malformed field. GitHub can't check the client secret
+	// from here: a wrong one shows up at sign-in.
+	//
+	// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+	// from the app in use, the linked GitHub sign-in and the installations
+	// belonged to the old app and are removed with it, after GitHub is asked
+	// to revoke the sign-in's grant with the old app's secret. A refused
+	// revocation still makes the change (`revoked: false`). Saving the same
+	// `appId` again, with a new secret or key, keeps the sign-in and the
+	// installations. The webhook secret already saved for the same app is
+	// kept.
+	//
+	// A 500 means the change may already be applied: the app can be saved
+	// and in effect while a later step failed. Read `GET` to see, and send
+	// the same request again; a repeat is safe, but it reports
+	// `signInRemoved: false` and `revoked: null` when the first attempt
+	// already removed the sign-in.
+	//
+	// A signed-in browser session only: a personal API token is refused
+	// with 403.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/connections/github/app (the `SaveGitHubApp` operationId).
+	SaveGitHubAppWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SaveGitHubApp Save a GitHub App entered by hand
+	//
+	// Saves an app the owner already has on GitHub, with its App ID, client
+	// ID, client secret and private key, and makes it the app in effect with
+	// no restart. The three secrets are stored encrypted with
+	// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
+	// returns them.
+	//
+	// Nothing changes unless the app checks out. The server asks GitHub for
+	// the app the key signs for (`GET /app`) and takes the slug, name and
+	// owner from the answer. A key that doesn't belong to `appId`, or a
+	// `clientId` that is not the app's, is a 400 naming the field, and so is
+	// a missing or malformed field. GitHub can't check the client secret
+	// from here: a wrong one shows up at sign-in.
+	//
+	// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+	// from the app in use, the linked GitHub sign-in and the installations
+	// belonged to the old app and are removed with it, after GitHub is asked
+	// to revoke the sign-in's grant with the old app's secret. A refused
+	// revocation still makes the change (`revoked: false`). Saving the same
+	// `appId` again, with a new secret or key, keeps the sign-in and the
+	// installations. The webhook secret already saved for the same app is
+	// kept.
+	//
+	// A 500 means the change may already be applied: the app can be saved
+	// and in effect while a later step failed. Read `GET` to see, and send
+	// the same request again; a repeat is safe, but it reports
+	// `signInRemoved: false` and `revoked: null` when the first attempt
+	// already removed the sign-in.
+	//
+	// A signed-in browser session only: a personal API token is refused
+	// with 403.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/connections/github/app (the `SaveGitHubApp` operationId).
+	SaveGitHubApp(ctx context.Context, body SaveGitHubAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// FinishGitHubConnection GitHub's redirect back after consent
 	//
 	// Checks `state` (single use, ten minutes), exchanges `code` with the
@@ -6190,6 +7004,27 @@ type ClientInterface interface {
 	// webhook delivery (see the webhooks tag) triggers an immediate
 	// one, which is what turns that into a live update instead of
 	// something only the next scheduled refresh picks up.
+	//
+	// The whole snapshot is the first message on every connection, so a
+	// client that connects or reconnects starts from the full board. After
+	// each snapshot, the stream sends what changed as named events, in the
+	// shape GET /api/v1/dashboard lists the same things in:
+	//
+	// - A `subject` event for each pull request, issue or main branch that
+	//   is new, changed, or no longer listed (`removed`). One event changes
+	//   one subject, so a change to several sends several. A subject that
+	//   stops matching this connection's `includeDrafts` or
+	//   `includeHidden` is sent as removed, and one that starts matching
+	//   is sent as changed.
+	// - A `board` event when something that belongs to no single subject
+	//   changed: forge health, counts, repositories, rate limits, queued
+	//   actions, auto-merged pull requests.
+	//
+	// Each connection is told what differs from what it was last sent, not
+	// from the previous snapshot. A client that reads slowly may miss whole
+	// snapshots, but never a change: the next events carry every difference.
+	// The default message stays, so a client that listens only for it keeps
+	// working; it can stop doing so once a client follows the named events.
 	//
 	// The frontend's own 30-second poll against GET /api/v1/dashboard
 	// keeps running unconditionally, connected or not — a browser or
@@ -6580,8 +7415,8 @@ type ClientInterface interface {
 	// legacy status, an external CI) can't be rerun here and is skipped.
 	// Refusals are an `ActionError`; a 409 means the branch has no failed job
 	// to rerun, or that the forge is a Forgejo older than version 17, which
-	// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
-	// beforehand). On Forgejo the version is checked before the runs are
+	// has no rerun route (`ForgeHealth.rerunChecksBlocked`, deprecated,
+	// says so beforehand). On Forgejo the version is checked before the runs are
 	// looked up, as for a pull request, and a refusal that comes after some
 	// jobs restarted ends with which jobs restarted and which did not.
 	//
@@ -6612,8 +7447,8 @@ type ClientInterface interface {
 	// legacy status, an external CI) can't be rerun here and is skipped.
 	// Refusals are an `ActionError`; a 409 means the branch has no failed job
 	// to rerun, or that the forge is a Forgejo older than version 17, which
-	// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
-	// beforehand). On Forgejo the version is checked before the runs are
+	// has no rerun route (`ForgeHealth.rerunChecksBlocked`, deprecated,
+	// says so beforehand). On Forgejo the version is checked before the runs are
 	// looked up, as for a pull request, and a refusal that comes after some
 	// jobs restarted ends with which jobs restarted and which did not.
 	//
@@ -7237,9 +8072,10 @@ type ClientInterface interface {
 	// older instance answers 409 with a plain sentence and sends no rerun
 	// request to the forge (the version is checked before the pull request
 	// or its runs are looked up), and says so up front in
-	// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
-	// `allowedActions` for such a Forgejo: a caller learns of the block
-	// from that health entry or from the 409. The block is per forge kind,
+	// `ForgeHealth.rerunChecksBlocked` (deprecated). `rerun_checks` still
+	// appears in `allowedActions` for such a Forgejo, listed blocked with
+	// `rerun_unsupported`: a caller learns of the block from that entry
+	// or from the 409. The block is per forge kind,
 	// so with an old and a new Forgejo side by side the 409 answers a
 	// click on the old one.
 	//
@@ -7291,9 +8127,10 @@ type ClientInterface interface {
 	// older instance answers 409 with a plain sentence and sends no rerun
 	// request to the forge (the version is checked before the pull request
 	// or its runs are looked up), and says so up front in
-	// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
-	// `allowedActions` for such a Forgejo: a caller learns of the block
-	// from that health entry or from the 409. The block is per forge kind,
+	// `ForgeHealth.rerunChecksBlocked` (deprecated). `rerun_checks` still
+	// appears in `allowedActions` for such a Forgejo, listed blocked with
+	// `rerun_unsupported`: a caller learns of the block from that entry
+	// or from the 409. The block is per forge kind,
 	// so with an old and a new Forgejo side by side the 409 answers a
 	// click on the old one.
 	//
@@ -7686,6 +8523,17 @@ type ClientInterface interface {
 	// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 	// differ from the one sent.
 	//
+	// Saving a `forgejoUrl` that names another instance than the one the
+	// Forgejo choices were made on deletes those choices: the repositories
+	// ignored or set to auto-update, the armed auto-merges, the queued
+	// actions, and the hidden pull requests and webhook deliveries kept per
+	// repository. They are keyed by `owner/repo`, so they would otherwise
+	// act on a same-named repository of the new instance. The delete and
+	// the save are one transaction: a save that fails changes neither. The
+	// same address in another spelling (case, a default port, a trailing
+	// slash) keeps them, and so does a token refresh. GitHub's choices are
+	// never touched.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /api/v1/settings (the `PutSettings` operationId).
@@ -7703,6 +8551,17 @@ type ClientInterface interface {
 	// response holds what is saved afterwards, as a following
 	// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 	// differ from the one sent.
+	//
+	// Saving a `forgejoUrl` that names another instance than the one the
+	// Forgejo choices were made on deletes those choices: the repositories
+	// ignored or set to auto-update, the armed auto-merges, the queued
+	// actions, and the hidden pull requests and webhook deliveries kept per
+	// repository. They are keyed by `owner/repo`, so they would otherwise
+	// act on a same-named repository of the new instance. The delete and
+	// the save are one transaction: a save that fails changes neither. The
+	// same address in another spelling (case, a default port, a trailing
+	// slash) keeps them, and so does a token refresh. GitHub's choices are
+	// never touched.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8783,6 +9642,187 @@ func (c *Client) StartGitHubConnection(ctx context.Context, body StartGitHubConn
 	return c.Client.Do(req)
 }
 
+// RemoveGitHubApp Remove the app saved in the board
+//
+// Forgets the saved app with its client secret, private key and webhook
+// secret, so the server's `GITHUB_APP_*` variables apply again, or no
+// app if there are none. With no saved app it changes nothing and
+// answers 200 the same way. Nothing is deleted or uninstalled on GitHub.
+//
+// The answer is `GitHubAppChange`, and the app it reports is in effect
+// already: no restart. When the app's ID changes (the server's app is a
+// different one, or there is none), or the saved app could not be read,
+// the linked GitHub sign-in and the installations belonged to the old
+// app and are removed together with it, in one step. `signInRemoved` is
+// `true` when a sign-in was linked and is now gone. `revoked` says
+// whether GitHub confirmed revoking the sign-in's grant (`false` when it
+// refused or could not be reached, so the grant may still be live and is
+// worth checking on GitHub; `null` when no revocation was tried: there
+// was no sign-in, or no app in effect to revoke it as). Removing a saved
+// app that has the server's own ID keeps both, and `signInRemoved` is
+// `false`. If the answer is a 500, nothing was half done: send the
+// request again.
+//
+// A signed-in browser session only: a personal API token is refused
+// with 403.
+//
+// Corresponds with DELETE /api/v1/connections/github/app (the `RemoveGitHubApp` operationId).
+func (c *Client) RemoveGitHubApp(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveGitHubAppRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetGitHubApp The GitHub App in effect
+//
+// Facts about the one GitHub App the board uses, never a verdict. An app
+// saved in the board comes first, then the server's `GITHUB_APP_*`
+// variables, then none (`app: null`). Nothing hardcodes an app.
+//
+// No secret is ever returned: not the client secret, the private key or
+// the webhook secret, whichever way the app came. `app.source` says which
+// one is in effect. For a saved app, `app.fallback` is what removing it
+// leaves (`DELETE /api/v1/connections/github/app`), or `null` when the
+// server has no app either.
+//
+// `app.active` is whether the running board reads with that app. A saved
+// or removed app applies at once, with no restart: the reads, installation
+// tokens and sign-ins after the change use the app now in effect, and
+// nothing cached for the old one is used again. `active` is `false` for
+// an app that is not in effect, such as a saved app whose secrets could
+// not be opened.
+//
+// A saved app that can't be opened (the server has no `ENCRYPTION_KEY`,
+// or another one than the key it was saved with) is not an error here:
+// `savedUnreadable` is `true` and `app` is the server's app or `null`.
+// The board starts without the saved app. `DELETE` removes it, which
+// recovers; so does setting the key it was saved with.
+//
+// `app.name` and `app.owner` are `""` when unknown: the server's own
+// variables carry no name, and GitHub's answer for them is not read. A
+// client decides the wording and never reads an unknown as a no.
+// `missingPermissions` is `null` because permissions are not checked
+// yet, and `webhook` is `unmanaged` for the same reason: the board has
+// not been asked to set one.
+//
+// A signed-in browser session only: a personal API token is refused
+// with 403.
+//
+// Corresponds with GET /api/v1/connections/github/app (the `GetGitHubApp` operationId).
+func (c *Client) GetGitHubApp(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetGitHubAppRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SaveGitHubAppWithBody Save a GitHub App entered by hand
+//
+// Saves an app the owner already has on GitHub, with its App ID, client
+// ID, client secret and private key, and makes it the app in effect with
+// no restart. The three secrets are stored encrypted with
+// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
+// returns them.
+//
+// Nothing changes unless the app checks out. The server asks GitHub for
+// the app the key signs for (`GET /app`) and takes the slug, name and
+// owner from the answer. A key that doesn't belong to `appId`, or a
+// `clientId` that is not the app's, is a 400 naming the field, and so is
+// a missing or malformed field. GitHub can't check the client secret
+// from here: a wrong one shows up at sign-in.
+//
+// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+// from the app in use, the linked GitHub sign-in and the installations
+// belonged to the old app and are removed with it, after GitHub is asked
+// to revoke the sign-in's grant with the old app's secret. A refused
+// revocation still makes the change (`revoked: false`). Saving the same
+// `appId` again, with a new secret or key, keeps the sign-in and the
+// installations. The webhook secret already saved for the same app is
+// kept.
+//
+// A 500 means the change may already be applied: the app can be saved
+// and in effect while a later step failed. Read `GET` to see, and send
+// the same request again; a repeat is safe, but it reports
+// `signInRemoved: false` and `revoked: null` when the first attempt
+// already removed the sign-in.
+//
+// A signed-in browser session only: a personal API token is refused
+// with 403.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/connections/github/app (the `SaveGitHubApp` operationId).
+func (c *Client) SaveGitHubAppWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSaveGitHubAppRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SaveGitHubApp Save a GitHub App entered by hand
+//
+// Saves an app the owner already has on GitHub, with its App ID, client
+// ID, client secret and private key, and makes it the app in effect with
+// no restart. The three secrets are stored encrypted with
+// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
+// returns them.
+//
+// Nothing changes unless the app checks out. The server asks GitHub for
+// the app the key signs for (`GET /app`) and takes the slug, name and
+// owner from the answer. A key that doesn't belong to `appId`, or a
+// `clientId` that is not the app's, is a 400 naming the field, and so is
+// a missing or malformed field. GitHub can't check the client secret
+// from here: a wrong one shows up at sign-in.
+//
+// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+// from the app in use, the linked GitHub sign-in and the installations
+// belonged to the old app and are removed with it, after GitHub is asked
+// to revoke the sign-in's grant with the old app's secret. A refused
+// revocation still makes the change (`revoked: false`). Saving the same
+// `appId` again, with a new secret or key, keeps the sign-in and the
+// installations. The webhook secret already saved for the same app is
+// kept.
+//
+// A 500 means the change may already be applied: the app can be saved
+// and in effect while a later step failed. Read `GET` to see, and send
+// the same request again; a repeat is safe, but it reports
+// `signInRemoved: false` and `revoked: null` when the first attempt
+// already removed the sign-in.
+//
+// A signed-in browser session only: a personal API token is refused
+// with 403.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/connections/github/app (the `SaveGitHubApp` operationId).
+func (c *Client) SaveGitHubApp(ctx context.Context, body SaveGitHubAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSaveGitHubAppRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // FinishGitHubConnection GitHub's redirect back after consent
 //
 // Checks `state` (single use, ten minutes), exchanges `code` with the
@@ -8924,6 +9964,27 @@ func (c *Client) RefreshDashboard(ctx context.Context, params *RefreshDashboardP
 // webhook delivery (see the webhooks tag) triggers an immediate
 // one, which is what turns that into a live update instead of
 // something only the next scheduled refresh picks up.
+//
+// The whole snapshot is the first message on every connection, so a
+// client that connects or reconnects starts from the full board. After
+// each snapshot, the stream sends what changed as named events, in the
+// shape GET /api/v1/dashboard lists the same things in:
+//
+//   - A `subject` event for each pull request, issue or main branch that
+//     is new, changed, or no longer listed (`removed`). One event changes
+//     one subject, so a change to several sends several. A subject that
+//     stops matching this connection's `includeDrafts` or
+//     `includeHidden` is sent as removed, and one that starts matching
+//     is sent as changed.
+//   - A `board` event when something that belongs to no single subject
+//     changed: forge health, counts, repositories, rate limits, queued
+//     actions, auto-merged pull requests.
+//
+// Each connection is told what differs from what it was last sent, not
+// from the previous snapshot. A client that reads slowly may miss whole
+// snapshots, but never a change: the next events carry every difference.
+// The default message stays, so a client that listens only for it keeps
+// working; it can stop doing so once a client follows the named events.
 //
 // The frontend's own 30-second poll against GET /api/v1/dashboard
 // keeps running unconditionally, connected or not — a browser or
@@ -9444,8 +10505,8 @@ func (c *Client) ListAdvisories(ctx context.Context, params *ListAdvisoriesParam
 // legacy status, an external CI) can't be rerun here and is skipped.
 // Refusals are an `ActionError`; a 409 means the branch has no failed job
 // to rerun, or that the forge is a Forgejo older than version 17, which
-// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
-// beforehand). On Forgejo the version is checked before the runs are
+// has no rerun route (`ForgeHealth.rerunChecksBlocked`, deprecated,
+// says so beforehand). On Forgejo the version is checked before the runs are
 // looked up, as for a pull request, and a refusal that comes after some
 // jobs restarted ends with which jobs restarted and which did not.
 //
@@ -9486,8 +10547,8 @@ func (c *Client) RerunMainBranchChecksWithBody(ctx context.Context, contentType 
 // legacy status, an external CI) can't be rerun here and is skipped.
 // Refusals are an `ActionError`; a 409 means the branch has no failed job
 // to rerun, or that the forge is a Forgejo older than version 17, which
-// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
-// beforehand). On Forgejo the version is checked before the runs are
+// has no rerun route (`ForgeHealth.rerunChecksBlocked`, deprecated,
+// says so beforehand). On Forgejo the version is checked before the runs are
 // looked up, as for a pull request, and a refusal that comes after some
 // jobs restarted ends with which jobs restarted and which did not.
 //
@@ -10351,9 +11412,10 @@ func (c *Client) ReopenPullRequest(ctx context.Context, body ReopenPullRequestJS
 // older instance answers 409 with a plain sentence and sends no rerun
 // request to the forge (the version is checked before the pull request
 // or its runs are looked up), and says so up front in
-// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
-// `allowedActions` for such a Forgejo: a caller learns of the block
-// from that health entry or from the 409. The block is per forge kind,
+// `ForgeHealth.rerunChecksBlocked` (deprecated). `rerun_checks` still
+// appears in `allowedActions` for such a Forgejo, listed blocked with
+// `rerun_unsupported`: a caller learns of the block from that entry
+// or from the 409. The block is per forge kind,
 // so with an old and a new Forgejo side by side the 409 answers a
 // click on the old one.
 //
@@ -10415,9 +11477,10 @@ func (c *Client) RerunPullRequestChecksWithBody(ctx context.Context, contentType
 // older instance answers 409 with a plain sentence and sends no rerun
 // request to the forge (the version is checked before the pull request
 // or its runs are looked up), and says so up front in
-// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
-// `allowedActions` for such a Forgejo: a caller learns of the block
-// from that health entry or from the 409. The block is per forge kind,
+// `ForgeHealth.rerunChecksBlocked` (deprecated). `rerun_checks` still
+// appears in `allowedActions` for such a Forgejo, listed blocked with
+// `rerun_unsupported`: a caller learns of the block from that entry
+// or from the 409. The block is per forge kind,
 // so with an old and a new Forgejo side by side the 409 answers a
 // click on the old one.
 //
@@ -11050,6 +12113,17 @@ func (c *Client) GetSettings(ctx context.Context, reqEditors ...RequestEditorFn)
 // `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 // differ from the one sent.
 //
+// Saving a `forgejoUrl` that names another instance than the one the
+// Forgejo choices were made on deletes those choices: the repositories
+// ignored or set to auto-update, the armed auto-merges, the queued
+// actions, and the hidden pull requests and webhook deliveries kept per
+// repository. They are keyed by `owner/repo`, so they would otherwise
+// act on a same-named repository of the new instance. The delete and
+// the save are one transaction: a save that fails changes neither. The
+// same address in another spelling (case, a default port, a trailing
+// slash) keeps them, and so does a token refresh. GitHub's choices are
+// never touched.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PUT /api/v1/settings (the `PutSettings` operationId).
@@ -11077,6 +12151,17 @@ func (c *Client) PutSettingsWithBody(ctx context.Context, contentType string, bo
 // response holds what is saved afterwards, as a following
 // `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 // differ from the one sent.
+//
+// Saving a `forgejoUrl` that names another instance than the one the
+// Forgejo choices were made on deletes those choices: the repositories
+// ignored or set to auto-update, the armed auto-merges, the queued
+// actions, and the hidden pull requests and webhook deliveries kept per
+// repository. They are keyed by `owner/repo`, so they would otherwise
+// act on a same-named repository of the new instance. The delete and
+// the save are one transaction: a save that fails changes neither. The
+// same address in another spelling (case, a default port, a trailing
+// slash) keeps them, and so does a token refresh. GitHub's choices are
+// never touched.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12496,6 +13581,100 @@ func NewStartGitHubConnectionRequestWithBody(server string, contentType string, 
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveGitHubAppRequest constructs an http.Request for the RemoveGitHubApp method
+func NewRemoveGitHubAppRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/connections/github/app")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetGitHubAppRequest constructs an http.Request for the GetGitHubApp method
+func NewGetGitHubAppRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/connections/github/app")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSaveGitHubAppRequest calls the generic SaveGitHubApp builder with application/json body
+func NewSaveGitHubAppRequest(server string, body SaveGitHubAppJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSaveGitHubAppRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSaveGitHubAppRequestWithBody constructs an http.Request for the SaveGitHubApp method, with any body, and a specified content type
+func NewSaveGitHubAppRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/connections/github/app")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -15618,6 +16797,151 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
 	StartGitHubConnectionWithResponse(ctx context.Context, body StartGitHubConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*StartGitHubConnectionResponse, error)
 
+	// RemoveGitHubAppWithResponse Remove the app saved in the board
+	//
+	// Forgets the saved app with its client secret, private key and webhook
+	// secret, so the server's `GITHUB_APP_*` variables apply again, or no
+	// app if there are none. With no saved app it changes nothing and
+	// answers 200 the same way. Nothing is deleted or uninstalled on GitHub.
+	//
+	// The answer is `GitHubAppChange`, and the app it reports is in effect
+	// already: no restart. When the app's ID changes (the server's app is a
+	// different one, or there is none), or the saved app could not be read,
+	// the linked GitHub sign-in and the installations belonged to the old
+	// app and are removed together with it, in one step. `signInRemoved` is
+	// `true` when a sign-in was linked and is now gone. `revoked` says
+	// whether GitHub confirmed revoking the sign-in's grant (`false` when it
+	// refused or could not be reached, so the grant may still be live and is
+	// worth checking on GitHub; `null` when no revocation was tried: there
+	// was no sign-in, or no app in effect to revoke it as). Removing a saved
+	// app that has the server's own ID keeps both, and `signInRemoved` is
+	// `false`. If the answer is a 500, nothing was half done: send the
+	// request again.
+	//
+	// A signed-in browser session only: a personal API token is refused
+	// with 403.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/connections/github/app (the `RemoveGitHubApp` operationId).
+	RemoveGitHubAppWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RemoveGitHubAppResponse, error)
+
+	// GetGitHubAppWithResponse The GitHub App in effect
+	//
+	// Facts about the one GitHub App the board uses, never a verdict. An app
+	// saved in the board comes first, then the server's `GITHUB_APP_*`
+	// variables, then none (`app: null`). Nothing hardcodes an app.
+	//
+	// No secret is ever returned: not the client secret, the private key or
+	// the webhook secret, whichever way the app came. `app.source` says which
+	// one is in effect. For a saved app, `app.fallback` is what removing it
+	// leaves (`DELETE /api/v1/connections/github/app`), or `null` when the
+	// server has no app either.
+	//
+	// `app.active` is whether the running board reads with that app. A saved
+	// or removed app applies at once, with no restart: the reads, installation
+	// tokens and sign-ins after the change use the app now in effect, and
+	// nothing cached for the old one is used again. `active` is `false` for
+	// an app that is not in effect, such as a saved app whose secrets could
+	// not be opened.
+	//
+	// A saved app that can't be opened (the server has no `ENCRYPTION_KEY`,
+	// or another one than the key it was saved with) is not an error here:
+	// `savedUnreadable` is `true` and `app` is the server's app or `null`.
+	// The board starts without the saved app. `DELETE` removes it, which
+	// recovers; so does setting the key it was saved with.
+	//
+	// `app.name` and `app.owner` are `""` when unknown: the server's own
+	// variables carry no name, and GitHub's answer for them is not read. A
+	// client decides the wording and never reads an unknown as a no.
+	// `missingPermissions` is `null` because permissions are not checked
+	// yet, and `webhook` is `unmanaged` for the same reason: the board has
+	// not been asked to set one.
+	//
+	// A signed-in browser session only: a personal API token is refused
+	// with 403.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/connections/github/app (the `GetGitHubApp` operationId).
+	GetGitHubAppWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetGitHubAppResponse, error)
+
+	// SaveGitHubAppWithBodyWithResponse Save a GitHub App entered by hand
+	//
+	// Saves an app the owner already has on GitHub, with its App ID, client
+	// ID, client secret and private key, and makes it the app in effect with
+	// no restart. The three secrets are stored encrypted with
+	// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
+	// returns them.
+	//
+	// Nothing changes unless the app checks out. The server asks GitHub for
+	// the app the key signs for (`GET /app`) and takes the slug, name and
+	// owner from the answer. A key that doesn't belong to `appId`, or a
+	// `clientId` that is not the app's, is a 400 naming the field, and so is
+	// a missing or malformed field. GitHub can't check the client secret
+	// from here: a wrong one shows up at sign-in.
+	//
+	// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+	// from the app in use, the linked GitHub sign-in and the installations
+	// belonged to the old app and are removed with it, after GitHub is asked
+	// to revoke the sign-in's grant with the old app's secret. A refused
+	// revocation still makes the change (`revoked: false`). Saving the same
+	// `appId` again, with a new secret or key, keeps the sign-in and the
+	// installations. The webhook secret already saved for the same app is
+	// kept.
+	//
+	// A 500 means the change may already be applied: the app can be saved
+	// and in effect while a later step failed. Read `GET` to see, and send
+	// the same request again; a repeat is safe, but it reports
+	// `signInRemoved: false` and `revoked: null` when the first attempt
+	// already removed the sign-in.
+	//
+	// A signed-in browser session only: a personal API token is refused
+	// with 403.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/connections/github/app (the `SaveGitHubApp` operationId).
+	SaveGitHubAppWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveGitHubAppResponse, error)
+
+	// SaveGitHubAppWithResponse Save a GitHub App entered by hand
+	//
+	// Saves an app the owner already has on GitHub, with its App ID, client
+	// ID, client secret and private key, and makes it the app in effect with
+	// no restart. The three secrets are stored encrypted with
+	// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
+	// returns them.
+	//
+	// Nothing changes unless the app checks out. The server asks GitHub for
+	// the app the key signs for (`GET /app`) and takes the slug, name and
+	// owner from the answer. A key that doesn't belong to `appId`, or a
+	// `clientId` that is not the app's, is a 400 naming the field, and so is
+	// a missing or malformed field. GitHub can't check the client secret
+	// from here: a wrong one shows up at sign-in.
+	//
+	// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+	// from the app in use, the linked GitHub sign-in and the installations
+	// belonged to the old app and are removed with it, after GitHub is asked
+	// to revoke the sign-in's grant with the old app's secret. A refused
+	// revocation still makes the change (`revoked: false`). Saving the same
+	// `appId` again, with a new secret or key, keeps the sign-in and the
+	// installations. The webhook secret already saved for the same app is
+	// kept.
+	//
+	// A 500 means the change may already be applied: the app can be saved
+	// and in effect while a later step failed. Read `GET` to see, and send
+	// the same request again; a repeat is safe, but it reports
+	// `signInRemoved: false` and `revoked: null` when the first attempt
+	// already removed the sign-in.
+	//
+	// A signed-in browser session only: a personal API token is refused
+	// with 403.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/connections/github/app (the `SaveGitHubApp` operationId).
+	SaveGitHubAppWithResponse(ctx context.Context, body SaveGitHubAppJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveGitHubAppResponse, error)
+
 	// FinishGitHubConnectionWithResponse GitHub's redirect back after consent
 	//
 	// Checks `state` (single use, ten minutes), exchanges `code` with the
@@ -15727,6 +17051,27 @@ type ClientWithResponsesInterface interface {
 	// webhook delivery (see the webhooks tag) triggers an immediate
 	// one, which is what turns that into a live update instead of
 	// something only the next scheduled refresh picks up.
+	//
+	// The whole snapshot is the first message on every connection, so a
+	// client that connects or reconnects starts from the full board. After
+	// each snapshot, the stream sends what changed as named events, in the
+	// shape GET /api/v1/dashboard lists the same things in:
+	//
+	// - A `subject` event for each pull request, issue or main branch that
+	//   is new, changed, or no longer listed (`removed`). One event changes
+	//   one subject, so a change to several sends several. A subject that
+	//   stops matching this connection's `includeDrafts` or
+	//   `includeHidden` is sent as removed, and one that starts matching
+	//   is sent as changed.
+	// - A `board` event when something that belongs to no single subject
+	//   changed: forge health, counts, repositories, rate limits, queued
+	//   actions, auto-merged pull requests.
+	//
+	// Each connection is told what differs from what it was last sent, not
+	// from the previous snapshot. A client that reads slowly may miss whole
+	// snapshots, but never a change: the next events carry every difference.
+	// The default message stays, so a client that listens only for it keeps
+	// working; it can stop doing so once a client follows the named events.
 	//
 	// The frontend's own 30-second poll against GET /api/v1/dashboard
 	// keeps running unconditionally, connected or not — a browser or
@@ -16127,8 +17472,8 @@ type ClientWithResponsesInterface interface {
 	// legacy status, an external CI) can't be rerun here and is skipped.
 	// Refusals are an `ActionError`; a 409 means the branch has no failed job
 	// to rerun, or that the forge is a Forgejo older than version 17, which
-	// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
-	// beforehand). On Forgejo the version is checked before the runs are
+	// has no rerun route (`ForgeHealth.rerunChecksBlocked`, deprecated,
+	// says so beforehand). On Forgejo the version is checked before the runs are
 	// looked up, as for a pull request, and a refusal that comes after some
 	// jobs restarted ends with which jobs restarted and which did not.
 	//
@@ -16159,8 +17504,8 @@ type ClientWithResponsesInterface interface {
 	// legacy status, an external CI) can't be rerun here and is skipped.
 	// Refusals are an `ActionError`; a 409 means the branch has no failed job
 	// to rerun, or that the forge is a Forgejo older than version 17, which
-	// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
-	// beforehand). On Forgejo the version is checked before the runs are
+	// has no rerun route (`ForgeHealth.rerunChecksBlocked`, deprecated,
+	// says so beforehand). On Forgejo the version is checked before the runs are
 	// looked up, as for a pull request, and a refusal that comes after some
 	// jobs restarted ends with which jobs restarted and which did not.
 	//
@@ -16786,9 +18131,10 @@ type ClientWithResponsesInterface interface {
 	// older instance answers 409 with a plain sentence and sends no rerun
 	// request to the forge (the version is checked before the pull request
 	// or its runs are looked up), and says so up front in
-	// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
-	// `allowedActions` for such a Forgejo: a caller learns of the block
-	// from that health entry or from the 409. The block is per forge kind,
+	// `ForgeHealth.rerunChecksBlocked` (deprecated). `rerun_checks` still
+	// appears in `allowedActions` for such a Forgejo, listed blocked with
+	// `rerun_unsupported`: a caller learns of the block from that entry
+	// or from the 409. The block is per forge kind,
 	// so with an old and a new Forgejo side by side the 409 answers a
 	// click on the old one.
 	//
@@ -16840,9 +18186,10 @@ type ClientWithResponsesInterface interface {
 	// older instance answers 409 with a plain sentence and sends no rerun
 	// request to the forge (the version is checked before the pull request
 	// or its runs are looked up), and says so up front in
-	// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
-	// `allowedActions` for such a Forgejo: a caller learns of the block
-	// from that health entry or from the 409. The block is per forge kind,
+	// `ForgeHealth.rerunChecksBlocked` (deprecated). `rerun_checks` still
+	// appears in `allowedActions` for such a Forgejo, listed blocked with
+	// `rerun_unsupported`: a caller learns of the block from that entry
+	// or from the 409. The block is per forge kind,
 	// so with an old and a new Forgejo side by side the 409 answers a
 	// click on the old one.
 	//
@@ -17245,6 +18592,17 @@ type ClientWithResponsesInterface interface {
 	// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 	// differ from the one sent.
 	//
+	// Saving a `forgejoUrl` that names another instance than the one the
+	// Forgejo choices were made on deletes those choices: the repositories
+	// ignored or set to auto-update, the armed auto-merges, the queued
+	// actions, and the hidden pull requests and webhook deliveries kept per
+	// repository. They are keyed by `owner/repo`, so they would otherwise
+	// act on a same-named repository of the new instance. The delete and
+	// the save are one transaction: a save that fails changes neither. The
+	// same address in another spelling (case, a default port, a trailing
+	// slash) keeps them, and so does a token refresh. GitHub's choices are
+	// never touched.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /api/v1/settings (the `PutSettings` operationId).
@@ -17262,6 +18620,17 @@ type ClientWithResponsesInterface interface {
 	// response holds what is saved afterwards, as a following
 	// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 	// differ from the one sent.
+	//
+	// Saving a `forgejoUrl` that names another instance than the one the
+	// Forgejo choices were made on deletes those choices: the repositories
+	// ignored or set to auto-update, the armed auto-merges, the queued
+	// actions, and the hidden pull requests and webhook deliveries kept per
+	// repository. They are keyed by `owner/repo`, so they would otherwise
+	// act on a same-named repository of the new instance. The delete and
+	// the save are one transaction: a save that fails changes neither. The
+	// same address in another spelling (case, a default port, a trailing
+	// slash) keeps them, and so does a token refresh. GitHub's choices are
+	// never touched.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18741,6 +20110,213 @@ func (r StartGitHubConnectionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r StartGitHubConnectionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveGitHubAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GitHubAppChange
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RemoveGitHubAppResponse) GetJSON200() *GitHubAppChange {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RemoveGitHubAppResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RemoveGitHubAppResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r RemoveGitHubAppResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveGitHubAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveGitHubAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveGitHubAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveGitHubAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetGitHubAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GitHubAppStatus
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetGitHubAppResponse) GetJSON200() *GitHubAppStatus {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetGitHubAppResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetGitHubAppResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetGitHubAppResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetGitHubAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetGitHubAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetGitHubAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetGitHubAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SaveGitHubAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GitHubAppChange
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SaveGitHubAppResponse) GetJSON200() *GitHubAppChange {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SaveGitHubAppResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SaveGitHubAppResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SaveGitHubAppResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SaveGitHubAppResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SaveGitHubAppResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r SaveGitHubAppResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r SaveGitHubAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SaveGitHubAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SaveGitHubAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SaveGitHubAppResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -23010,6 +24586,175 @@ func (c *ClientWithResponses) StartGitHubConnectionWithResponse(ctx context.Cont
 	return ParseStartGitHubConnectionResponse(rsp)
 }
 
+// RemoveGitHubAppWithResponse Remove the app saved in the board
+//
+// Forgets the saved app with its client secret, private key and webhook
+// secret, so the server's `GITHUB_APP_*` variables apply again, or no
+// app if there are none. With no saved app it changes nothing and
+// answers 200 the same way. Nothing is deleted or uninstalled on GitHub.
+//
+// The answer is `GitHubAppChange`, and the app it reports is in effect
+// already: no restart. When the app's ID changes (the server's app is a
+// different one, or there is none), or the saved app could not be read,
+// the linked GitHub sign-in and the installations belonged to the old
+// app and are removed together with it, in one step. `signInRemoved` is
+// `true` when a sign-in was linked and is now gone. `revoked` says
+// whether GitHub confirmed revoking the sign-in's grant (`false` when it
+// refused or could not be reached, so the grant may still be live and is
+// worth checking on GitHub; `null` when no revocation was tried: there
+// was no sign-in, or no app in effect to revoke it as). Removing a saved
+// app that has the server's own ID keeps both, and `signInRemoved` is
+// `false`. If the answer is a 500, nothing was half done: send the
+// request again.
+//
+// A signed-in browser session only: a personal API token is refused
+// with 403.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/connections/github/app (the `RemoveGitHubApp` operationId).
+func (c *ClientWithResponses) RemoveGitHubAppWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RemoveGitHubAppResponse, error) {
+	rsp, err := c.RemoveGitHubApp(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveGitHubAppResponse(rsp)
+}
+
+// GetGitHubAppWithResponse The GitHub App in effect
+//
+// Facts about the one GitHub App the board uses, never a verdict. An app
+// saved in the board comes first, then the server's `GITHUB_APP_*`
+// variables, then none (`app: null`). Nothing hardcodes an app.
+//
+// No secret is ever returned: not the client secret, the private key or
+// the webhook secret, whichever way the app came. `app.source` says which
+// one is in effect. For a saved app, `app.fallback` is what removing it
+// leaves (`DELETE /api/v1/connections/github/app`), or `null` when the
+// server has no app either.
+//
+// `app.active` is whether the running board reads with that app. A saved
+// or removed app applies at once, with no restart: the reads, installation
+// tokens and sign-ins after the change use the app now in effect, and
+// nothing cached for the old one is used again. `active` is `false` for
+// an app that is not in effect, such as a saved app whose secrets could
+// not be opened.
+//
+// A saved app that can't be opened (the server has no `ENCRYPTION_KEY`,
+// or another one than the key it was saved with) is not an error here:
+// `savedUnreadable` is `true` and `app` is the server's app or `null`.
+// The board starts without the saved app. `DELETE` removes it, which
+// recovers; so does setting the key it was saved with.
+//
+// `app.name` and `app.owner` are `""` when unknown: the server's own
+// variables carry no name, and GitHub's answer for them is not read. A
+// client decides the wording and never reads an unknown as a no.
+// `missingPermissions` is `null` because permissions are not checked
+// yet, and `webhook` is `unmanaged` for the same reason: the board has
+// not been asked to set one.
+//
+// A signed-in browser session only: a personal API token is refused
+// with 403.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/connections/github/app (the `GetGitHubApp` operationId).
+func (c *ClientWithResponses) GetGitHubAppWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetGitHubAppResponse, error) {
+	rsp, err := c.GetGitHubApp(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetGitHubAppResponse(rsp)
+}
+
+// SaveGitHubAppWithBodyWithResponse Save a GitHub App entered by hand
+//
+// Saves an app the owner already has on GitHub, with its App ID, client
+// ID, client secret and private key, and makes it the app in effect with
+// no restart. The three secrets are stored encrypted with
+// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
+// returns them.
+//
+// Nothing changes unless the app checks out. The server asks GitHub for
+// the app the key signs for (`GET /app`) and takes the slug, name and
+// owner from the answer. A key that doesn't belong to `appId`, or a
+// `clientId` that is not the app's, is a 400 naming the field, and so is
+// a missing or malformed field. GitHub can't check the client secret
+// from here: a wrong one shows up at sign-in.
+//
+// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+// from the app in use, the linked GitHub sign-in and the installations
+// belonged to the old app and are removed with it, after GitHub is asked
+// to revoke the sign-in's grant with the old app's secret. A refused
+// revocation still makes the change (`revoked: false`). Saving the same
+// `appId` again, with a new secret or key, keeps the sign-in and the
+// installations. The webhook secret already saved for the same app is
+// kept.
+//
+// A 500 means the change may already be applied: the app can be saved
+// and in effect while a later step failed. Read `GET` to see, and send
+// the same request again; a repeat is safe, but it reports
+// `signInRemoved: false` and `revoked: null` when the first attempt
+// already removed the sign-in.
+//
+// A signed-in browser session only: a personal API token is refused
+// with 403.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/connections/github/app (the `SaveGitHubApp` operationId).
+func (c *ClientWithResponses) SaveGitHubAppWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveGitHubAppResponse, error) {
+	rsp, err := c.SaveGitHubAppWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSaveGitHubAppResponse(rsp)
+}
+
+// SaveGitHubAppWithResponse Save a GitHub App entered by hand
+//
+// Saves an app the owner already has on GitHub, with its App ID, client
+// ID, client secret and private key, and makes it the app in effect with
+// no restart. The three secrets are stored encrypted with
+// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
+// returns them.
+//
+// Nothing changes unless the app checks out. The server asks GitHub for
+// the app the key signs for (`GET /app`) and takes the slug, name and
+// owner from the answer. A key that doesn't belong to `appId`, or a
+// `clientId` that is not the app's, is a 400 naming the field, and so is
+// a missing or malformed field. GitHub can't check the client secret
+// from here: a wrong one shows up at sign-in.
+//
+// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+// from the app in use, the linked GitHub sign-in and the installations
+// belonged to the old app and are removed with it, after GitHub is asked
+// to revoke the sign-in's grant with the old app's secret. A refused
+// revocation still makes the change (`revoked: false`). Saving the same
+// `appId` again, with a new secret or key, keeps the sign-in and the
+// installations. The webhook secret already saved for the same app is
+// kept.
+//
+// A 500 means the change may already be applied: the app can be saved
+// and in effect while a later step failed. Read `GET` to see, and send
+// the same request again; a repeat is safe, but it reports
+// `signInRemoved: false` and `revoked: null` when the first attempt
+// already removed the sign-in.
+//
+// A signed-in browser session only: a personal API token is refused
+// with 403.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/connections/github/app (the `SaveGitHubApp` operationId).
+func (c *ClientWithResponses) SaveGitHubAppWithResponse(ctx context.Context, body SaveGitHubAppJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveGitHubAppResponse, error) {
+	rsp, err := c.SaveGitHubApp(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSaveGitHubAppResponse(rsp)
+}
+
 // FinishGitHubConnectionWithResponse GitHub's redirect back after consent
 //
 // Checks `state` (single use, ten minutes), exchanges `code` with the
@@ -23143,6 +24888,27 @@ func (c *ClientWithResponses) RefreshDashboardWithResponse(ctx context.Context, 
 // webhook delivery (see the webhooks tag) triggers an immediate
 // one, which is what turns that into a live update instead of
 // something only the next scheduled refresh picks up.
+//
+// The whole snapshot is the first message on every connection, so a
+// client that connects or reconnects starts from the full board. After
+// each snapshot, the stream sends what changed as named events, in the
+// shape GET /api/v1/dashboard lists the same things in:
+//
+//   - A `subject` event for each pull request, issue or main branch that
+//     is new, changed, or no longer listed (`removed`). One event changes
+//     one subject, so a change to several sends several. A subject that
+//     stops matching this connection's `includeDrafts` or
+//     `includeHidden` is sent as removed, and one that starts matching
+//     is sent as changed.
+//   - A `board` event when something that belongs to no single subject
+//     changed: forge health, counts, repositories, rate limits, queued
+//     actions, auto-merged pull requests.
+//
+// Each connection is told what differs from what it was last sent, not
+// from the previous snapshot. A client that reads slowly may miss whole
+// snapshots, but never a change: the next events carry every difference.
+// The default message stays, so a client that listens only for it keeps
+// working; it can stop doing so once a client follows the named events.
 //
 // The frontend's own 30-second poll against GET /api/v1/dashboard
 // keeps running unconditionally, connected or not — a browser or
@@ -23621,8 +25387,8 @@ func (c *ClientWithResponses) ListAdvisoriesWithResponse(ctx context.Context, pa
 // legacy status, an external CI) can't be rerun here and is skipped.
 // Refusals are an `ActionError`; a 409 means the branch has no failed job
 // to rerun, or that the forge is a Forgejo older than version 17, which
-// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
-// beforehand). On Forgejo the version is checked before the runs are
+// has no rerun route (`ForgeHealth.rerunChecksBlocked`, deprecated,
+// says so beforehand). On Forgejo the version is checked before the runs are
 // looked up, as for a pull request, and a refusal that comes after some
 // jobs restarted ends with which jobs restarted and which did not.
 //
@@ -23659,8 +25425,8 @@ func (c *ClientWithResponses) RerunMainBranchChecksWithBodyWithResponse(ctx cont
 // legacy status, an external CI) can't be rerun here and is skipped.
 // Refusals are an `ActionError`; a 409 means the branch has no failed job
 // to rerun, or that the forge is a Forgejo older than version 17, which
-// has no rerun route (`ForgeHealth.rerunChecksBlocked` says so
-// beforehand). On Forgejo the version is checked before the runs are
+// has no rerun route (`ForgeHealth.rerunChecksBlocked`, deprecated,
+// says so beforehand). On Forgejo the version is checked before the runs are
 // looked up, as for a pull request, and a refusal that comes after some
 // jobs restarted ends with which jobs restarted and which did not.
 //
@@ -24430,9 +26196,10 @@ func (c *ClientWithResponses) ReopenPullRequestWithResponse(ctx context.Context,
 // older instance answers 409 with a plain sentence and sends no rerun
 // request to the forge (the version is checked before the pull request
 // or its runs are looked up), and says so up front in
-// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
-// `allowedActions` for such a Forgejo: a caller learns of the block
-// from that health entry or from the 409. The block is per forge kind,
+// `ForgeHealth.rerunChecksBlocked` (deprecated). `rerun_checks` still
+// appears in `allowedActions` for such a Forgejo, listed blocked with
+// `rerun_unsupported`: a caller learns of the block from that entry
+// or from the 409. The block is per forge kind,
 // so with an old and a new Forgejo side by side the 409 answers a
 // click on the old one.
 //
@@ -24490,9 +26257,10 @@ func (c *ClientWithResponses) RerunPullRequestChecksWithBodyWithResponse(ctx con
 // older instance answers 409 with a plain sentence and sends no rerun
 // request to the forge (the version is checked before the pull request
 // or its runs are looked up), and says so up front in
-// `ForgeHealth.rerunChecksBlocked`. `rerun_checks` still appears in
-// `allowedActions` for such a Forgejo: a caller learns of the block
-// from that health entry or from the 409. The block is per forge kind,
+// `ForgeHealth.rerunChecksBlocked` (deprecated). `rerun_checks` still
+// appears in `allowedActions` for such a Forgejo, listed blocked with
+// `rerun_unsupported`: a caller learns of the block from that entry
+// or from the 409. The block is per forge kind,
 // so with an old and a new Forgejo side by side the 409 answers a
 // click on the old one.
 //
@@ -25039,6 +26807,17 @@ func (c *ClientWithResponses) GetSettingsWithResponse(ctx context.Context, reqEd
 // `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 // differ from the one sent.
 //
+// Saving a `forgejoUrl` that names another instance than the one the
+// Forgejo choices were made on deletes those choices: the repositories
+// ignored or set to auto-update, the armed auto-merges, the queued
+// actions, and the hidden pull requests and webhook deliveries kept per
+// repository. They are keyed by `owner/repo`, so they would otherwise
+// act on a same-named repository of the new instance. The delete and
+// the save are one transaction: a save that fails changes neither. The
+// same address in another spelling (case, a default port, a trailing
+// slash) keeps them, and so does a token refresh. GitHub's choices are
+// never touched.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /api/v1/settings (the `PutSettings` operationId).
@@ -25062,6 +26841,17 @@ func (c *ClientWithResponses) PutSettingsWithBodyWithResponse(ctx context.Contex
 // response holds what is saved afterwards, as a following
 // `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 // differ from the one sent.
+//
+// Saving a `forgejoUrl` that names another instance than the one the
+// Forgejo choices were made on deletes those choices: the repositories
+// ignored or set to auto-update, the armed auto-merges, the queued
+// actions, and the hidden pull requests and webhook deliveries kept per
+// repository. They are keyed by `owner/repo`, so they would otherwise
+// act on a same-named repository of the new instance. The delete and
+// the save are one transaction: a save that fails changes neither. The
+// same address in another spelling (case, a default port, a trailing
+// slash) keeps them, and so does a token refresh. GitHub's choices are
+// never touched.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26443,6 +28233,168 @@ func ParseStartGitHubConnectionResponse(rsp *http.Response) (*StartGitHubConnect
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveGitHubAppResponse parses an HTTP response from a RemoveGitHubAppWithResponse call
+func ParseRemoveGitHubAppResponse(rsp *http.Response) (*RemoveGitHubAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveGitHubAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GitHubAppChange
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetGitHubAppResponse parses an HTTP response from a GetGitHubAppWithResponse call
+func ParseGetGitHubAppResponse(rsp *http.Response) (*GetGitHubAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetGitHubAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GitHubAppStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSaveGitHubAppResponse parses an HTTP response from a SaveGitHubAppWithResponse call
+func ParseSaveGitHubAppResponse(rsp *http.Response) (*SaveGitHubAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SaveGitHubAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GitHubAppChange
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 
