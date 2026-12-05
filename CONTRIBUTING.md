@@ -48,11 +48,16 @@ if that dispatch is ever missed. To do it by hand:
 
 ```sh
 ./hack/fetch-spec.sh
-./scripts/go-docker.sh sh -c \
-  "go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.0 \
-   -generate types,client -package genclient \
-   -o internal/genclient/client.gen.go openapi/openapi.yaml"
+./hack/generate.sh
 ```
+
+`hack/generate.sh` runs the spec through `hack/inline-refs` before
+oapi-codegen. forge-dashboard's `BoardFacts` takes each property from
+`Dashboard` with a `$ref` such as `#/components/schemas/Dashboard/properties/forges`,
+and oapi-codegen can't follow a ref that points inside a schema. The step
+replaces each one with a copy of its target (logic in `internal/specinline`),
+so `BoardFacts` gets a typed field per property. `openapi/openapi.yaml` itself
+stays the unmodified upstream file.
 
 Diff `openapi/openapi.yaml` (not the generated Go) to decide whether a
 change needs a major, minor or patch bump — `rules/sdk-generation.md`'s
@@ -62,17 +67,16 @@ regenerate.yml` already does this automatically with `oasdiff`, picking
 regeneration should classify the diff the same way before writing the
 commit message by hand.
 
-## Known-pending secrets
+## Repo secrets
 
-Two repo secrets aren't set yet, matching every other new repo in this
-account at this stage — both jobs stay red until they're added, which is
-expected, not a bug to work around:
+Two repo secrets are set; a job that needs one fails if it goes missing or
+expires:
 
 - `RELEASE_TOKEN` — a real-identity PAT `.github/workflows/release.yml`
   and `regenerate.yml` need (a `GITHUB_TOKEN`-authored PR can't self-merge
   and its checks can come back empty — see either workflow's own comment).
 - `CODECOV_TOKEN` — kept out of the required `test` job specifically so
-  its absence can't block every merge (`ci.yml`'s own comment).
+  a missing or expired token can't block every merge (`ci.yml`'s own comment).
 
 ## Commits and releases
 

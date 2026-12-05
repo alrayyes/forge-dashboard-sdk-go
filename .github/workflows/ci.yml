@@ -40,10 +40,9 @@ jobs:
             junit.xml
 
   # Codecov's upload needs CODECOV_TOKEN to exist to succeed at all on this
-  # account's protected default branch, and that secret is a known-pending
-  # manual step (same shape as every other Codecov-gated repo here) -- kept
-  # out of the required `test` job so a missing token can't block every
-  # future merge, including release-please's own release PR (confirmed live
+  # account's protected default branch. The secret is set, but the job is
+  # kept out of the required `test` job so a missing or expired token can't
+  # block every future merge, including release-please's own release PR (confirmed live
   # on pipeline-analytics-sdk-node: bundling this into a required check did
   # exactly that).
   coverage:
@@ -158,10 +157,7 @@ jobs:
       - name: Regenerating from the pinned spec reproduces the committed client
         run: |
           ./hack/fetch-spec.sh
-          ./scripts/go-docker.sh sh -c \
-            "go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.0 \
-             -generate types,client -package genclient \
-             -o internal/genclient/client.gen.go openapi/openapi.yaml"
+          ./hack/generate.sh
           git diff --exit-code openapi/openapi.yaml internal/genclient/client.gen.go
 
   # Publishes the test and coverage reports to
