@@ -5740,6 +5740,28 @@ type SignInReturnTo string
 
 // StackPosition defines model for StackPosition.
 type StackPosition struct {
+	// Checks The members' check counts added up. Left out when any member's
+	// counts are not reliable (the forge has not listed every check yet,
+	// or the pull request is being read again), so a sum never
+	// understates a stack. `state` is still given then. The same on
+	// every member.
+	Checks *CheckCounts `json:"checks,omitempty"`
+
+	// Id Always given. Names the stack. Opaque: a client compares it, never parses it. It
+	// is the same on every member of the stack in the same payload, and
+	// can change when the stack's lowest open pull request merges.
+	Id string `json:"id"`
+
+	// Members Always given. The numbers of the open pull requests of the stack, bottom to top
+	// (a branch with several children lists them by number). The same
+	// list on every member.
+	Members []int `json:"members"`
+
+	// Merged How many of the stack's pull requests merged. Best effort, as
+	// `total` is, and left out together with it. A client without them
+	// says how many are open.
+	Merged *int `json:"merged,omitempty"`
+
 	// Position 1 for the pull request at the bottom of the stack (the one
 	// targeting a branch no open pull request owns), 2 for one
 	// stacked directly on it, and so on.
@@ -5747,6 +5769,18 @@ type StackPosition struct {
 
 	// Size How many open pull requests the stack holds.
 	Size int `json:"size"`
+
+	// State The worst CI state among the members, in the order `failure`,
+	// `pending`, `cancelled`, `none`, `success`. Always given. The same
+	// on every member.
+	State CIStatus `json:"state"`
+
+	// Total How many pull requests the stack had: the open ones and the ones
+	// that merged out of it while a child stayed open. Best effort: the
+	// server keeps what merged in memory, so it is left out after a
+	// restart, and when nothing is known to have merged. Always given
+	// with `merged`, never alone. Kept for as long as one child is open.
+	Total *int `json:"total,omitempty"`
 }
 
 // StackRef defines model for StackRef.
