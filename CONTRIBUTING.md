@@ -88,6 +88,13 @@ keep an open release pull request with the next version and changelog;
 merging that pull request tags the release. There's no separate build step
 — a tagged commit is what `go get` resolves.
 
+The release pull request merges itself. `release-auto-merge.yml` arms GitHub
+auto-merge when it opens. Auto-merge sometimes never fires, so
+`release-sweep.yml` runs `scripts/sweep-release-prs.sh` every 10 minutes and
+after CI finishes. It merges a release pull request whose required checks
+are green, brings one that fell behind `main` up to date so its checks rerun,
+and never merges past a pending or failing required check.
+
 ## Branching
 
 Every change lands through a pull request; nothing is pushed straight to
