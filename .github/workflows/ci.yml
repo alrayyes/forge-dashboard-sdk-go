@@ -26,6 +26,8 @@ jobs:
         run: ./scripts/build-reports.test.sh
       - name: Auto-merge script arms, merges now, or fails
         run: ./scripts/merge-pr.test.sh
+      - name: Release sweep merges, updates or leaves each PR
+        run: ./scripts/sweep-release-prs.test.sh
       - name: A failed diff fails the audit job
         run: ./scripts/audit-diff.test.sh
       - name: test the hook tool runner
