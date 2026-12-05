@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.304.1](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v1.304.0...v1.304.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **release:** sweep release PRs that auto-merge missed ([#679](https://github.com/alrayyes/forge-dashboard-sdk-go/issues/679)) ([9227ffd](https://github.com/alrayyes/forge-dashboard-sdk-go/commit/9227ffd251842a4ea55bab34d05353d513b541d5)), closes [#678](https://github.com/alrayyes/forge-dashboard-sdk-go/issues/678)
+
 ## [1.304.0](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v1.303.0...v1.304.0) (2026-12-05)
 
 
