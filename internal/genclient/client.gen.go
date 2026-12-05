@@ -2846,17 +2846,11 @@ type ForgeCapabilities struct {
 	// AutoMergeManager Who manages auto-merge on this forge, for wording that has no pull request at hand (the group callout, the Settings cards). `app` means this app stores the intent and merges the pull request itself. `forge` means the forge's own auto-merge does it. `unknown` says the server has no answer for this forge, which is not the same as `forge`: a client keeps cautious wording, never says auto-merge is unavailable, and doesn't guess from the forge's identifier. A client treats a value it doesn't know like `unknown`. For one pull request, read its `autoMergeManager`.
 	AutoMergeManager string `json:"autoMergeManager"`
 
-	// AvatarHosts Further fixed hosts that only avatars and repository logos load from. Empty when they live on the forge's own instance.
-	AvatarHosts []string `json:"avatarHosts"`
-
 	// BadgeTone The tone the forge's badge takes, from a short fixed set. `slate` and `orange` are two tones that pass the 4.5:1 contrast floor in light and dark, each with its own text and background colour in the client's palette. `none` says the forge takes no tone, so its badge is neutral and still names the forge. `unknown` says the server has no answer for this forge, which is not the same as `none`; a client treats it like `none` and does not guess from the forge's identifier. A later release may add a tone, and a client that doesn't know one shows the neutral badge.
 	BadgeTone ForgeCapabilitiesBadgeTone `json:"badgeTone"`
 
 	// BrandMark Which logo the forge has, as a stable slug. Open-ended, so a new mark is not a breaking change; today `github` and `forgejo`. A client draws the mark it has for the slug and shows none for a slug it doesn't know. Null when the forge has no known mark. It is a different fact from the forge's name, so a client keys its logo by this value, not by the forge's id or `label`.
 	BrandMark *string `json:"brandMark"`
-
-	// ImageHosts The fixed public hosts an image embedded in the forge's text may come from, each matched by its exact name, over https on the default port. Empty means the forge's own saved instance. See `GET /api/v1/images`.
-	ImageHosts []string `json:"imageHosts"`
 
 	// IssueRefSyntax The forms the forge's text uses to reference an issue. Open-ended; today `hash_or_gh_prefix` (a hash sign or a `GH-` prefix before the number) and `hash` (the hash sign only).
 	IssueRefSyntax string `json:"issueRefSyntax"`
@@ -2875,9 +2869,6 @@ type ForgeCapabilities struct {
 
 	// ShortLabel The forge's abbreviation for a tight header, such as `GH`. Empty when the server does not know the forge: a client then shows `label` and never derives an abbreviation from the forge's identifier. Optional so a client written before it still reads the object; the server always sends it.
 	ShortLabel *string `json:"shortLabel,omitempty"`
-
-	// SignedAttachmentPrefix The address prefix of an attachment the forge serves only at a signed link found in the item's rendered body, such as `https://github.com/user-attachments/`. Empty when the forge has no such links. Passing `fullName` with the item then lets the server find the signed link.
-	SignedAttachmentPrefix string `json:"signedAttachmentPrefix"`
 
 	// StatusPageUrl The forge's public status page, or an empty string when it has none.
 	StatusPageUrl string `json:"statusPageUrl"`
