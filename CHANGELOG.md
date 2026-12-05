@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.293.1](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v1.293.0...v1.293.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ci:** inline property-level $refs before generating the client ([#654](https://github.com/alrayyes/forge-dashboard-sdk-go/issues/654)) ([2545737](https://github.com/alrayyes/forge-dashboard-sdk-go/commit/2545737d877067d71ae0116d980481cefdc4bd9d))
+
 ## [1.293.0](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v1.292.0...v1.293.0) (2026-12-04)
 
 
