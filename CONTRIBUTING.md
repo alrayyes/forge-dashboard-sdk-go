@@ -67,17 +67,16 @@ regenerate.yml` already does this automatically with `oasdiff`, picking
 regeneration should classify the diff the same way before writing the
 commit message by hand.
 
-## Known-pending secrets
+## Repo secrets
 
-Two repo secrets aren't set yet, matching every other new repo in this
-account at this stage — both jobs stay red until they're added, which is
-expected, not a bug to work around:
+Two repo secrets are set; a job that needs one fails if it goes missing or
+expires:
 
 - `RELEASE_TOKEN` — a real-identity PAT `.github/workflows/release.yml`
   and `regenerate.yml` need (a `GITHUB_TOKEN`-authored PR can't self-merge
   and its checks can come back empty — see either workflow's own comment).
 - `CODECOV_TOKEN` — kept out of the required `test` job specifically so
-  its absence can't block every merge (`ci.yml`'s own comment).
+  a missing or expired token can't block every merge (`ci.yml`'s own comment).
 
 ## Commits and releases
 

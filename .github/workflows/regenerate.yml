@@ -80,8 +80,7 @@ jobs:
         # back completely empty rather than just failing
         # (rules/releases.md's hush-hush-* codegen precedent).
         #
-        # Known-pending: RELEASE_TOKEN isn't set on this repo yet. This step
-        # fails until it's added -- expected, not a bug to work around.
+        # This step fails if RELEASE_TOKEN is missing or expired.
         #
         # This PR is always a single commit, and the repo's squash-merge
         # settings are squash_merge_commit_title: COMMIT_OR_PR_TITLE +

@@ -40,10 +40,9 @@ jobs:
             junit.xml
 
   # Codecov's upload needs CODECOV_TOKEN to exist to succeed at all on this
-  # account's protected default branch, and that secret is a known-pending
-  # manual step (same shape as every other Codecov-gated repo here) -- kept
-  # out of the required `test` job so a missing token can't block every
-  # future merge, including release-please's own release PR (confirmed live
+  # account's protected default branch. The secret is set, but the job is
+  # kept out of the required `test` job so a missing or expired token can't
+  # block every future merge, including release-please's own release PR (confirmed live
   # on pipeline-analytics-sdk-node: bundling this into a required check did
   # exactly that).
   coverage:
