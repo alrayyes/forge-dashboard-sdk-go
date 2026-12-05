@@ -22171,8 +22171,12 @@ type EnablePullRequestAutoMergeResponse struct {
 	JSON403 *ActionError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ActionError
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ActionError
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *ActionError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 	// JSON502 the response for an HTTP 502 `application/json` response
 	JSON502 *ActionError
 }
@@ -22197,9 +22201,19 @@ func (r EnablePullRequestAutoMergeResponse) GetJSON404() *ActionError {
 	return r.JSON404
 }
 
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r EnablePullRequestAutoMergeResponse) GetJSON409() *ActionError {
+	return r.JSON409
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r EnablePullRequestAutoMergeResponse) GetJSON429() *ActionError {
 	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r EnablePullRequestAutoMergeResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetJSON502 returns the response for an HTTP 502 `application/json` response
@@ -22243,8 +22257,16 @@ type CancelPullRequestAutoMergeResponse struct {
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ActionError
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ActionError
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *ActionError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *ActionError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 	// JSON502 the response for an HTTP 502 `application/json` response
 	JSON502 *ActionError
 }
@@ -22259,9 +22281,29 @@ func (r CancelPullRequestAutoMergeResponse) GetJSON401() *Error {
 	return r.JSON401
 }
 
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CancelPullRequestAutoMergeResponse) GetJSON403() *ActionError {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CancelPullRequestAutoMergeResponse) GetJSON404() *ActionError {
+	return r.JSON404
+}
+
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r CancelPullRequestAutoMergeResponse) GetJSON409() *ActionError {
 	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CancelPullRequestAutoMergeResponse) GetJSON429() *ActionError {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CancelPullRequestAutoMergeResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetJSON502 returns the response for an HTTP 502 `application/json` response
@@ -22307,6 +22349,8 @@ type SetPullRequestAutoUpdateResponse struct {
 	JSON401 *Error
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -22322,6 +22366,11 @@ func (r SetPullRequestAutoUpdateResponse) GetJSON401() *Error {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r SetPullRequestAutoUpdateResponse) GetJSON404() *Error {
 	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SetPullRequestAutoUpdateResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetBody returns the raw response body bytes
@@ -22364,8 +22413,12 @@ type ClosePullRequestResponse struct {
 	JSON403 *ActionError
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ActionError
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ActionError
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *ActionError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 	// JSON502 the response for an HTTP 502 `application/json` response
 	JSON502 *ActionError
 }
@@ -22390,9 +22443,19 @@ func (r ClosePullRequestResponse) GetJSON404() *ActionError {
 	return r.JSON404
 }
 
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ClosePullRequestResponse) GetJSON409() *ActionError {
+	return r.JSON409
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r ClosePullRequestResponse) GetJSON429() *ActionError {
 	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ClosePullRequestResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetJSON502 returns the response for an HTTP 502 `application/json` response
@@ -22444,6 +22507,8 @@ type PostPullRequestDependabotActionResponse struct {
 	JSON409 *ActionError
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *ActionError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 	// JSON502 the response for an HTTP 502 `application/json` response
 	JSON502 *ActionError
 }
@@ -22476,6 +22541,11 @@ func (r PostPullRequestDependabotActionResponse) GetJSON409() *ActionError {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r PostPullRequestDependabotActionResponse) GetJSON429() *ActionError {
 	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostPullRequestDependabotActionResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetJSON502 returns the response for an HTTP 502 `application/json` response
@@ -22602,6 +22672,8 @@ type HidePullRequestResponse struct {
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -22612,6 +22684,11 @@ func (r HidePullRequestResponse) GetJSON400() *Error {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r HidePullRequestResponse) GetJSON401() *Error {
 	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r HidePullRequestResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetBody returns the raw response body bytes
@@ -22660,6 +22737,8 @@ type MergePullRequestResponse struct {
 	JSON409 *ActionError
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *ActionError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 	// JSON502 the response for an HTTP 502 `application/json` response
 	JSON502 *ActionError
 }
@@ -22697,6 +22776,11 @@ func (r MergePullRequestResponse) GetJSON409() *ActionError {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r MergePullRequestResponse) GetJSON429() *ActionError {
 	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r MergePullRequestResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetJSON502 returns the response for an HTTP 502 `application/json` response
@@ -22748,6 +22832,8 @@ type PostPullRequestRenovateRebaseResponse struct {
 	JSON409 *ActionError
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *ActionError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 	// JSON502 the response for an HTTP 502 `application/json` response
 	JSON502 *ActionError
 }
@@ -22780,6 +22866,11 @@ func (r PostPullRequestRenovateRebaseResponse) GetJSON409() *ActionError {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r PostPullRequestRenovateRebaseResponse) GetJSON429() *ActionError {
 	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostPullRequestRenovateRebaseResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetJSON502 returns the response for an HTTP 502 `application/json` response
@@ -22831,6 +22922,8 @@ type CancelPullRequestRenovateRebaseResponse struct {
 	JSON409 *ActionError
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *ActionError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 	// JSON502 the response for an HTTP 502 `application/json` response
 	JSON502 *ActionError
 }
@@ -22863,6 +22956,11 @@ func (r CancelPullRequestRenovateRebaseResponse) GetJSON409() *ActionError {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r CancelPullRequestRenovateRebaseResponse) GetJSON429() *ActionError {
 	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CancelPullRequestRenovateRebaseResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetJSON502 returns the response for an HTTP 502 `application/json` response
@@ -22914,6 +23012,8 @@ type ReopenPullRequestResponse struct {
 	JSON409 *ActionError
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *ActionError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 	// JSON502 the response for an HTTP 502 `application/json` response
 	JSON502 *ActionError
 }
@@ -22946,6 +23046,11 @@ func (r ReopenPullRequestResponse) GetJSON409() *ActionError {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r ReopenPullRequestResponse) GetJSON429() *ActionError {
 	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ReopenPullRequestResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetJSON502 returns the response for an HTTP 502 `application/json` response
@@ -22997,6 +23102,8 @@ type RerunPullRequestChecksResponse struct {
 	JSON409 *ActionError
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *ActionError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 	// JSON502 the response for an HTTP 502 `application/json` response
 	JSON502 *ActionError
 }
@@ -23029,6 +23136,11 @@ func (r RerunPullRequestChecksResponse) GetJSON409() *ActionError {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r RerunPullRequestChecksResponse) GetJSON429() *ActionError {
 	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r RerunPullRequestChecksResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetJSON502 returns the response for an HTTP 502 `application/json` response
@@ -23163,6 +23275,8 @@ type UnhidePullRequestResponse struct {
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -23173,6 +23287,11 @@ func (r UnhidePullRequestResponse) GetJSON400() *Error {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r UnhidePullRequestResponse) GetJSON401() *Error {
 	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r UnhidePullRequestResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetBody returns the raw response body bytes
@@ -23219,6 +23338,8 @@ type UpdatePullRequestBranchResponse struct {
 	JSON409 *ActionError
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *ActionError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 	// JSON502 the response for an HTTP 502 `application/json` response
 	JSON502 *ActionError
 }
@@ -23251,6 +23372,11 @@ func (r UpdatePullRequestBranchResponse) GetJSON409() *ActionError {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r UpdatePullRequestBranchResponse) GetJSON429() *ActionError {
 	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r UpdatePullRequestBranchResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetJSON502 returns the response for an HTTP 502 `application/json` response
@@ -23549,6 +23675,8 @@ type DisableAutoUpdateBranchResponse struct {
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -23559,6 +23687,11 @@ func (r DisableAutoUpdateBranchResponse) GetJSON400() *Error {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r DisableAutoUpdateBranchResponse) GetJSON401() *Error {
 	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DisableAutoUpdateBranchResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetBody returns the raw response body bytes
@@ -23597,6 +23730,8 @@ type EnableAutoUpdateBranchResponse struct {
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -23607,6 +23742,11 @@ func (r EnableAutoUpdateBranchResponse) GetJSON400() *Error {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r EnableAutoUpdateBranchResponse) GetJSON401() *Error {
 	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r EnableAutoUpdateBranchResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetBody returns the raw response body bytes
@@ -23693,6 +23833,8 @@ type DisableRebaseBotsResponse struct {
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -23703,6 +23845,11 @@ func (r DisableRebaseBotsResponse) GetJSON400() *Error {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r DisableRebaseBotsResponse) GetJSON401() *Error {
 	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DisableRebaseBotsResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetBody returns the raw response body bytes
@@ -23741,6 +23888,8 @@ type EnableRebaseBotsResponse struct {
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -23751,6 +23900,11 @@ func (r EnableRebaseBotsResponse) GetJSON400() *Error {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r EnableRebaseBotsResponse) GetJSON401() *Error {
 	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r EnableRebaseBotsResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetBody returns the raw response body bytes
@@ -30374,12 +30528,26 @@ func ParseEnablePullRequestAutoMergeResponse(rsp *http.Response) (*EnablePullReq
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest ActionError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest ActionError
@@ -30424,12 +30592,40 @@ func ParseCancelPullRequestAutoMergeResponse(rsp *http.Response) (*CancelPullReq
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
 		var dest ActionError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest ActionError
@@ -30481,6 +30677,13 @@ func ParseSetPullRequestAutoUpdateResponse(rsp *http.Response) (*SetPullRequestA
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
 	}
 
 	return response, nil
@@ -30531,12 +30734,26 @@ func ParseClosePullRequestResponse(rsp *http.Response) (*ClosePullRequestRespons
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest ActionError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest ActionError
@@ -30608,6 +30825,13 @@ func ParsePostPullRequestDependabotActionResponse(rsp *http.Response) (*PostPull
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest ActionError
@@ -30720,6 +30944,13 @@ func ParseHidePullRequestResponse(rsp *http.Response) (*HidePullRequestResponse,
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
 	}
 
 	return response, nil
@@ -30790,6 +31021,13 @@ func ParseMergePullRequestResponse(rsp *http.Response) (*MergePullRequestRespons
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest ActionError
@@ -30862,6 +31100,13 @@ func ParsePostPullRequestRenovateRebaseResponse(rsp *http.Response) (*PostPullRe
 		}
 		response.JSON429 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest ActionError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -30932,6 +31177,13 @@ func ParseCancelPullRequestRenovateRebaseResponse(rsp *http.Response) (*CancelPu
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest ActionError
@@ -31004,6 +31256,13 @@ func ParseReopenPullRequestResponse(rsp *http.Response) (*ReopenPullRequestRespo
 		}
 		response.JSON429 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest ActionError
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -31074,6 +31333,13 @@ func ParseRerunPullRequestChecksResponse(rsp *http.Response) (*RerunPullRequestC
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest ActionError
@@ -31190,6 +31456,13 @@ func ParseUnhidePullRequestResponse(rsp *http.Response) (*UnhidePullRequestRespo
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
 	}
 
 	return response, nil
@@ -31256,6 +31529,13 @@ func ParseUpdatePullRequestBranchResponse(rsp *http.Response) (*UpdatePullReques
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest ActionError
@@ -31498,6 +31778,13 @@ func ParseDisableAutoUpdateBranchResponse(rsp *http.Response) (*DisableAutoUpdat
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
 	}
 
 	return response, nil
@@ -31533,6 +31820,13 @@ func ParseEnableAutoUpdateBranchResponse(rsp *http.Response) (*EnableAutoUpdateB
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 
@@ -31606,6 +31900,13 @@ func ParseDisableRebaseBotsResponse(rsp *http.Response) (*DisableRebaseBotsRespo
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
 	}
 
 	return response, nil
@@ -31641,6 +31942,13 @@ func ParseEnableRebaseBotsResponse(rsp *http.Response) (*EnableRebaseBotsRespons
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 
