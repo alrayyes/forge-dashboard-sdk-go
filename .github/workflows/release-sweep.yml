@@ -40,4 +40,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          # The login of the user RELEASE_TOKEN belongs to, which opens the
+          # release PR. It is the repository owner only for a user-owned repo
+          # with that PAT. If the repo moves to an organization or the PAT
+          # changes user, no PR matches and the sweep selects nothing, with
+          # no error. Change this value then.
           RELEASE_AUTHOR: ${{ github.repository_owner }}
