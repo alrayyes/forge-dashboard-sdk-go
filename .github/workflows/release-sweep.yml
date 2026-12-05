@@ -13,11 +13,10 @@ on:
     branches: [release-please--branches--main, main]
   workflow_dispatch:
 
+# The sweep acts as RELEASE_TOKEN, not GITHUB_TOKEN, so the latter needs only
+# to check out the repo.
 permissions:
-  contents: write
-  pull-requests: write
-  checks: read
-  statuses: read
+  contents: read
 
 # One sweep at a time; a second one queues rather than racing the first.
 concurrency:
@@ -26,6 +25,11 @@ concurrency:
 
 jobs:
   sweep:
+    # A workflow_run from a fork's CI carries the fork's branch names; only
+    # CI runs of this repository count.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,3 +40,4 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_AUTHOR: ${{ github.repository_owner }}

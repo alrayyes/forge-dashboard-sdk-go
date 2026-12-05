@@ -22,13 +22,19 @@
 # on the updated branch (a GITHUB_TOKEN push does neither).
 set -euo pipefail
 
+: "${RELEASE_AUTHOR:?RELEASE_AUTHOR is required}"
 BRANCH=${RELEASE_BRANCH:-release-please--branches--main}
 MERGE_SCRIPT=${MERGE_SCRIPT:-./scripts/merge-pr.sh}
 
 failed=0
 
-prs=$(gh pr list --head "$BRANCH" --state open --json url,mergeStateStatus \
-  --jq '.[] | [.url, .mergeStateStatus] | @tsv')
+# --head matches the branch name alone, and a fork can open a pull request
+# from a branch with the same name. The sweep holds RELEASE_TOKEN, so only a
+# same-repo pull request by the release author is ever touched.
+filter='.[] | select(.isCrossRepository == false and .author.login == env.RELEASE_AUTHOR)'
+filter+=' | [.url, .mergeStateStatus] | @tsv'
+prs=$(gh pr list --head "$BRANCH" --state open \
+  --json url,mergeStateStatus,isCrossRepository,author --jq "$filter")
 
 while IFS=$'\t' read -r url state; do
   [ -n "$url" ] || continue
