@@ -12,7 +12,12 @@ trap 'rm -rf "$tmp"' EXIT
 # `pr update-branch` exits $FAKE_UPDATE_RC. Every call is logged.
 cat >"$tmp/gh" <<'GH'
 #!/usr/bin/env bash
-echo "gh $*" >>"$FAKE_LOG"
+# The filter itself is not logged: what it selects is pinned by the cases
+# below, not by its spelling.
+args=$*
+args=${args%%--jq*}
+[ "$args" = "$*" ] || args="$args--jq <filter>"
+echo "gh $args" >>"$FAKE_LOG"
 case "$1 $2" in
   "pr list")
     while [ $# -gt 0 ]; do
@@ -58,9 +63,7 @@ run() {
 }
 
 LIST="gh pr list --head release-please--branches--main --state open"
-LIST="$LIST --json url,mergeStateStatus,isCrossRepository,author"
-LIST="$LIST --jq .[] | select(.isCrossRepository == false and .author.login == env.RELEASE_AUTHOR)"
-LIST="$LIST | [.url, .mergeStateStatus] | @tsv"
+LIST="$LIST --json url,mergeStateStatus,isCrossRepository,author --jq <filter>"
 
 # pr <number> <state> [author] [cross-repo]: one entry of `gh pr list --json`.
 pr() {
@@ -87,6 +90,12 @@ run "never touches a pull request from a fork with the release branch name" \
   "[$(pr 1 CLEAN owner true),$(pr 2 BEHIND owner true)]" 0 "$LIST"
 run "never touches a pull request opened by someone else" \
   "[$(pr 1 CLEAN stranger),$(pr 2 BEHIND stranger)]" 0 "$LIST"
+run "never touches a pull request whose cross-repo flag is missing" \
+  "[$(pr 1 CLEAN owner null),$(pr 2 BEHIND owner null)]" 0 "$LIST"
+run "never touches an author whose login only starts with the release author" \
+  "[$(pr 1 CLEAN owner-bot),$(pr 2 BEHIND owner-bot)]" 0 "$LIST"
+run "never touches an author whose login differs in case" \
+  "[$(pr 1 CLEAN OWNER),$(pr 2 BEHIND Owner)]" 0 "$LIST"
 run "sweeps the genuine pull request and skips the impostors" \
   "[$(pr 1 CLEAN owner true),$(pr 2 CLEAN stranger),$(pr 3 CLEAN)]" 0 "$LIST|merge $P/3"
 
