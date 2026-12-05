@@ -3187,6 +3187,34 @@ type GitHubAppInput struct {
 	PrivateKey *string `json:"privateKey,omitempty"`
 }
 
+// GitHubAppManifestRequest defines model for GitHubAppManifestRequest.
+type GitHubAppManifestRequest struct {
+	// Owner The organization to create the app under. Left out or empty, it is the signed-in GitHub account's own.
+	Owner *string `json:"owner,omitempty"`
+
+	// ReturnTo The page a sign-in comes back to: `setup` is the first-login page
+	// (`/setup`), `settings` is Settings, Connections
+	// (`/settings.html#connections`). Omitted means `setup`. A name from this
+	// list, never an address; any other value is refused with 400.
+	ReturnTo *SignInReturnTo `json:"returnTo,omitempty"`
+
+	// Webhook Whether the app's webhook is active, for instant updates. Ignored (inactive) when the board's address is not public.
+	Webhook bool `json:"webhook"`
+}
+
+// GitHubAppManifestStart defines model for GitHubAppManifestStart.
+type GitHubAppManifestStart struct {
+	// ExpiresAt When the state stops being accepted (one hour).
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Manifest GitHub's app manifest. Post it as a JSON string in a form field
+	// called `manifest`.
+	Manifest map[string]interface{} `json:"manifest"`
+
+	// PostUrl GitHub's page to post the manifest to, with the `state` in its query. Always `https://github.com/`.
+	PostUrl string `json:"postUrl"`
+}
+
 // GitHubAppPermission defines model for GitHubAppPermission.
 type GitHubAppPermission struct {
 	Granted GitHubAppPermissionGranted `json:"granted"`
@@ -5908,6 +5936,12 @@ type FinishForgejoConnectionParams struct {
 // DisconnectGitHub200JSONResponseBodyRevoked defines parameters for DisconnectGitHub.
 type DisconnectGitHub200JSONResponseBodyRevoked bool
 
+// FinishGitHubAppManifestParams defines parameters for FinishGitHubAppManifest.
+type FinishGitHubAppManifestParams struct {
+	Code  *string `form:"code,omitempty" json:"code,omitempty"`
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+}
+
 // FinishGitHubConnectionParams defines parameters for FinishGitHubConnection.
 type FinishGitHubConnectionParams struct {
 	Code  *string `form:"code,omitempty" json:"code,omitempty"`
@@ -6123,6 +6157,9 @@ type StartGitHubConnectionJSONRequestBody = StartGitHubConnectionRequest
 
 // SaveGitHubAppJSONRequestBody defines body for SaveGitHubApp for application/json ContentType.
 type SaveGitHubAppJSONRequestBody = GitHubAppInput
+
+// StartGitHubAppManifestJSONRequestBody defines body for StartGitHubAppManifest for application/json ContentType.
+type StartGitHubAppManifestJSONRequestBody = GitHubAppManifestRequest
 
 // WatchDashboardStreamChecksJSONRequestBody defines body for WatchDashboardStreamChecks for application/json ContentType.
 type WatchDashboardStreamChecksJSONRequestBody = StreamWatchRequest
@@ -6869,6 +6906,140 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /api/v1/connections/github/app (the `SaveGitHubApp` operationId).
 	SaveGitHubApp(ctx context.Context, body SaveGitHubAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FinishGitHubAppManifest GitHub's redirect back after the app is created
+	//
+	// The manifest's `redirect_url`. GitHub sends the browser here with a
+	// temporary `code` and the `state` it was given. The state is checked
+	// first: it must be one this server issued, to this browser session,
+	// unused and under an hour old. It is used up by the check, so a replay
+	// fails. Then the server exchanges the code
+	// (`POST /app-manifests/{code}/conversions`,
+	// [docs](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)),
+	// stores the returned app encrypted as `PUT /api/v1/connections/github/app`
+	// does, and applies it with no restart, with the same effect on a
+	// sign-in and installations of another app.
+	//
+	// The client secret, private key and webhook secret GitHub returns are
+	// stored and never logged, returned or put in the redirect; neither is
+	// the code. When the app was made with the webhook on, the server also
+	// sets the webhook's address, secret and `content_type: json` on GitHub
+	// (`PATCH /app/hook/config`). If that fails the app stays saved and
+	// in effect, and the redirect adds `webhook=not_set`.
+	//
+	// Where the browser goes was fixed when the attempt started
+	// (`returnTo`); nothing in this request can change it. A `setup` attempt
+	// goes to `/setup`, a `settings` one to `/settings.html#connections`.
+	// A state that is missing, unknown, used, expired or another session's
+	// goes to `/setup?error=invalid_state`, and the app is not touched. Any
+	// other failure stores nothing and goes to the page the attempt started
+	// from with `error=app_creation_failed` (GitHub refuses the code with
+	// 404 or 422, or cannot be reached), or `error=save_failed` (the exchange
+	// worked but the app could not be stored; it exists on GitHub only, so
+	// delete it there and start again). `error=apply_failed` is different:
+	// the app is stored and may already be in effect, so check
+	// `GET /api/v1/connections/github/app` and, if it is not in use, repeat
+	// `PUT /api/v1/connections/github/app` or restart. Nothing is deleted
+	// on GitHub in that case. For `settings` every error also carries
+	// `forge=github`. When the person leaves GitHub without creating the app
+	// this endpoint is never called, so nothing changes. A session that
+	// expires mid-flow answers 401 here, and the person starts again.
+	//
+	// A signed-in browser session only: a personal API token is refused
+	// with 403.
+	//
+	// Corresponds with GET /api/v1/connections/github/app/created (the `FinishGitHubAppManifest` operationId).
+	FinishGitHubAppManifest(ctx context.Context, params *FinishGitHubAppManifestParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartGitHubAppManifestWithBody Start creating the GitHub App with GitHub's manifest flow
+	//
+	// Builds the app's manifest and a `state`, for the browser to post to
+	// GitHub ([registering a GitHub App from a
+	// manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)).
+	// The client makes a form that posts `manifest` (the object below as a
+	// JSON string, in a field called `manifest`) to `postUrl`, which already
+	// carries the `state`. GitHub then asks the person to confirm the name
+	// and creates the app.
+	//
+	// `state` is random, used once, tied to the browser session that asked
+	// and valid for one hour (GitHub's own limit for the conversion code).
+	// The server holds it in memory with where to send the browser back to,
+	// so a restart drops pending attempts, which only costs a second click.
+	// It is not returned apart from inside `postUrl`.
+	//
+	// Every address in the manifest comes from the board's configured
+	// origin (`RP_ORIGIN`), never from the request's `Host` header:
+	// `url` is the origin, `redirect_url` is
+	// `GET /api/v1/connections/github/app/created`, `callback_urls` is
+	// `GET /api/v1/connections/github/callback` and `setup_url` is
+	// `GET /api/v1/connections/github/installed` with `setup_on_update`.
+	// The app is private (`public: false`), asks for no organization or
+	// account permission, subscribes to no events and does not request
+	// OAuth on install. Repository permissions: read and write for
+	// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
+	// and `workflows`; read for `checks`, `statuses`, `administration`,
+	// `vulnerability_alerts` and `metadata`. The suggested `name` is
+	// unique and at most 34 characters; the person can change it on GitHub.
+	//
+	// `hook_attributes.url` is the board's GitHub webhook address.
+	// `hook_attributes.active` is `true` only when `webhook` is `true` and
+	// the board's address is one GitHub can reach (`publicAddress` of
+	// `GET /api/v1/connections/github/app`); otherwise the webhook is
+	// inactive and nothing else changes.
+	//
+	// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
+	// A signed-in browser session only: a personal API token is refused
+	// with 403.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/connections/github/app/manifest (the `StartGitHubAppManifest` operationId).
+	StartGitHubAppManifestWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartGitHubAppManifest Start creating the GitHub App with GitHub's manifest flow
+	//
+	// Builds the app's manifest and a `state`, for the browser to post to
+	// GitHub ([registering a GitHub App from a
+	// manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)).
+	// The client makes a form that posts `manifest` (the object below as a
+	// JSON string, in a field called `manifest`) to `postUrl`, which already
+	// carries the `state`. GitHub then asks the person to confirm the name
+	// and creates the app.
+	//
+	// `state` is random, used once, tied to the browser session that asked
+	// and valid for one hour (GitHub's own limit for the conversion code).
+	// The server holds it in memory with where to send the browser back to,
+	// so a restart drops pending attempts, which only costs a second click.
+	// It is not returned apart from inside `postUrl`.
+	//
+	// Every address in the manifest comes from the board's configured
+	// origin (`RP_ORIGIN`), never from the request's `Host` header:
+	// `url` is the origin, `redirect_url` is
+	// `GET /api/v1/connections/github/app/created`, `callback_urls` is
+	// `GET /api/v1/connections/github/callback` and `setup_url` is
+	// `GET /api/v1/connections/github/installed` with `setup_on_update`.
+	// The app is private (`public: false`), asks for no organization or
+	// account permission, subscribes to no events and does not request
+	// OAuth on install. Repository permissions: read and write for
+	// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
+	// and `workflows`; read for `checks`, `statuses`, `administration`,
+	// `vulnerability_alerts` and `metadata`. The suggested `name` is
+	// unique and at most 34 characters; the person can change it on GitHub.
+	//
+	// `hook_attributes.url` is the board's GitHub webhook address.
+	// `hook_attributes.active` is `true` only when `webhook` is `true` and
+	// the board's address is one GitHub can reach (`publicAddress` of
+	// `GET /api/v1/connections/github/app`); otherwise the webhook is
+	// inactive and nothing else changes.
+	//
+	// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
+	// A signed-in browser session only: a personal API token is refused
+	// with 403.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/connections/github/app/manifest (the `StartGitHubAppManifest` operationId).
+	StartGitHubAppManifest(ctx context.Context, body StartGitHubAppManifestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// FinishGitHubConnection GitHub's redirect back after consent
 	//
@@ -9788,6 +9959,170 @@ func (c *Client) SaveGitHubAppWithBody(ctx context.Context, contentType string, 
 // Corresponds with PUT /api/v1/connections/github/app (the `SaveGitHubApp` operationId).
 func (c *Client) SaveGitHubApp(ctx context.Context, body SaveGitHubAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSaveGitHubAppRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FinishGitHubAppManifest GitHub's redirect back after the app is created
+//
+// The manifest's `redirect_url`. GitHub sends the browser here with a
+// temporary `code` and the `state` it was given. The state is checked
+// first: it must be one this server issued, to this browser session,
+// unused and under an hour old. It is used up by the check, so a replay
+// fails. Then the server exchanges the code
+// (`POST /app-manifests/{code}/conversions`,
+// [docs](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)),
+// stores the returned app encrypted as `PUT /api/v1/connections/github/app`
+// does, and applies it with no restart, with the same effect on a
+// sign-in and installations of another app.
+//
+// The client secret, private key and webhook secret GitHub returns are
+// stored and never logged, returned or put in the redirect; neither is
+// the code. When the app was made with the webhook on, the server also
+// sets the webhook's address, secret and `content_type: json` on GitHub
+// (`PATCH /app/hook/config`). If that fails the app stays saved and
+// in effect, and the redirect adds `webhook=not_set`.
+//
+// Where the browser goes was fixed when the attempt started
+// (`returnTo`); nothing in this request can change it. A `setup` attempt
+// goes to `/setup`, a `settings` one to `/settings.html#connections`.
+// A state that is missing, unknown, used, expired or another session's
+// goes to `/setup?error=invalid_state`, and the app is not touched. Any
+// other failure stores nothing and goes to the page the attempt started
+// from with `error=app_creation_failed` (GitHub refuses the code with
+// 404 or 422, or cannot be reached), or `error=save_failed` (the exchange
+// worked but the app could not be stored; it exists on GitHub only, so
+// delete it there and start again). `error=apply_failed` is different:
+// the app is stored and may already be in effect, so check
+// `GET /api/v1/connections/github/app` and, if it is not in use, repeat
+// `PUT /api/v1/connections/github/app` or restart. Nothing is deleted
+// on GitHub in that case. For `settings` every error also carries
+// `forge=github`. When the person leaves GitHub without creating the app
+// this endpoint is never called, so nothing changes. A session that
+// expires mid-flow answers 401 here, and the person starts again.
+//
+// A signed-in browser session only: a personal API token is refused
+// with 403.
+//
+// Corresponds with GET /api/v1/connections/github/app/created (the `FinishGitHubAppManifest` operationId).
+func (c *Client) FinishGitHubAppManifest(ctx context.Context, params *FinishGitHubAppManifestParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFinishGitHubAppManifestRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartGitHubAppManifestWithBody Start creating the GitHub App with GitHub's manifest flow
+//
+// Builds the app's manifest and a `state`, for the browser to post to
+// GitHub ([registering a GitHub App from a
+// manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)).
+// The client makes a form that posts `manifest` (the object below as a
+// JSON string, in a field called `manifest`) to `postUrl`, which already
+// carries the `state`. GitHub then asks the person to confirm the name
+// and creates the app.
+//
+// `state` is random, used once, tied to the browser session that asked
+// and valid for one hour (GitHub's own limit for the conversion code).
+// The server holds it in memory with where to send the browser back to,
+// so a restart drops pending attempts, which only costs a second click.
+// It is not returned apart from inside `postUrl`.
+//
+// Every address in the manifest comes from the board's configured
+// origin (`RP_ORIGIN`), never from the request's `Host` header:
+// `url` is the origin, `redirect_url` is
+// `GET /api/v1/connections/github/app/created`, `callback_urls` is
+// `GET /api/v1/connections/github/callback` and `setup_url` is
+// `GET /api/v1/connections/github/installed` with `setup_on_update`.
+// The app is private (`public: false`), asks for no organization or
+// account permission, subscribes to no events and does not request
+// OAuth on install. Repository permissions: read and write for
+// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
+// and `workflows`; read for `checks`, `statuses`, `administration`,
+// `vulnerability_alerts` and `metadata`. The suggested `name` is
+// unique and at most 34 characters; the person can change it on GitHub.
+//
+// `hook_attributes.url` is the board's GitHub webhook address.
+// `hook_attributes.active` is `true` only when `webhook` is `true` and
+// the board's address is one GitHub can reach (`publicAddress` of
+// `GET /api/v1/connections/github/app`); otherwise the webhook is
+// inactive and nothing else changes.
+//
+// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
+// A signed-in browser session only: a personal API token is refused
+// with 403.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/connections/github/app/manifest (the `StartGitHubAppManifest` operationId).
+func (c *Client) StartGitHubAppManifestWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartGitHubAppManifestRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartGitHubAppManifest Start creating the GitHub App with GitHub's manifest flow
+//
+// Builds the app's manifest and a `state`, for the browser to post to
+// GitHub ([registering a GitHub App from a
+// manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)).
+// The client makes a form that posts `manifest` (the object below as a
+// JSON string, in a field called `manifest`) to `postUrl`, which already
+// carries the `state`. GitHub then asks the person to confirm the name
+// and creates the app.
+//
+// `state` is random, used once, tied to the browser session that asked
+// and valid for one hour (GitHub's own limit for the conversion code).
+// The server holds it in memory with where to send the browser back to,
+// so a restart drops pending attempts, which only costs a second click.
+// It is not returned apart from inside `postUrl`.
+//
+// Every address in the manifest comes from the board's configured
+// origin (`RP_ORIGIN`), never from the request's `Host` header:
+// `url` is the origin, `redirect_url` is
+// `GET /api/v1/connections/github/app/created`, `callback_urls` is
+// `GET /api/v1/connections/github/callback` and `setup_url` is
+// `GET /api/v1/connections/github/installed` with `setup_on_update`.
+// The app is private (`public: false`), asks for no organization or
+// account permission, subscribes to no events and does not request
+// OAuth on install. Repository permissions: read and write for
+// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
+// and `workflows`; read for `checks`, `statuses`, `administration`,
+// `vulnerability_alerts` and `metadata`. The suggested `name` is
+// unique and at most 34 characters; the person can change it on GitHub.
+//
+// `hook_attributes.url` is the board's GitHub webhook address.
+// `hook_attributes.active` is `true` only when `webhook` is `true` and
+// the board's address is one GitHub can reach (`publicAddress` of
+// `GET /api/v1/connections/github/app`); otherwise the webhook is
+// inactive and nothing else changes.
+//
+// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
+// A signed-in browser session only: a personal API token is refused
+// with 403.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/connections/github/app/manifest (the `StartGitHubAppManifest` operationId).
+func (c *Client) StartGitHubAppManifest(ctx context.Context, body StartGitHubAppManifestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartGitHubAppManifestRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -13657,6 +13992,112 @@ func NewSaveGitHubAppRequestWithBody(server string, contentType string, body io.
 	return req, nil
 }
 
+// NewFinishGitHubAppManifestRequest constructs an http.Request for the FinishGitHubAppManifest method
+func NewFinishGitHubAppManifestRequest(server string, params *FinishGitHubAppManifestParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/connections/github/app/created")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Code != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "code", *params.Code, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartGitHubAppManifestRequest calls the generic StartGitHubAppManifest builder with application/json body
+func NewStartGitHubAppManifestRequest(server string, body StartGitHubAppManifestJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartGitHubAppManifestRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewStartGitHubAppManifestRequestWithBody constructs an http.Request for the StartGitHubAppManifest method, with any body, and a specified content type
+func NewStartGitHubAppManifestRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/connections/github/app/manifest")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewFinishGitHubConnectionRequest constructs an http.Request for the FinishGitHubConnection method
 func NewFinishGitHubConnectionRequest(server string, params *FinishGitHubConnectionParams) (*http.Request, error) {
 	var err error
@@ -16924,6 +17365,142 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /api/v1/connections/github/app (the `SaveGitHubApp` operationId).
 	SaveGitHubAppWithResponse(ctx context.Context, body SaveGitHubAppJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveGitHubAppResponse, error)
+
+	// FinishGitHubAppManifestWithResponse GitHub's redirect back after the app is created
+	//
+	// The manifest's `redirect_url`. GitHub sends the browser here with a
+	// temporary `code` and the `state` it was given. The state is checked
+	// first: it must be one this server issued, to this browser session,
+	// unused and under an hour old. It is used up by the check, so a replay
+	// fails. Then the server exchanges the code
+	// (`POST /app-manifests/{code}/conversions`,
+	// [docs](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)),
+	// stores the returned app encrypted as `PUT /api/v1/connections/github/app`
+	// does, and applies it with no restart, with the same effect on a
+	// sign-in and installations of another app.
+	//
+	// The client secret, private key and webhook secret GitHub returns are
+	// stored and never logged, returned or put in the redirect; neither is
+	// the code. When the app was made with the webhook on, the server also
+	// sets the webhook's address, secret and `content_type: json` on GitHub
+	// (`PATCH /app/hook/config`). If that fails the app stays saved and
+	// in effect, and the redirect adds `webhook=not_set`.
+	//
+	// Where the browser goes was fixed when the attempt started
+	// (`returnTo`); nothing in this request can change it. A `setup` attempt
+	// goes to `/setup`, a `settings` one to `/settings.html#connections`.
+	// A state that is missing, unknown, used, expired or another session's
+	// goes to `/setup?error=invalid_state`, and the app is not touched. Any
+	// other failure stores nothing and goes to the page the attempt started
+	// from with `error=app_creation_failed` (GitHub refuses the code with
+	// 404 or 422, or cannot be reached), or `error=save_failed` (the exchange
+	// worked but the app could not be stored; it exists on GitHub only, so
+	// delete it there and start again). `error=apply_failed` is different:
+	// the app is stored and may already be in effect, so check
+	// `GET /api/v1/connections/github/app` and, if it is not in use, repeat
+	// `PUT /api/v1/connections/github/app` or restart. Nothing is deleted
+	// on GitHub in that case. For `settings` every error also carries
+	// `forge=github`. When the person leaves GitHub without creating the app
+	// this endpoint is never called, so nothing changes. A session that
+	// expires mid-flow answers 401 here, and the person starts again.
+	//
+	// A signed-in browser session only: a personal API token is refused
+	// with 403.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/connections/github/app/created (the `FinishGitHubAppManifest` operationId).
+	FinishGitHubAppManifestWithResponse(ctx context.Context, params *FinishGitHubAppManifestParams, reqEditors ...RequestEditorFn) (*FinishGitHubAppManifestResponse, error)
+
+	// StartGitHubAppManifestWithBodyWithResponse Start creating the GitHub App with GitHub's manifest flow
+	//
+	// Builds the app's manifest and a `state`, for the browser to post to
+	// GitHub ([registering a GitHub App from a
+	// manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)).
+	// The client makes a form that posts `manifest` (the object below as a
+	// JSON string, in a field called `manifest`) to `postUrl`, which already
+	// carries the `state`. GitHub then asks the person to confirm the name
+	// and creates the app.
+	//
+	// `state` is random, used once, tied to the browser session that asked
+	// and valid for one hour (GitHub's own limit for the conversion code).
+	// The server holds it in memory with where to send the browser back to,
+	// so a restart drops pending attempts, which only costs a second click.
+	// It is not returned apart from inside `postUrl`.
+	//
+	// Every address in the manifest comes from the board's configured
+	// origin (`RP_ORIGIN`), never from the request's `Host` header:
+	// `url` is the origin, `redirect_url` is
+	// `GET /api/v1/connections/github/app/created`, `callback_urls` is
+	// `GET /api/v1/connections/github/callback` and `setup_url` is
+	// `GET /api/v1/connections/github/installed` with `setup_on_update`.
+	// The app is private (`public: false`), asks for no organization or
+	// account permission, subscribes to no events and does not request
+	// OAuth on install. Repository permissions: read and write for
+	// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
+	// and `workflows`; read for `checks`, `statuses`, `administration`,
+	// `vulnerability_alerts` and `metadata`. The suggested `name` is
+	// unique and at most 34 characters; the person can change it on GitHub.
+	//
+	// `hook_attributes.url` is the board's GitHub webhook address.
+	// `hook_attributes.active` is `true` only when `webhook` is `true` and
+	// the board's address is one GitHub can reach (`publicAddress` of
+	// `GET /api/v1/connections/github/app`); otherwise the webhook is
+	// inactive and nothing else changes.
+	//
+	// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
+	// A signed-in browser session only: a personal API token is refused
+	// with 403.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/connections/github/app/manifest (the `StartGitHubAppManifest` operationId).
+	StartGitHubAppManifestWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartGitHubAppManifestResponse, error)
+
+	// StartGitHubAppManifestWithResponse Start creating the GitHub App with GitHub's manifest flow
+	//
+	// Builds the app's manifest and a `state`, for the browser to post to
+	// GitHub ([registering a GitHub App from a
+	// manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)).
+	// The client makes a form that posts `manifest` (the object below as a
+	// JSON string, in a field called `manifest`) to `postUrl`, which already
+	// carries the `state`. GitHub then asks the person to confirm the name
+	// and creates the app.
+	//
+	// `state` is random, used once, tied to the browser session that asked
+	// and valid for one hour (GitHub's own limit for the conversion code).
+	// The server holds it in memory with where to send the browser back to,
+	// so a restart drops pending attempts, which only costs a second click.
+	// It is not returned apart from inside `postUrl`.
+	//
+	// Every address in the manifest comes from the board's configured
+	// origin (`RP_ORIGIN`), never from the request's `Host` header:
+	// `url` is the origin, `redirect_url` is
+	// `GET /api/v1/connections/github/app/created`, `callback_urls` is
+	// `GET /api/v1/connections/github/callback` and `setup_url` is
+	// `GET /api/v1/connections/github/installed` with `setup_on_update`.
+	// The app is private (`public: false`), asks for no organization or
+	// account permission, subscribes to no events and does not request
+	// OAuth on install. Repository permissions: read and write for
+	// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
+	// and `workflows`; read for `checks`, `statuses`, `administration`,
+	// `vulnerability_alerts` and `metadata`. The suggested `name` is
+	// unique and at most 34 characters; the person can change it on GitHub.
+	//
+	// `hook_attributes.url` is the board's GitHub webhook address.
+	// `hook_attributes.active` is `true` only when `webhook` is `true` and
+	// the board's address is one GitHub can reach (`publicAddress` of
+	// `GET /api/v1/connections/github/app`); otherwise the webhook is
+	// inactive and nothing else changes.
+	//
+	// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
+	// A signed-in browser session only: a personal API token is refused
+	// with 403.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/connections/github/app/manifest (the `StartGitHubAppManifest` operationId).
+	StartGitHubAppManifestWithResponse(ctx context.Context, body StartGitHubAppManifestJSONRequestBody, reqEditors ...RequestEditorFn) (*StartGitHubAppManifestResponse, error)
 
 	// FinishGitHubConnectionWithResponse GitHub's redirect back after consent
 	//
@@ -20298,6 +20875,130 @@ func (r SaveGitHubAppResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SaveGitHubAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FinishGitHubAppManifestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r FinishGitHubAppManifestResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r FinishGitHubAppManifestResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r FinishGitHubAppManifestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FinishGitHubAppManifestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FinishGitHubAppManifestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FinishGitHubAppManifestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartGitHubAppManifestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GitHubAppManifestStart
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r StartGitHubAppManifestResponse) GetJSON200() *GitHubAppManifestStart {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StartGitHubAppManifestResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartGitHubAppManifestResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r StartGitHubAppManifestResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r StartGitHubAppManifestResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r StartGitHubAppManifestResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r StartGitHubAppManifestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartGitHubAppManifestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartGitHubAppManifestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartGitHubAppManifestResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24746,6 +25447,160 @@ func (c *ClientWithResponses) SaveGitHubAppWithResponse(ctx context.Context, bod
 	return ParseSaveGitHubAppResponse(rsp)
 }
 
+// FinishGitHubAppManifestWithResponse GitHub's redirect back after the app is created
+//
+// The manifest's `redirect_url`. GitHub sends the browser here with a
+// temporary `code` and the `state` it was given. The state is checked
+// first: it must be one this server issued, to this browser session,
+// unused and under an hour old. It is used up by the check, so a replay
+// fails. Then the server exchanges the code
+// (`POST /app-manifests/{code}/conversions`,
+// [docs](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)),
+// stores the returned app encrypted as `PUT /api/v1/connections/github/app`
+// does, and applies it with no restart, with the same effect on a
+// sign-in and installations of another app.
+//
+// The client secret, private key and webhook secret GitHub returns are
+// stored and never logged, returned or put in the redirect; neither is
+// the code. When the app was made with the webhook on, the server also
+// sets the webhook's address, secret and `content_type: json` on GitHub
+// (`PATCH /app/hook/config`). If that fails the app stays saved and
+// in effect, and the redirect adds `webhook=not_set`.
+//
+// Where the browser goes was fixed when the attempt started
+// (`returnTo`); nothing in this request can change it. A `setup` attempt
+// goes to `/setup`, a `settings` one to `/settings.html#connections`.
+// A state that is missing, unknown, used, expired or another session's
+// goes to `/setup?error=invalid_state`, and the app is not touched. Any
+// other failure stores nothing and goes to the page the attempt started
+// from with `error=app_creation_failed` (GitHub refuses the code with
+// 404 or 422, or cannot be reached), or `error=save_failed` (the exchange
+// worked but the app could not be stored; it exists on GitHub only, so
+// delete it there and start again). `error=apply_failed` is different:
+// the app is stored and may already be in effect, so check
+// `GET /api/v1/connections/github/app` and, if it is not in use, repeat
+// `PUT /api/v1/connections/github/app` or restart. Nothing is deleted
+// on GitHub in that case. For `settings` every error also carries
+// `forge=github`. When the person leaves GitHub without creating the app
+// this endpoint is never called, so nothing changes. A session that
+// expires mid-flow answers 401 here, and the person starts again.
+//
+// A signed-in browser session only: a personal API token is refused
+// with 403.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/connections/github/app/created (the `FinishGitHubAppManifest` operationId).
+func (c *ClientWithResponses) FinishGitHubAppManifestWithResponse(ctx context.Context, params *FinishGitHubAppManifestParams, reqEditors ...RequestEditorFn) (*FinishGitHubAppManifestResponse, error) {
+	rsp, err := c.FinishGitHubAppManifest(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFinishGitHubAppManifestResponse(rsp)
+}
+
+// StartGitHubAppManifestWithBodyWithResponse Start creating the GitHub App with GitHub's manifest flow
+//
+// Builds the app's manifest and a `state`, for the browser to post to
+// GitHub ([registering a GitHub App from a
+// manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)).
+// The client makes a form that posts `manifest` (the object below as a
+// JSON string, in a field called `manifest`) to `postUrl`, which already
+// carries the `state`. GitHub then asks the person to confirm the name
+// and creates the app.
+//
+// `state` is random, used once, tied to the browser session that asked
+// and valid for one hour (GitHub's own limit for the conversion code).
+// The server holds it in memory with where to send the browser back to,
+// so a restart drops pending attempts, which only costs a second click.
+// It is not returned apart from inside `postUrl`.
+//
+// Every address in the manifest comes from the board's configured
+// origin (`RP_ORIGIN`), never from the request's `Host` header:
+// `url` is the origin, `redirect_url` is
+// `GET /api/v1/connections/github/app/created`, `callback_urls` is
+// `GET /api/v1/connections/github/callback` and `setup_url` is
+// `GET /api/v1/connections/github/installed` with `setup_on_update`.
+// The app is private (`public: false`), asks for no organization or
+// account permission, subscribes to no events and does not request
+// OAuth on install. Repository permissions: read and write for
+// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
+// and `workflows`; read for `checks`, `statuses`, `administration`,
+// `vulnerability_alerts` and `metadata`. The suggested `name` is
+// unique and at most 34 characters; the person can change it on GitHub.
+//
+// `hook_attributes.url` is the board's GitHub webhook address.
+// `hook_attributes.active` is `true` only when `webhook` is `true` and
+// the board's address is one GitHub can reach (`publicAddress` of
+// `GET /api/v1/connections/github/app`); otherwise the webhook is
+// inactive and nothing else changes.
+//
+// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
+// A signed-in browser session only: a personal API token is refused
+// with 403.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/connections/github/app/manifest (the `StartGitHubAppManifest` operationId).
+func (c *ClientWithResponses) StartGitHubAppManifestWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartGitHubAppManifestResponse, error) {
+	rsp, err := c.StartGitHubAppManifestWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartGitHubAppManifestResponse(rsp)
+}
+
+// StartGitHubAppManifestWithResponse Start creating the GitHub App with GitHub's manifest flow
+//
+// Builds the app's manifest and a `state`, for the browser to post to
+// GitHub ([registering a GitHub App from a
+// manifest](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest)).
+// The client makes a form that posts `manifest` (the object below as a
+// JSON string, in a field called `manifest`) to `postUrl`, which already
+// carries the `state`. GitHub then asks the person to confirm the name
+// and creates the app.
+//
+// `state` is random, used once, tied to the browser session that asked
+// and valid for one hour (GitHub's own limit for the conversion code).
+// The server holds it in memory with where to send the browser back to,
+// so a restart drops pending attempts, which only costs a second click.
+// It is not returned apart from inside `postUrl`.
+//
+// Every address in the manifest comes from the board's configured
+// origin (`RP_ORIGIN`), never from the request's `Host` header:
+// `url` is the origin, `redirect_url` is
+// `GET /api/v1/connections/github/app/created`, `callback_urls` is
+// `GET /api/v1/connections/github/callback` and `setup_url` is
+// `GET /api/v1/connections/github/installed` with `setup_on_update`.
+// The app is private (`public: false`), asks for no organization or
+// account permission, subscribes to no events and does not request
+// OAuth on install. Repository permissions: read and write for
+// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
+// and `workflows`; read for `checks`, `statuses`, `administration`,
+// `vulnerability_alerts` and `metadata`. The suggested `name` is
+// unique and at most 34 characters; the person can change it on GitHub.
+//
+// `hook_attributes.url` is the board's GitHub webhook address.
+// `hook_attributes.active` is `true` only when `webhook` is `true` and
+// the board's address is one GitHub can reach (`publicAddress` of
+// `GET /api/v1/connections/github/app`); otherwise the webhook is
+// inactive and nothing else changes.
+//
+// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
+// A signed-in browser session only: a personal API token is refused
+// with 403.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/connections/github/app/manifest (the `StartGitHubAppManifest` operationId).
+func (c *ClientWithResponses) StartGitHubAppManifestWithResponse(ctx context.Context, body StartGitHubAppManifestJSONRequestBody, reqEditors ...RequestEditorFn) (*StartGitHubAppManifestResponse, error) {
+	rsp, err := c.StartGitHubAppManifest(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartGitHubAppManifestResponse(rsp)
+}
+
 // FinishGitHubConnectionWithResponse GitHub's redirect back after consent
 //
 // Checks `state` (single use, ten minutes), exchanges `code` with the
@@ -28384,6 +29239,103 @@ func ParseSaveGitHubAppResponse(rsp *http.Response) (*SaveGitHubAppResponse, err
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFinishGitHubAppManifestResponse parses an HTTP response from a FinishGitHubAppManifestWithResponse call
+func ParseFinishGitHubAppManifestResponse(rsp *http.Response) (*FinishGitHubAppManifestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FinishGitHubAppManifestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 303:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartGitHubAppManifestResponse parses an HTTP response from a StartGitHubAppManifestWithResponse call
+func ParseStartGitHubAppManifestResponse(rsp *http.Response) (*StartGitHubAppManifestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartGitHubAppManifestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GitHubAppManifestStart
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 
