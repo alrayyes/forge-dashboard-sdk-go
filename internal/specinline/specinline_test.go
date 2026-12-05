@@ -102,3 +102,86 @@ func TestInlinePropertyRefsRejectsDanglingPointer(t *testing.T) {
 `))
 	require.ErrorIs(t, err, specinline.ErrMissing)
 }
+
+func TestInlinePropertyRefsUnescapesPointerSegments(t *testing.T) {
+	out, err := specinline.InlinePropertyRefs([]byte(`components:
+  schemas:
+    A:
+      properties:
+        a/b:
+          type: integer
+        c~d:
+          type: string
+        ~1:
+          type: boolean
+    B:
+      properties:
+        slash:
+          $ref: "#/components/schemas/A/properties/a~1b"
+        tilde:
+          $ref: "#/components/schemas/A/properties/c~0d"
+        literal:
+          $ref: "#/components/schemas/A/properties/~01"
+`))
+	require.NoError(t, err)
+
+	want := `                slash:
+                    type: integer
+                tilde:
+                    type: string
+                literal:
+                    type: boolean
+`
+	assert.Contains(t, string(out), want)
+}
+
+func TestInlinePropertyRefsReachesRefsInsideSequences(t *testing.T) {
+	out, err := specinline.InlinePropertyRefs([]byte(`components:
+  schemas:
+    A:
+      properties:
+        n:
+          type: integer
+    B:
+      allOf:
+        - $ref: "#/components/schemas/A/properties/n"
+        - type: object
+`))
+	require.NoError(t, err)
+
+	got := string(out)
+	assert.NotContains(t, got, "/properties/n")
+	assert.Contains(t, got, "allOf:\n                - type: integer\n                - type: object\n")
+}
+
+func TestInlinePropertyRefsRejectsNonObjectTarget(t *testing.T) {
+	_, err := specinline.InlinePropertyRefs([]byte(`components:
+  schemas:
+    A:
+      type: object
+      properties:
+        x:
+          $ref: "#/components/schemas/A/type"
+`))
+	require.ErrorIs(t, err, specinline.ErrNotSchema)
+}
+
+func TestInlinePropertyRefsInlinesAnyRefBelowAComponent(t *testing.T) {
+	out, err := specinline.InlinePropertyRefs([]byte(`components:
+  schemas:
+    Wrapper:
+      items:
+        type: string
+    B:
+      properties:
+        x:
+          $ref: "#/components/schemas/Wrapper/items"
+        y:
+          $ref: "#/components/schemas/Wrapper"
+`))
+	require.NoError(t, err)
+
+	got := string(out)
+	assert.NotContains(t, got, "Wrapper/items", "a ref one level below the component is inlined")
+	assert.Contains(t, got, `$ref: "#/components/schemas/Wrapper"`, "a whole-component ref is kept")
+}
