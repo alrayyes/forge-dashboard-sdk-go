@@ -2013,7 +2013,7 @@ type BoardFacts struct {
 	// server applies the settings; 0 when none are hidden.
 	SettingsHiddenIssueCount int `json:"settingsHiddenIssueCount"`
 
-	// SharedFailure Present only while every configured forge carries a `failure`, and those failures were recorded within three minutes of each other. It says whether that looks like this server's own fault (its network, DNS or resources) and not the forges'. Omitted otherwise, including while one forge still works. The page words it; the server only reports the facts.
+	// SharedFailure What every forge failing together says about where the fault is (Dashboard.sharedFailure). Facts only, read from each forge's `failure` and never from error text.
 	SharedFailure *SharedFailure `json:"sharedFailure,omitempty"`
 
 	// WebhookOriginProblem Why the automatic webhook pass creates no hook on any repo: the
