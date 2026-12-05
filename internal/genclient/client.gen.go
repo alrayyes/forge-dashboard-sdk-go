@@ -2873,6 +2873,9 @@ type ForgeCapabilities struct {
 	// RateLimitModel How the forge budgets requests. Open-ended; today `graphql_and_rest` (two separate allowances) and `rest`.
 	RateLimitModel string `json:"rateLimitModel"`
 
+	// ShortLabel The forge's abbreviation for a tight header, such as `GH`. Empty when the server does not know the forge: a client then shows `label` and never derives an abbreviation from the forge's identifier. Optional so a client written before it still reads the object; the server always sends it.
+	ShortLabel *string `json:"shortLabel,omitempty"`
+
 	// SignedAttachmentPrefix The address prefix of an attachment the forge serves only at a signed link found in the item's rendered body, such as `https://github.com/user-attachments/`. Empty when the forge has no such links. Passing `fullName` with the item then lets the server find the signed link.
 	SignedAttachmentPrefix string `json:"signedAttachmentPrefix"`
 
