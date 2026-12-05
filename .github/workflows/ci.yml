@@ -158,10 +158,7 @@ jobs:
       - name: Regenerating from the pinned spec reproduces the committed client
         run: |
           ./hack/fetch-spec.sh
-          ./scripts/go-docker.sh sh -c \
-            "go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.0 \
-             -generate types,client -package genclient \
-             -o internal/genclient/client.gen.go openapi/openapi.yaml"
+          ./hack/generate.sh
           git diff --exit-code openapi/openapi.yaml internal/genclient/client.gen.go
 
   # Publishes the test and coverage reports to

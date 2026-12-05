@@ -48,11 +48,16 @@ if that dispatch is ever missed. To do it by hand:
 
 ```sh
 ./hack/fetch-spec.sh
-./scripts/go-docker.sh sh -c \
-  "go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.0 \
-   -generate types,client -package genclient \
-   -o internal/genclient/client.gen.go openapi/openapi.yaml"
+./hack/generate.sh
 ```
+
+`hack/generate.sh` runs the spec through `hack/inline-refs` before
+oapi-codegen. forge-dashboard's `BoardFacts` takes each property from
+`Dashboard` with a `$ref` such as `#/components/schemas/Dashboard/properties/forges`,
+and oapi-codegen can't follow a ref that points inside a schema. The step
+replaces each one with a copy of its target (logic in `internal/specinline`),
+so `BoardFacts` gets a typed field per property. `openapi/openapi.yaml` itself
+stays the unmodified upstream file.
 
 Diff `openapi/openapi.yaml` (not the generated Go) to decide whether a
 change needs a major, minor or patch bump — `rules/sdk-generation.md`'s
