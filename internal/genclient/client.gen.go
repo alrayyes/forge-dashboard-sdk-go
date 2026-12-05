@@ -7359,6 +7359,11 @@ type ClientInterface interface {
 	// host's `Content-Type`, and at most 8 MiB (512 KiB with `kind=avatar`).
 	// SVG and anything else answers 415.
 	//
+	// A refusal that will repeat for the same address, a 403 or a 404, carries
+	// `Cache-Control: private, max-age=300`, so the browser doesn't ask again
+	// on every render. A successful image keeps `private, max-age=3600`.
+	// Other failures carry no `Cache-Control`.
+	//
 	// The cost is bounded. At most 8 fetches run upstream at once; another
 	// request waits up to 5 seconds for a slot, then answers 503 with
 	// `Retry-After`. A fetched image is served again from a server-side cache
@@ -10523,6 +10528,11 @@ func (c *Client) WatchDashboardStreamChecks(ctx context.Context, body WatchDashb
 // The body must be a PNG, JPEG, GIF or WebP by its own bytes, not by the
 // host's `Content-Type`, and at most 8 MiB (512 KiB with `kind=avatar`).
 // SVG and anything else answers 415.
+//
+// A refusal that will repeat for the same address, a 403 or a 404, carries
+// `Cache-Control: private, max-age=300`, so the browser doesn't ask again
+// on every render. A successful image keeps `private, max-age=3600`.
+// Other failures carry no `Cache-Control`.
 //
 // The cost is bounded. At most 8 fetches run upstream at once; another
 // request waits up to 5 seconds for a slot, then answers 503 with
@@ -17835,6 +17845,11 @@ type ClientWithResponsesInterface interface {
 	// The body must be a PNG, JPEG, GIF or WebP by its own bytes, not by the
 	// host's `Content-Type`, and at most 8 MiB (512 KiB with `kind=avatar`).
 	// SVG and anything else answers 415.
+	//
+	// A refusal that will repeat for the same address, a 403 or a 404, carries
+	// `Cache-Control: private, max-age=300`, so the browser doesn't ask again
+	// on every render. A successful image keeps `private, max-age=3600`.
+	// Other failures carry no `Cache-Control`.
 	//
 	// The cost is bounded. At most 8 fetches run upstream at once; another
 	// request waits up to 5 seconds for a slot, then answers 503 with
@@ -25979,6 +25994,11 @@ func (c *ClientWithResponses) WatchDashboardStreamChecksWithResponse(ctx context
 // The body must be a PNG, JPEG, GIF or WebP by its own bytes, not by the
 // host's `Content-Type`, and at most 8 MiB (512 KiB with `kind=avatar`).
 // SVG and anything else answers 415.
+//
+// A refusal that will repeat for the same address, a 403 or a 404, carries
+// `Cache-Control: private, max-age=300`, so the browser doesn't ask again
+// on every render. A successful image keeps `private, max-age=3600`.
+// Other failures carry no `Cache-Control`.
 //
 // The cost is bounded. At most 8 fetches run upstream at once; another
 // request waits up to 5 seconds for a slot, then answers 503 with
