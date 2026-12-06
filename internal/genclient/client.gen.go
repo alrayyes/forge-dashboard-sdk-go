@@ -7338,8 +7338,10 @@ type ClientInterface interface {
 	// Each connection is told what differs from what it was last sent, not
 	// from the previous snapshot. A client that reads slowly may miss whole
 	// snapshots, but never a change: the next events carry every difference.
-	// The default message stays, so a client that listens only for it keeps
-	// working; it can stop doing so once a client follows the named events.
+	// A snapshot older than one already sent on the connection is dropped, so
+	// a subject never goes back to an earlier state. The default message
+	// stays, so a client that listens only for it keeps working; it can stop
+	// doing so once a client follows the named events.
 	//
 	// The frontend's own 30-second poll against GET /api/v1/dashboard
 	// keeps running unconditionally, connected or not — a browser or
@@ -10500,8 +10502,10 @@ func (c *Client) RefreshDashboard(ctx context.Context, params *RefreshDashboardP
 // Each connection is told what differs from what it was last sent, not
 // from the previous snapshot. A client that reads slowly may miss whole
 // snapshots, but never a change: the next events carry every difference.
-// The default message stays, so a client that listens only for it keeps
-// working; it can stop doing so once a client follows the named events.
+// A snapshot older than one already sent on the connection is dropped, so
+// a subject never goes back to an earlier state. The default message
+// stays, so a client that listens only for it keeps working; it can stop
+// doing so once a client follows the named events.
 //
 // The frontend's own 30-second poll against GET /api/v1/dashboard
 // keeps running unconditionally, connected or not — a browser or
@@ -17867,8 +17871,10 @@ type ClientWithResponsesInterface interface {
 	// Each connection is told what differs from what it was last sent, not
 	// from the previous snapshot. A client that reads slowly may miss whole
 	// snapshots, but never a change: the next events carry every difference.
-	// The default message stays, so a client that listens only for it keeps
-	// working; it can stop doing so once a client follows the named events.
+	// A snapshot older than one already sent on the connection is dropped, so
+	// a subject never goes back to an earlier state. The default message
+	// stays, so a client that listens only for it keeps working; it can stop
+	// doing so once a client follows the named events.
 	//
 	// The frontend's own 30-second poll against GET /api/v1/dashboard
 	// keeps running unconditionally, connected or not — a browser or
@@ -26174,8 +26180,10 @@ func (c *ClientWithResponses) RefreshDashboardWithResponse(ctx context.Context, 
 // Each connection is told what differs from what it was last sent, not
 // from the previous snapshot. A client that reads slowly may miss whole
 // snapshots, but never a change: the next events carry every difference.
-// The default message stays, so a client that listens only for it keeps
-// working; it can stop doing so once a client follows the named events.
+// A snapshot older than one already sent on the connection is dropped, so
+// a subject never goes back to an earlier state. The default message
+// stays, so a client that listens only for it keeps working; it can stop
+// doing so once a client follows the named events.
 //
 // The frontend's own 30-second poll against GET /api/v1/dashboard
 // keeps running unconditionally, connected or not — a browser or
