@@ -2005,8 +2005,8 @@ type BoardFacts struct {
 	OpenIssueCount int `json:"openIssueCount"`
 
 	// QueuedActions The signed-in user's queued actions, waiting and finished in the
-	// last 24 hours (GET /api/v1/queued-actions), so a client lists them in
-	// its Activity panel and learns an outcome from the stream it
+	// last 24 hours (GET /api/v1/queued-actions), so a client shows them on
+	// its rows and learns an outcome from the stream it
 	// already reads. Always present, empty when there are none.
 	QueuedActions []QueuedAction `json:"queuedActions"`
 
@@ -2661,8 +2661,8 @@ type Dashboard struct {
 	PullRequests   []PullRequest `json:"pullRequests"`
 
 	// QueuedActions The signed-in user's queued actions, waiting and finished in the
-	// last 24 hours (GET /api/v1/queued-actions), so a client lists them in
-	// its Activity panel and learns an outcome from the stream it
+	// last 24 hours (GET /api/v1/queued-actions), so a client shows them on
+	// its rows and learns an outcome from the stream it
 	// already reads. Always present, empty when there are none.
 	QueuedActions []QueuedAction `json:"queuedActions"`
 
@@ -4952,7 +4952,7 @@ type PullRequestStatus struct {
 
 // QueuedAction A safe action queued to run when a rate-limited forge resets. A
 // client shows a `queued` one as "Update branch queued for 14:32"
-// with Cancel, and a final one in its Activity list.
+// with Cancel, and a final one as a toast.
 type QueuedAction struct {
 	Action QueuedActionAction `json:"action"`
 
@@ -8566,7 +8566,7 @@ type ClientInterface interface {
 	// Every action the user queued to run when a rate-limited forge
 	// resets, oldest first: the ones still `queued`, and the
 	// final ones (`done`, `skipped`, `failed`) kept for 24 hours so a
-	// client can show the outcome in its Activity list. The same list
+	// client can show the outcome. The same list
 	// rides along on GET /api/v1/dashboard as `queuedActions`.
 	//
 	// Corresponds with GET /api/v1/queued-actions (the `ListQueuedActions` operationId).
@@ -12178,7 +12178,7 @@ func (c *Client) UpdatePullRequestBranch(ctx context.Context, body UpdatePullReq
 // Every action the user queued to run when a rate-limited forge
 // resets, oldest first: the ones still `queued`, and the
 // final ones (`done`, `skipped`, `failed`) kept for 24 hours so a
-// client can show the outcome in its Activity list. The same list
+// client can show the outcome. The same list
 // rides along on GET /api/v1/dashboard as `queuedActions`.
 //
 // Corresponds with GET /api/v1/queued-actions (the `ListQueuedActions` operationId).
@@ -19109,7 +19109,7 @@ type ClientWithResponsesInterface interface {
 	// Every action the user queued to run when a rate-limited forge
 	// resets, oldest first: the ones still `queued`, and the
 	// final ones (`done`, `skipped`, `failed`) kept for 24 hours so a
-	// client can show the outcome in its Activity list. The same list
+	// client can show the outcome. The same list
 	// rides along on GET /api/v1/dashboard as `queuedActions`.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -27686,7 +27686,7 @@ func (c *ClientWithResponses) UpdatePullRequestBranchWithResponse(ctx context.Co
 // Every action the user queued to run when a rate-limited forge
 // resets, oldest first: the ones still `queued`, and the
 // final ones (`done`, `skipped`, `failed`) kept for 24 hours so a
-// client can show the outcome in its Activity list. The same list
+// client can show the outcome. The same list
 // rides along on GET /api/v1/dashboard as `queuedActions`.
 //
 // Returns a wrapper object for the known response body format(s).
