@@ -1118,6 +1118,27 @@ func (e ReadyStatus) Valid() bool {
 	}
 }
 
+// Defines values for RepoStatusVisibility.
+const (
+	Internal RepoStatusVisibility = "internal"
+	Private  RepoStatusVisibility = "private"
+	Public   RepoStatusVisibility = "public"
+)
+
+// Valid indicates whether the value is a known member of the RepoStatusVisibility enum.
+func (e RepoStatusVisibility) Valid() bool {
+	switch e {
+	case Internal:
+		return true
+	case Private:
+		return true
+	case Public:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RestartingEventRestarting.
 const (
 	True RestartingEventRestarting = true
@@ -5215,6 +5236,18 @@ type RepoStatus struct {
 	// Examples: https://github.com/alrayyes/forge-dashboard
 	Url string `json:"url"`
 
+	// Visibility Who can see the repository on its forge, as the forge states it.
+	// `internal` exists on GitHub (organisation members only) and on
+	// Forgejo (signed-in users only); a Forgejo repository that is
+	// neither private nor internal is `public`, and so is one on an old
+	// server that sends no `internal` field. Forgejo always answers, so
+	// only a GitHub repository whose listing carried no visibility has
+	// none: absent, and a client must not read absence as `public`.
+	//
+	//
+	// Examples: private
+	Visibility *RepoStatusVisibility `json:"visibility,omitempty"`
+
 	// WebhookLockedByConnection Present and true when canManageWebhooks is false because the
 	// connection itself can't manage webhooks on this repo (GitHub
 	// refused the hooks listing: a GitHub App without the Webhooks
@@ -5266,6 +5299,17 @@ type RepoStatus struct {
 	// a dashboard sentence as the forge's.
 	WebhookReasonDetail *string `json:"webhookReasonDetail,omitempty"`
 }
+
+// RepoStatusVisibility Who can see the repository on its forge, as the forge states it.
+// `internal` exists on GitHub (organisation members only) and on
+// Forgejo (signed-in users only); a Forgejo repository that is
+// neither private nor internal is `public`, and so is one on an old
+// server that sends no `internal` field. Forgejo always answers, so
+// only a GitHub repository whose listing carried no visibility has
+// none: absent, and a client must not read absence as `public`.
+//
+// Examples: private
+type RepoStatusVisibility string
 
 // RestartingEvent The `data` of a `restarting` event on the dashboard stream. The
 // server sends it once to every open stream when it starts shutting
