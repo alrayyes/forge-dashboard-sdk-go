@@ -6027,6 +6027,40 @@ type WebhookEnsureRequest struct {
 	FullName string `json:"fullName"`
 }
 
+// WebhookFactComparison defines model for WebhookFactComparison.
+type WebhookFactComparison struct {
+	// Agreed Comparisons where the read said what the fact said.
+	Agreed int `json:"agreed"`
+
+	// Differed Comparisons where it did not.
+	Differed int `json:"differed"`
+
+	// DifferedFields The fields that differed, ordered by name. Empty when none did.
+	DifferedFields []WebhookFactFieldDifference `json:"differedFields"`
+	Forge          Forge                        `json:"forge"`
+
+	// Kind The kind of fact. Open-ended, so a new kind is not a breaking change; today `check`, `push`, `review`, `comment`, `issueComment`, `release`, `releaseRemoved`, `advisory`, `branchRule`, `visibility`, `pullRequestClosed`, `pullRequestMerged`, `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`, `issueClosed`, `issueReopened`, `issueLabels` and `issueTitle`.
+	Kind string `json:"kind"`
+}
+
+// WebhookFactFieldDifference defines model for WebhookFactFieldDifference.
+type WebhookFactFieldDifference struct {
+	// Differed How many comparisons of it differed.
+	Differed int `json:"differed"`
+
+	// Field What was compared. Open-ended; today `commit`, `release`, `severity`, `upToDate`, `visibility`, `labels`, `title`, `state`, `verdict`, `lastCommentAt`, `updatedAt`, `status` and `conclusion`.
+	Field string `json:"field"`
+}
+
+// WebhookFactStats defines model for WebhookFactStats.
+type WebhookFactStats struct {
+	// Comparisons One row per forge and kind that has been compared, ordered by forge and kind.
+	Comparisons []WebhookFactComparison `json:"comparisons"`
+
+	// Since When counting began, which is when the server last started.
+	Since time.Time `json:"since"`
+}
+
 // HeaderBackgroundRead Examples: true
 type HeaderBackgroundRead = string
 
@@ -9150,6 +9184,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/stats/forge-api (the `GetForgeApiStats` operationId).
 	GetForgeApiStats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWebhookFactStats How often reads agreed and differed with webhook facts
+	//
+	// What a webhook delivery says is compared with a later read of the
+	// forge before anything is shown from it. This reports those
+	// comparisons since `since`, which is when the server last started: for
+	// each forge and `kind` of fact, how many agreed, how many differed and
+	// which fields differed. A forge and kind never compared has no row,
+	// which is not agreement.
+	//
+	// A check fact is counted as agreeing once however many reads meet it,
+	// and counts as differing only against a read of the same run attempt,
+	// once for each such read. A comment on an issue is `issueComment`,
+	// apart from `comment` on a pull request. Saving settings keeps the
+	// counts. They live in memory, and reading them calls no forge.
+	//
+	// Corresponds with GET /api/v1/stats/webhook-facts (the `GetWebhookFactStats` operationId).
+	GetWebhookFactStats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAPITokens List the signed-in user's own personal API tokens
 	//
@@ -13111,6 +13163,34 @@ func (c *Client) GetForgeApiStats(ctx context.Context, reqEditors ...RequestEdit
 	return c.Client.Do(req)
 }
 
+// GetWebhookFactStats How often reads agreed and differed with webhook facts
+//
+// What a webhook delivery says is compared with a later read of the
+// forge before anything is shown from it. This reports those
+// comparisons since `since`, which is when the server last started: for
+// each forge and `kind` of fact, how many agreed, how many differed and
+// which fields differed. A forge and kind never compared has no row,
+// which is not agreement.
+//
+// A check fact is counted as agreeing once however many reads meet it,
+// and counts as differing only against a read of the same run attempt,
+// once for each such read. A comment on an issue is `issueComment`,
+// apart from `comment` on a pull request. Saving settings keeps the
+// counts. They live in memory, and reading them calls no forge.
+//
+// Corresponds with GET /api/v1/stats/webhook-facts (the `GetWebhookFactStats` operationId).
+func (c *Client) GetWebhookFactStats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWebhookFactStatsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListAPITokens List the signed-in user's own personal API tokens
 //
 // Metadata only, per APIToken's own description — a raw value never reappears once created.
@@ -16684,6 +16764,33 @@ func NewGetForgeApiStatsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetWebhookFactStatsRequest constructs an http.Request for the GetWebhookFactStats method
+func NewGetWebhookFactStatsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/stats/webhook-facts")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListAPITokensRequest constructs an http.Request for the ListAPITokens method
 func NewListAPITokensRequest(server string) (*http.Request, error) {
 	var err error
@@ -19727,6 +19834,26 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/stats/forge-api (the `GetForgeApiStats` operationId).
 	GetForgeApiStatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetForgeApiStatsResponse, error)
+
+	// GetWebhookFactStatsWithResponse How often reads agreed and differed with webhook facts
+	//
+	// What a webhook delivery says is compared with a later read of the
+	// forge before anything is shown from it. This reports those
+	// comparisons since `since`, which is when the server last started: for
+	// each forge and `kind` of fact, how many agreed, how many differed and
+	// which fields differed. A forge and kind never compared has no row,
+	// which is not agreement.
+	//
+	// A check fact is counted as agreeing once however many reads meet it,
+	// and counts as differing only against a read of the same run attempt,
+	// once for each such read. A comment on an issue is `issueComment`,
+	// apart from `comment` on a pull request. Saving settings keeps the
+	// counts. They live in memory, and reading them calls no forge.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/stats/webhook-facts (the `GetWebhookFactStats` operationId).
+	GetWebhookFactStatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebhookFactStatsResponse, error)
 
 	// ListAPITokensWithResponse List the signed-in user's own personal API tokens
 	//
@@ -24719,6 +24846,54 @@ func (r GetForgeApiStatsResponse) ContentType() string {
 	return ""
 }
 
+type GetWebhookFactStatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebhookFactStats
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWebhookFactStatsResponse) GetJSON200() *WebhookFactStats {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetWebhookFactStatsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWebhookFactStatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWebhookFactStatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWebhookFactStatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWebhookFactStatsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListAPITokensResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -28515,6 +28690,32 @@ func (c *ClientWithResponses) GetForgeApiStatsWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseGetForgeApiStatsResponse(rsp)
+}
+
+// GetWebhookFactStatsWithResponse How often reads agreed and differed with webhook facts
+//
+// What a webhook delivery says is compared with a later read of the
+// forge before anything is shown from it. This reports those
+// comparisons since `since`, which is when the server last started: for
+// each forge and `kind` of fact, how many agreed, how many differed and
+// which fields differed. A forge and kind never compared has no row,
+// which is not agreement.
+//
+// A check fact is counted as agreeing once however many reads meet it,
+// and counts as differing only against a read of the same run attempt,
+// once for each such read. A comment on an issue is `issueComment`,
+// apart from `comment` on a pull request. Saving settings keeps the
+// counts. They live in memory, and reading them calls no forge.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/stats/webhook-facts (the `GetWebhookFactStats` operationId).
+func (c *ClientWithResponses) GetWebhookFactStatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebhookFactStatsResponse, error) {
+	rsp, err := c.GetWebhookFactStats(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWebhookFactStatsResponse(rsp)
 }
 
 // ListAPITokensWithResponse List the signed-in user's own personal API tokens
@@ -32542,6 +32743,39 @@ func ParseGetForgeApiStatsResponse(rsp *http.Response) (*GetForgeApiStatsRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ForgeApiStats
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWebhookFactStatsResponse parses an HTTP response from a GetWebhookFactStatsWithResponse call
+func ParseGetWebhookFactStatsResponse(rsp *http.Response) (*GetWebhookFactStatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWebhookFactStatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebhookFactStats
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
