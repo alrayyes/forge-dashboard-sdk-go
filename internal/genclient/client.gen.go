@@ -2329,6 +2329,17 @@ type Check struct {
 	// for a blocked job in a run that has failed, which will never
 	// start.
 	WaitingFor *CheckWaitingFor `json:"waitingFor,omitempty"`
+
+	// Workflow The workflow the check belongs to, for a client to tell two checks
+	// of one name apart. GitHub sends the workflow's name; Forgejo sends
+	// its file without the extension ("ci" for ci.yaml). Unlike
+	// `runName`, it is never a run's own title. Absent for a check with
+	// no workflow (another app's check, a commit status, a required
+	// check nothing reported), and when the forge didn't say.
+	//
+	//
+	// Examples: CI
+	Workflow *string `json:"workflow,omitempty"`
 }
 
 // CheckWaitingFor Why a queued Forgejo job has not started: `jobs` when it waits on
