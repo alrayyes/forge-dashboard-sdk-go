@@ -3836,8 +3836,8 @@ type MainBranch struct {
 	// DurationSeconds How long the pipeline ran, from its first job starting to its last
 	// finishing. On GitHub it is the run that finished last, alone, since
 	// a commit's workflows run on their own schedules and days can pass
-	// between two of them. Null while it runs, or when the forge didn't
-	// say.
+	// between two of them. Null while anything is running or waiting, or
+	// when the forge didn't say.
 	DurationSeconds *int `json:"durationSeconds"`
 
 	// FailingJobs The names of the failed jobs (GitHub checks, Forgejo Actions
@@ -3845,7 +3845,9 @@ type MainBranch struct {
 	// Always present and empty unless `status` is "failed".
 	FailingJobs []string `json:"failingJobs"`
 
-	// FinishedAt When the pipeline's last job finished. Null while it runs, or when the forge didn't say.
+	// FinishedAt When the pipeline's last job finished. Null while anything is
+	// running or waiting, even when `status` is already "failed", or
+	// when the forge didn't say.
 	FinishedAt *time.Time `json:"finishedAt"`
 	Forge      Forge      `json:"forge"`
 
