@@ -2192,9 +2192,13 @@ type Check struct {
 	// Examples: success, failure, cancelled, skipped, timed_out, neutral
 	Conclusion *CheckConclusion `json:"conclusion,omitempty"`
 
-	// Excerpt The tail of the failed job's log as plain text: the last lines,
-	// with per-line timestamps and colour codes removed, at most 2,000
-	// characters. Never markup, and a client must render it as text.
+	// Excerpt Part of the failed job's log as plain text: up to 20 lines, with
+	// per-line timestamps and colour codes removed, at most 2,000
+	// characters. They lead up to the runner's last error line before
+	// post-job cleanup (or its last one anywhere, if only the cleanup
+	// failed), with the rest of a multi-line error after it; with no
+	// error line they end where cleanup starts. Never markup, and a
+	// client must render it as text.
 	// Whatever the forge already masks stays masked. Absent when the
 	// log can't be read or has expired. GitHub fills it for at most
 	// the first five failed jobs of a list, in the list's order.
@@ -6074,9 +6078,9 @@ type GetCheckLogParams struct {
 	// kept output belongs to, so a rerun reads afresh.
 	Attempt *int `form:"attempt,omitempty" json:"attempt,omitempty"`
 
-	// Excerpt True to answer the job's excerpt (the last lines, at most 2,000
-	// characters) instead of its output. Forgejo only; any other forge
-	// answers 400.
+	// Excerpt True to answer the job's excerpt (the lines around its failure, at
+	// most 2,000 characters) instead of its output. Forgejo only; any
+	// other forge answers 400.
 	Excerpt *bool `form:"excerpt,omitempty" json:"excerpt,omitempty"`
 }
 
@@ -6725,10 +6729,13 @@ type ClientInterface interface {
 	// or 404 with a sentence a person can read.
 	//
 	// With `excerpt=true` the answer is the failed job's excerpt instead: `text`
-	// holds the last lines of the log with per-line timestamps and colour codes
-	// removed, at most 2,000 characters, and `truncated` is always false (an
-	// excerpt is a fixed-size tail, not a cut of what was asked for). Only
-	// Forgejo serves it; GitHub fills a check's `excerpt` itself when the
+	// holds up to 20 lines of the log with per-line timestamps and colour codes
+	// removed, at most 2,000 characters. They lead up to the runner's last
+	// error line before post-job cleanup (or its last one anywhere, if only
+	// the cleanup failed), with the rest of a multi-line error after it; with
+	// no error line they end where cleanup starts. `truncated` is always false
+	// (an excerpt is a fixed-size piece, not a cut of what was asked for).
+	// Only Forgejo serves it; GitHub fills a check's `excerpt` itself when the
 	// checks are listed. A job whose log is gone or empty answers 200 with
 	// empty `text`, so a client can show the check without it. A job's excerpt
 	// is read once and kept once it finished, so asking again costs no
@@ -9699,10 +9706,13 @@ func (c *Client) CancelWorkflowRun(ctx context.Context, body CancelWorkflowRunJS
 // or 404 with a sentence a person can read.
 //
 // With `excerpt=true` the answer is the failed job's excerpt instead: `text`
-// holds the last lines of the log with per-line timestamps and colour codes
-// removed, at most 2,000 characters, and `truncated` is always false (an
-// excerpt is a fixed-size tail, not a cut of what was asked for). Only
-// Forgejo serves it; GitHub fills a check's `excerpt` itself when the
+// holds up to 20 lines of the log with per-line timestamps and colour codes
+// removed, at most 2,000 characters. They lead up to the runner's last
+// error line before post-job cleanup (or its last one anywhere, if only
+// the cleanup failed), with the rest of a multi-line error after it; with
+// no error line they end where cleanup starts. `truncated` is always false
+// (an excerpt is a fixed-size piece, not a cut of what was asked for).
+// Only Forgejo serves it; GitHub fills a check's `excerpt` itself when the
 // checks are listed. A job whose log is gone or empty answers 200 with
 // empty `text`, so a client can show the check without it. A job's excerpt
 // is read once and kept once it finished, so asking again costs no
@@ -17236,10 +17246,13 @@ type ClientWithResponsesInterface interface {
 	// or 404 with a sentence a person can read.
 	//
 	// With `excerpt=true` the answer is the failed job's excerpt instead: `text`
-	// holds the last lines of the log with per-line timestamps and colour codes
-	// removed, at most 2,000 characters, and `truncated` is always false (an
-	// excerpt is a fixed-size tail, not a cut of what was asked for). Only
-	// Forgejo serves it; GitHub fills a check's `excerpt` itself when the
+	// holds up to 20 lines of the log with per-line timestamps and colour codes
+	// removed, at most 2,000 characters. They lead up to the runner's last
+	// error line before post-job cleanup (or its last one anywhere, if only
+	// the cleanup failed), with the rest of a multi-line error after it; with
+	// no error line they end where cleanup starts. `truncated` is always false
+	// (an excerpt is a fixed-size piece, not a cut of what was asked for).
+	// Only Forgejo serves it; GitHub fills a check's `excerpt` itself when the
 	// checks are listed. A job whose log is gone or empty answers 200 with
 	// empty `text`, so a client can show the check without it. A job's excerpt
 	// is read once and kept once it finished, so asking again costs no
@@ -25431,10 +25444,13 @@ func (c *ClientWithResponses) CancelWorkflowRunWithResponse(ctx context.Context,
 // or 404 with a sentence a person can read.
 //
 // With `excerpt=true` the answer is the failed job's excerpt instead: `text`
-// holds the last lines of the log with per-line timestamps and colour codes
-// removed, at most 2,000 characters, and `truncated` is always false (an
-// excerpt is a fixed-size tail, not a cut of what was asked for). Only
-// Forgejo serves it; GitHub fills a check's `excerpt` itself when the
+// holds up to 20 lines of the log with per-line timestamps and colour codes
+// removed, at most 2,000 characters. They lead up to the runner's last
+// error line before post-job cleanup (or its last one anywhere, if only
+// the cleanup failed), with the rest of a multi-line error after it; with
+// no error line they end where cleanup starts. `truncated` is always false
+// (an excerpt is a fixed-size piece, not a cut of what was asked for).
+// Only Forgejo serves it; GitHub fills a check's `excerpt` itself when the
 // checks are listed. A job whose log is gone or empty answers 200 with
 // empty `text`, so a client can show the check without it. A job's excerpt
 // is read once and kept once it finished, so asking again costs no
