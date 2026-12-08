@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for AdvisoryListRefreshFailed.
@@ -932,6 +933,24 @@ func (e MergeStatus) Valid() bool {
 	case MergeStatusUnknown:
 		return true
 	case MergeStatusUnstable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MilestoneState.
+const (
+	MilestoneStateClosed MilestoneState = "closed"
+	MilestoneStateOpen   MilestoneState = "open"
+)
+
+// Valid indicates whether the value is a known member of the MilestoneState enum.
+func (e MilestoneState) Valid() bool {
+	switch e {
+	case MilestoneStateClosed:
+		return true
+	case MilestoneStateOpen:
 		return true
 	default:
 		return false
@@ -3386,7 +3405,11 @@ type Issue struct {
 	// are none. The pull requests counted are the same as in
 	// `linkedPullRequests`.
 	MentionedByPullRequests []LinkedPullRequest `json:"mentionedByPullRequests"`
-	Number                  int                 `json:"number"`
+
+	// Milestone The milestone the issue is in, or null when it is in none. It comes
+	// with the issue list, so it costs the forge no request per issue.
+	Milestone *Milestone `json:"milestone"`
+	Number    int        `json:"number"`
 
 	// ReferencedByPullRequests The open pull requests that reference the issue without closing it
 	// (`Refs #5`, `Related to #5`, `See #5`), the other side of a pull
@@ -4092,6 +4115,43 @@ type MentionedIssue struct {
 // "unknown" covers both a forge that hasn't determined this yet and
 // this service being unable to determine it.
 type MergeStatus string
+
+// Milestone defines model for Milestone.
+type Milestone struct {
+	// ClosedCount Closed items in the milestone, pull requests included.
+	ClosedCount int `json:"closedCount"`
+
+	// DueOn The due date as a calendar date, or null when there is none. It is
+	// the date the forge holds, so show it as it is and don't convert it
+	// to another timezone.
+	//
+	//
+	// Examples: 2026-03-31
+	DueOn *openapi_types.Date `json:"dueOn"`
+
+	// Number The number in the milestone's own address. GitHub numbers
+	// milestones per repository. Forgejo's is the milestone's ID, unique
+	// across the instance.
+	Number int `json:"number"`
+
+	// OpenCount Open items in the milestone. The forge counts pull requests as well
+	// as issues, so it can be more than the issues listed. Both counts
+	// are as of the last time one of the milestone's issues was read. A
+	// GitHub poll between full reads asks only for changed issues, so a
+	// pull request joining, leaving or closing moves the counts only once
+	// one of those issues is read again.
+	OpenCount int            `json:"openCount"`
+	State     MilestoneState `json:"state"`
+
+	// Title Examples: v2.0
+	Title string `json:"title"`
+
+	// Url The milestone's page on its forge.
+	Url string `json:"url"`
+}
+
+// MilestoneState defines model for Milestone.State.
+type MilestoneState string
 
 // NavCounts The numbers behind the navigation badges, counted from what the
 // board shows by default, so they match each page when it opens. Pull
@@ -4923,7 +4983,13 @@ type PullRequestHideRequest struct {
 type PullRequestMergeRequest struct {
 	// DeleteBranch Delete the source branch once the merge has landed.
 	DeleteBranch *bool `json:"deleteBranch,omitempty"`
-	Forge        Forge `json:"forge"`
+
+	// ExpectedHeadSha The `PullRequest.headSha` the caller looked at, in full. When
+	// the head is a different commit, nothing is merged and the
+	// answer is 409 `head_moved`. Left out or empty, the current
+	// head is merged.
+	ExpectedHeadSha *string `json:"expectedHeadSha,omitempty"`
+	Forge           Forge   `json:"forge"`
 
 	// FullName "owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.
 	FullName string `json:"fullName"`
@@ -7898,7 +7964,9 @@ type ClientInterface interface {
 	//
 	// Forgejo: this app keeps the intent itself and merges the pull
 	// request from its background pass once its checks pass (Forgejo's
-	// own scheduled merge has no way to read its state back). Nothing is
+	// own scheduled merge has no way to read its state back). That merge
+	// names the head whose checks it read, so a push in between is not
+	// merged unchecked: the pass tries again later. Nothing is
 	// sent to the forge now. The intent is stored per signed-in user and
 	// pull request, and the pull request then reports
 	// `autoMergeEnabled: true` and offers `cancel_auto_merge`. A repeat
@@ -7942,7 +8010,9 @@ type ClientInterface interface {
 	//
 	// Forgejo: this app keeps the intent itself and merges the pull
 	// request from its background pass once its checks pass (Forgejo's
-	// own scheduled merge has no way to read its state back). Nothing is
+	// own scheduled merge has no way to read its state back). That merge
+	// names the head whose checks it read, so a push in between is not
+	// merged unchecked: the pass tries again later. Nothing is
 	// sent to the forge now. The intent is stored per signed-in user and
 	// pull request, and the pull request then reports
 	// `autoMergeEnabled: true` and offers `cancel_auto_merge`. A repeat
@@ -8231,6 +8301,11 @@ type ClientInterface interface {
 	// `already_merged` / `already_closed`. If the re-read itself fails,
 	// the original forge error is returned with `code: unknown`.
 	//
+	// `expectedHeadSha` pins the merge to the commit the caller looked at:
+	// GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
+	// is a different commit, nothing is merged and the answer is 409
+	// `head_moved`. Without the field the current head is merged.
+	//
 	// An empty pull request, whose branch is already on the target, has no
 	// `merge` in `allowedActions`. A Merge posted for one anyway
 	// gets 409 `already_up_to_date` from this server, which never asks the
@@ -8264,6 +8339,11 @@ type ClientInterface interface {
 	// pull request that is already merged or closed answers
 	// `already_merged` / `already_closed`. If the re-read itself fails,
 	// the original forge error is returned with `code: unknown`.
+	//
+	// `expectedHeadSha` pins the merge to the commit the caller looked at:
+	// GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
+	// is a different commit, nothing is merged and the answer is 409
+	// `head_moved`. Without the field the current head is merged.
 	//
 	// An empty pull request, whose branch is already on the target, has no
 	// `merge` in `allowedActions`. A Merge posted for one anyway
@@ -11275,7 +11355,9 @@ func (c *Client) ReportDashboardPresence(ctx context.Context, body ReportDashboa
 //
 // Forgejo: this app keeps the intent itself and merges the pull
 // request from its background pass once its checks pass (Forgejo's
-// own scheduled merge has no way to read its state back). Nothing is
+// own scheduled merge has no way to read its state back). That merge
+// names the head whose checks it read, so a push in between is not
+// merged unchecked: the pass tries again later. Nothing is
 // sent to the forge now. The intent is stored per signed-in user and
 // pull request, and the pull request then reports
 // `autoMergeEnabled: true` and offers `cancel_auto_merge`. A repeat
@@ -11329,7 +11411,9 @@ func (c *Client) EnablePullRequestAutoMergeWithBody(ctx context.Context, content
 //
 // Forgejo: this app keeps the intent itself and merges the pull
 // request from its background pass once its checks pass (Forgejo's
-// own scheduled merge has no way to read its state back). Nothing is
+// own scheduled merge has no way to read its state back). That merge
+// names the head whose checks it read, so a push in between is not
+// merged unchecked: the pass tries again later. Nothing is
 // sent to the forge now. The intent is stored per signed-in user and
 // pull request, and the pull request then reports
 // `autoMergeEnabled: true` and offers `cancel_auto_merge`. A repeat
@@ -11738,6 +11822,11 @@ func (c *Client) HidePullRequest(ctx context.Context, body HidePullRequestJSONRe
 // `already_merged` / `already_closed`. If the re-read itself fails,
 // the original forge error is returned with `code: unknown`.
 //
+// `expectedHeadSha` pins the merge to the commit the caller looked at:
+// GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
+// is a different commit, nothing is merged and the answer is 409
+// `head_moved`. Without the field the current head is merged.
+//
 // An empty pull request, whose branch is already on the target, has no
 // `merge` in `allowedActions`. A Merge posted for one anyway
 // gets 409 `already_up_to_date` from this server, which never asks the
@@ -11781,6 +11870,11 @@ func (c *Client) MergePullRequestWithBody(ctx context.Context, contentType strin
 // pull request that is already merged or closed answers
 // `already_merged` / `already_closed`. If the re-read itself fails,
 // the original forge error is returned with `code: unknown`.
+//
+// `expectedHeadSha` pins the merge to the commit the caller looked at:
+// GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
+// is a different commit, nothing is merged and the answer is 409
+// `head_moved`. Without the field the current head is merged.
 //
 // An empty pull request, whose branch is already on the target, has no
 // `merge` in `allowedActions`. A Merge posted for one anyway
@@ -18564,7 +18658,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// Forgejo: this app keeps the intent itself and merges the pull
 	// request from its background pass once its checks pass (Forgejo's
-	// own scheduled merge has no way to read its state back). Nothing is
+	// own scheduled merge has no way to read its state back). That merge
+	// names the head whose checks it read, so a push in between is not
+	// merged unchecked: the pass tries again later. Nothing is
 	// sent to the forge now. The intent is stored per signed-in user and
 	// pull request, and the pull request then reports
 	// `autoMergeEnabled: true` and offers `cancel_auto_merge`. A repeat
@@ -18608,7 +18704,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// Forgejo: this app keeps the intent itself and merges the pull
 	// request from its background pass once its checks pass (Forgejo's
-	// own scheduled merge has no way to read its state back). Nothing is
+	// own scheduled merge has no way to read its state back). That merge
+	// names the head whose checks it read, so a push in between is not
+	// merged unchecked: the pass tries again later. Nothing is
 	// sent to the forge now. The intent is stored per signed-in user and
 	// pull request, and the pull request then reports
 	// `autoMergeEnabled: true` and offers `cancel_auto_merge`. A repeat
@@ -18899,6 +18997,11 @@ type ClientWithResponsesInterface interface {
 	// `already_merged` / `already_closed`. If the re-read itself fails,
 	// the original forge error is returned with `code: unknown`.
 	//
+	// `expectedHeadSha` pins the merge to the commit the caller looked at:
+	// GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
+	// is a different commit, nothing is merged and the answer is 409
+	// `head_moved`. Without the field the current head is merged.
+	//
 	// An empty pull request, whose branch is already on the target, has no
 	// `merge` in `allowedActions`. A Merge posted for one anyway
 	// gets 409 `already_up_to_date` from this server, which never asks the
@@ -18932,6 +19035,11 @@ type ClientWithResponsesInterface interface {
 	// pull request that is already merged or closed answers
 	// `already_merged` / `already_closed`. If the re-read itself fails,
 	// the original forge error is returned with `code: unknown`.
+	//
+	// `expectedHeadSha` pins the merge to the commit the caller looked at:
+	// GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
+	// is a different commit, nothing is merged and the answer is 409
+	// `head_moved`. Without the field the current head is merged.
 	//
 	// An empty pull request, whose branch is already on the target, has no
 	// `merge` in `allowedActions`. A Merge posted for one anyway
@@ -27068,7 +27176,9 @@ func (c *ClientWithResponses) ReportDashboardPresenceWithResponse(ctx context.Co
 //
 // Forgejo: this app keeps the intent itself and merges the pull
 // request from its background pass once its checks pass (Forgejo's
-// own scheduled merge has no way to read its state back). Nothing is
+// own scheduled merge has no way to read its state back). That merge
+// names the head whose checks it read, so a push in between is not
+// merged unchecked: the pass tries again later. Nothing is
 // sent to the forge now. The intent is stored per signed-in user and
 // pull request, and the pull request then reports
 // `autoMergeEnabled: true` and offers `cancel_auto_merge`. A repeat
@@ -27118,7 +27228,9 @@ func (c *ClientWithResponses) EnablePullRequestAutoMergeWithBodyWithResponse(ctx
 //
 // Forgejo: this app keeps the intent itself and merges the pull
 // request from its background pass once its checks pass (Forgejo's
-// own scheduled merge has no way to read its state back). Nothing is
+// own scheduled merge has no way to read its state back). That merge
+// names the head whose checks it read, so a push in between is not
+// merged unchecked: the pass tries again later. Nothing is
 // sent to the forge now. The intent is stored per signed-in user and
 // pull request, and the pull request then reports
 // `autoMergeEnabled: true` and offers `cancel_auto_merge`. A repeat
@@ -27481,6 +27593,11 @@ func (c *ClientWithResponses) HidePullRequestWithResponse(ctx context.Context, b
 // `already_merged` / `already_closed`. If the re-read itself fails,
 // the original forge error is returned with `code: unknown`.
 //
+// `expectedHeadSha` pins the merge to the commit the caller looked at:
+// GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
+// is a different commit, nothing is merged and the answer is 409
+// `head_moved`. Without the field the current head is merged.
+//
 // An empty pull request, whose branch is already on the target, has no
 // `merge` in `allowedActions`. A Merge posted for one anyway
 // gets 409 `already_up_to_date` from this server, which never asks the
@@ -27520,6 +27637,11 @@ func (c *ClientWithResponses) MergePullRequestWithBodyWithResponse(ctx context.C
 // pull request that is already merged or closed answers
 // `already_merged` / `already_closed`. If the re-read itself fails,
 // the original forge error is returned with `code: unknown`.
+//
+// `expectedHeadSha` pins the merge to the commit the caller looked at:
+// GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
+// is a different commit, nothing is merged and the answer is 409
+// `head_moved`. Without the field the current head is merged.
 //
 // An empty pull request, whose branch is already on the target, has no
 // `merge` in `allowedActions`. A Merge posted for one anyway
