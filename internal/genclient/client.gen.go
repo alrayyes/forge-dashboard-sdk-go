@@ -1997,6 +1997,13 @@ type BoardFacts struct {
 	// matched on `forge`, `fullName`, `number` and `mergedAt`.
 	AutoMerged []AutoMergedPullRequest `json:"autoMerged"`
 
+	// CountsByKind The board's numbers by the data they count, so a client decides where
+	// each is shown. Pull requests are grouped by their `kind`, and leave out
+	// ignored repos, drafts and hidden pull requests whatever `includeDrafts`
+	// and `includeHidden` ask for. Always present, with zeros when there is
+	// nothing. Main branches aren't counted: a client counts the rows.
+	CountsByKind *CountsByKind `json:"countsByKind,omitempty"`
+
 	// FirstRefreshDone False from process start until this viewer's first refresh has
 	// finished, whether it succeeded or failed; true from then on,
 	// including after later refreshes. Per viewer: another user's
@@ -2026,7 +2033,15 @@ type BoardFacts struct {
 	// that repo's pull requests show. The sum of `hiddenDraftsByPage`.
 	HiddenDrafts int `json:"hiddenDrafts"`
 
-	// HiddenDraftsByPage How many draft pull requests the board left out, per page that lists
+	// HiddenDraftsByKind How many draft pull requests the board left out, by `kind`. Always
+	// present, with zeros when there is nothing hidden or the request set
+	// `includeDrafts=true`.
+	HiddenDraftsByKind *HiddenDraftsByKind `json:"hiddenDraftsByKind,omitempty"`
+
+	// HiddenDraftsByPage `hiddenDraftsByKind` under older names, kept while an open page still
+	// reads them. A new client reads `hiddenDraftsByKind`.
+	//
+	// How many draft pull requests the board left out, per page that lists
 	// them: release pull requests under `releases`, Dependabot and Renovate
 	// under `bots`, the rest under `pullRequests`, the same split as
 	// `navCounts`. A page shows its Show drafts button only when its own
@@ -2051,7 +2066,10 @@ type BoardFacts struct {
 	// present.
 	IgnoredTitlesSet bool `json:"ignoredTitlesSet"`
 
-	// NavCounts The numbers behind the navigation badges, counted from what the
+	// NavCounts `countsByKind` under older names, kept while an open page still reads
+	// them. A new client reads `countsByKind`.
+	//
+	// The numbers behind the navigation badges, counted from what the
 	// board shows by default, so they match each page when it opens. Pull
 	// requests leave out ignored repos, draft pull requests and hidden pull
 	// requests whatever `includeDrafts` and `includeHidden` ask for, so the
@@ -2655,6 +2673,41 @@ type ConnectionAuthorizeResponse struct {
 	AuthorizeUrl string `json:"authorizeUrl"`
 }
 
+// CountsByKind The board's numbers by the data they count, so a client decides where
+// each is shown. Pull requests are grouped by their `kind`, and leave out
+// ignored repos, drafts and hidden pull requests whatever `includeDrafts`
+// and `includeHidden` ask for. Always present, with zeros when there is
+// nothing. Main branches aren't counted: a client counts the rows.
+type CountsByKind struct {
+	// Dependency The numbers for one group of pull requests. `running`, `failed`,
+	// `passed` and
+	// `cancelled` count the pull requests whose CI is pending, failing,
+	// succeeded and cancelled, and `noChecks` those with no checks at all.
+	// One held for workflow approval is in `total` only, so the numbers
+	// need not add up. `behind` is not a part of `total` at all: it is a note
+	// on `passed`. All seven are always present.
+	Dependency NavPullRequestCount `json:"dependency"`
+	Issues     NavIssueCount       `json:"issues"`
+
+	// Regular The numbers for one group of pull requests. `running`, `failed`,
+	// `passed` and
+	// `cancelled` count the pull requests whose CI is pending, failing,
+	// succeeded and cancelled, and `noChecks` those with no checks at all.
+	// One held for workflow approval is in `total` only, so the numbers
+	// need not add up. `behind` is not a part of `total` at all: it is a note
+	// on `passed`. All seven are always present.
+	Regular NavPullRequestCount `json:"regular"`
+
+	// Release The numbers for one group of pull requests. `running`, `failed`,
+	// `passed` and
+	// `cancelled` count the pull requests whose CI is pending, failing,
+	// succeeded and cancelled, and `noChecks` those with no checks at all.
+	// One held for workflow approval is in `total` only, so the numbers
+	// need not add up. `behind` is not a part of `total` at all: it is a note
+	// on `passed`. All seven are always present.
+	Release NavPullRequestCount `json:"release"`
+}
+
 // Credential A registered passkey's own metadata — never the
 // credential itself, which never leaves the authenticator that
 // created it; WebAuthn's whole design is that the server only ever
@@ -2677,6 +2730,13 @@ type Dashboard struct {
 	// present, empty when there are none. A client shows each one once,
 	// matched on `forge`, `fullName`, `number` and `mergedAt`.
 	AutoMerged []AutoMergedPullRequest `json:"autoMerged"`
+
+	// CountsByKind The board's numbers by the data they count, so a client decides where
+	// each is shown. Pull requests are grouped by their `kind`, and leave out
+	// ignored repos, drafts and hidden pull requests whatever `includeDrafts`
+	// and `includeHidden` ask for. Always present, with zeros when there is
+	// nothing. Main branches aren't counted: a client counts the rows.
+	CountsByKind *CountsByKind `json:"countsByKind,omitempty"`
 
 	// FirstRefreshDone False from process start until this viewer's first refresh has
 	// finished, whether it succeeded or failed; true from then on,
@@ -2707,6 +2767,10 @@ type Dashboard struct {
 	// that repo's pull requests show. The sum of `hiddenDraftsByPage`.
 	HiddenDrafts int `json:"hiddenDrafts"`
 
+	// HiddenDraftsByKind `hiddenDrafts` split by pull request `kind`, so a client works out
+	// where each draft would show.
+	HiddenDraftsByKind *HiddenDraftsByKind `json:"hiddenDraftsByKind,omitempty"`
+
 	// HiddenDraftsByPage `hiddenDrafts` split by the page that lists each draft, so a page
 	// reads its own number and never shows a Show drafts button for
 	// drafts that belong on another page.
@@ -2729,14 +2793,22 @@ type Dashboard struct {
 	IgnoredTitlesSet bool    `json:"ignoredTitlesSet"`
 	Issues           []Issue `json:"issues"`
 
-	// MainBranchPage What `GET /api/v1/main-branches` answers, from the same snapshot and
+	// MainBranchPage `mainBranches` under an older name, kept while an open page still
+	// reads it. A new client reads `mainBranches`. The MCP
+	// `get_dashboard` tool leaves it out.
+	MainBranchPage MainBranches `json:"mainBranchPage"`
+
+	// MainBranches What `GET /api/v1/main-branches` answers, from the same snapshot and
 	// with the same ignore list, so the Main branches page redraws from
 	// the message every other page reads. It reads the endpoint itself only
 	// while the stream is down or just back.
 	// Always present.
-	MainBranchPage MainBranches `json:"mainBranchPage"`
+	MainBranches *MainBranches `json:"mainBranches,omitempty"`
 
-	// NavCounts The numbers behind the navigation badges, counted from what the
+	// NavCounts `countsByKind` under older names, kept while an open page still reads
+	// them. A new client reads `countsByKind`.
+	//
+	// The numbers behind the navigation badges, counted from what the
 	// board shows by default, so they match each page when it opens. Pull
 	// requests leave out ignored repos, draft pull requests and hidden pull
 	// requests whatever `includeDrafts` and `includeHidden` ask for, so the
@@ -3434,7 +3506,10 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
-// HiddenDraftCounts How many draft pull requests the board left out, per page that lists
+// HiddenDraftCounts `hiddenDraftsByKind` under older names, kept while an open page still
+// reads them. A new client reads `hiddenDraftsByKind`.
+//
+// How many draft pull requests the board left out, per page that lists
 // them: release pull requests under `releases`, Dependabot and Renovate
 // under `bots`, the rest under `pullRequests`, the same split as
 // `navCounts`. A page shows its Show drafts button only when its own
@@ -3445,6 +3520,15 @@ type HiddenDraftCounts struct {
 	Bots         int `json:"bots"`
 	PullRequests int `json:"pullRequests"`
 	Releases     int `json:"releases"`
+}
+
+// HiddenDraftsByKind How many draft pull requests the board left out, by `kind`. Always
+// present, with zeros when there is nothing hidden or the request set
+// `includeDrafts=true`.
+type HiddenDraftsByKind struct {
+	Dependency int `json:"dependency"`
+	Regular    int `json:"regular"`
+	Release    int `json:"release"`
 }
 
 // Issue defines model for Issue.
@@ -4268,7 +4352,10 @@ type Milestone struct {
 // MilestoneState defines model for Milestone.State.
 type MilestoneState string
 
-// NavCounts The numbers behind the navigation badges, counted from what the
+// NavCounts `countsByKind` under older names, kept while an open page still reads
+// them. A new client reads `countsByKind`.
+//
+// The numbers behind the navigation badges, counted from what the
 // board shows by default, so they match each page when it opens. Pull
 // requests leave out ignored repos, draft pull requests and hidden pull
 // requests whatever `includeDrafts` and `includeHidden` ask for, so the
@@ -4281,7 +4368,8 @@ type MilestoneState string
 // carries `running`, `passed` and `cancelled`. The Branches badge isn't here: a
 // client counts the rows of `mainBranchPage`.
 type NavCounts struct {
-	// Bots A pull request page's numbers. `running`, `failed`, `passed` and
+	// Bots The numbers for one group of pull requests. `running`, `failed`,
+	// `passed` and
 	// `cancelled` count the pull requests whose CI is pending, failing,
 	// succeeded and cancelled, and `noChecks` those with no checks at all.
 	// One held for workflow approval is in `total` only, so the numbers
@@ -4290,7 +4378,8 @@ type NavCounts struct {
 	Bots   NavPullRequestCount `json:"bots"`
 	Issues NavIssueCount       `json:"issues"`
 
-	// PullRequests A pull request page's numbers. `running`, `failed`, `passed` and
+	// PullRequests The numbers for one group of pull requests. `running`, `failed`,
+	// `passed` and
 	// `cancelled` count the pull requests whose CI is pending, failing,
 	// succeeded and cancelled, and `noChecks` those with no checks at all.
 	// One held for workflow approval is in `total` only, so the numbers
@@ -4298,7 +4387,8 @@ type NavCounts struct {
 	// on `passed`. All seven are always present.
 	PullRequests NavPullRequestCount `json:"pullRequests"`
 
-	// Releases A pull request page's numbers. `running`, `failed`, `passed` and
+	// Releases The numbers for one group of pull requests. `running`, `failed`,
+	// `passed` and
 	// `cancelled` count the pull requests whose CI is pending, failing,
 	// succeeded and cancelled, and `noChecks` those with no checks at all.
 	// One held for workflow approval is in `total` only, so the numbers
@@ -4315,7 +4405,8 @@ type NavIssueCount struct {
 	Total int `json:"total"`
 }
 
-// NavPullRequestCount A pull request page's numbers. `running`, `failed`, `passed` and
+// NavPullRequestCount The numbers for one group of pull requests. `running`, `failed`,
+// `passed` and
 // `cancelled` count the pull requests whose CI is pending, failing,
 // succeeded and cancelled, and `noChecks` those with no checks at all.
 // One held for workflow approval is in `total` only, so the numbers
@@ -4323,8 +4414,8 @@ type NavIssueCount struct {
 // on `passed`. All seven are always present.
 type NavPullRequestCount struct {
 	// Behind How many of the `passed` ones are behind their base branch, with
-	// something left to merge. Counted on the Bots page only, so
-	// `0` on the others. Beside `passed`, not part of the sum.
+	// something left to merge. Counted for `dependency` pull
+	// requests only, so `0` for the other kinds. Beside `passed`, not part of the sum.
 	Behind int `json:"behind"`
 
 	// Cancelled How many of them have CI whose only non-passing runs were
@@ -4349,7 +4440,7 @@ type NavPullRequestCount struct {
 	// Running How many of them have CI that is still pending.
 	Running int `json:"running"`
 
-	// Total How many pull requests the page lists.
+	// Total How many pull requests are in the group.
 	Total int `json:"total"`
 }
 
