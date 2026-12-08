@@ -2002,7 +2002,7 @@ type BoardFacts struct {
 	// ignored repos, drafts and hidden pull requests whatever `includeDrafts`
 	// and `includeHidden` ask for. Always present, with zeros when there is
 	// nothing. Main branches aren't counted: a client counts the rows.
-	CountsByKind *CountsByKind `json:"countsByKind,omitempty"`
+	CountsByKind CountsByKind `json:"countsByKind"`
 
 	// FirstRefreshDone False from process start until this viewer's first refresh has
 	// finished, whether it succeeded or failed; true from then on,
@@ -2036,7 +2036,7 @@ type BoardFacts struct {
 	// HiddenDraftsByKind How many draft pull requests the board left out, by `kind`. Always
 	// present, with zeros when there is nothing hidden or the request set
 	// `includeDrafts=true`.
-	HiddenDraftsByKind *HiddenDraftsByKind `json:"hiddenDraftsByKind,omitempty"`
+	HiddenDraftsByKind HiddenDraftsByKind `json:"hiddenDraftsByKind"`
 
 	// HiddenDraftsByPage `hiddenDraftsByKind` under older names, kept while an open page still
 	// reads them. A new client reads `hiddenDraftsByKind`.
@@ -2736,7 +2736,7 @@ type Dashboard struct {
 	// ignored repos, drafts and hidden pull requests whatever `includeDrafts`
 	// and `includeHidden` ask for. Always present, with zeros when there is
 	// nothing. Main branches aren't counted: a client counts the rows.
-	CountsByKind *CountsByKind `json:"countsByKind,omitempty"`
+	CountsByKind CountsByKind `json:"countsByKind"`
 
 	// FirstRefreshDone False from process start until this viewer's first refresh has
 	// finished, whether it succeeded or failed; true from then on,
@@ -2769,7 +2769,7 @@ type Dashboard struct {
 
 	// HiddenDraftsByKind `hiddenDrafts` split by pull request `kind`, so a client works out
 	// where each draft would show.
-	HiddenDraftsByKind *HiddenDraftsByKind `json:"hiddenDraftsByKind,omitempty"`
+	HiddenDraftsByKind HiddenDraftsByKind `json:"hiddenDraftsByKind"`
 
 	// HiddenDraftsByPage `hiddenDrafts` split by the page that lists each draft, so a page
 	// reads its own number and never shows a Show drafts button for
@@ -2803,7 +2803,7 @@ type Dashboard struct {
 	// the message every other page reads. It reads the endpoint itself only
 	// while the stream is down or just back.
 	// Always present.
-	MainBranches *MainBranches `json:"mainBranches,omitempty"`
+	MainBranches MainBranches `json:"mainBranches"`
 
 	// NavCounts `countsByKind` under older names, kept while an open page still reads
 	// them. A new client reads `countsByKind`.
@@ -7830,6 +7830,10 @@ type ClientInterface interface {
 	// issue that is already closed is not refused: both forges treat it as
 	// done, so the call succeeds and there is no `already_closed` answer.
 	//
+	// Once the forge accepts, the issue leaves the dashboard and its counts
+	// before this answers, and the stream says so. A read of the forge that
+	// began earlier doesn't bring it back.
+	//
 	// A refusal is an `ActionError` classified from the forge's own answer:
 	// `permission`, `rate_limited`, `forge_error`, or `unknown` with a
 	// plain-words `message`. An issue has no allowed-actions list and no
@@ -7853,6 +7857,10 @@ type ClientInterface interface {
 	// or after posting a comment with `POST /api/v1/issues/comment`. Closing an
 	// issue that is already closed is not refused: both forges treat it as
 	// done, so the call succeeds and there is no `already_closed` answer.
+	//
+	// Once the forge accepts, the issue leaves the dashboard and its counts
+	// before this answers, and the stream says so. A read of the forge that
+	// began earlier doesn't bring it back.
 	//
 	// A refusal is an `ActionError` classified from the forge's own answer:
 	// `permission`, `rate_limited`, `forge_error`, or `unknown` with a
@@ -7881,6 +7889,9 @@ type ClientInterface interface {
 	// token saved, a `body` starting with `@dependabot ` is posted as the
 	// linked GitHub account, and any other comment as the App.
 	//
+	// Once the forge accepts, the dashboard reads the issue's repository
+	// again. That read runs after this answers.
+	//
 	// A refusal is an `ActionError`, classified as for Close.
 	//
 	// Closing, reopening and commenting change the issue, so they need write
@@ -7904,6 +7915,9 @@ type ClientInterface interface {
 	// token saved beside it, the comment is posted as that person. With no
 	// token saved, a `body` starting with `@dependabot ` is posted as the
 	// linked GitHub account, and any other comment as the App.
+	//
+	// Once the forge accepts, the dashboard reads the issue's repository
+	// again. That read runs after this answers.
 	//
 	// A refusal is an `ActionError`, classified as for Close.
 	//
@@ -7968,6 +7982,9 @@ type ClientInterface interface {
 	// Reopens the named issue: the undo the dialog offers right after a
 	// close. Reopening one that is already open is not refused.
 	//
+	// Once the forge accepts, the dashboard reads the issue's repository
+	// again. That read runs after this answers.
+	//
 	// A refusal is an `ActionError`, classified as for Close.
 	//
 	// Closing, reopening and commenting change the issue, so they need write
@@ -7986,6 +8003,9 @@ type ClientInterface interface {
 	//
 	// Reopens the named issue: the undo the dialog offers right after a
 	// close. Reopening one that is already open is not refused.
+	//
+	// Once the forge accepts, the dashboard reads the issue's repository
+	// again. That read runs after this answers.
 	//
 	// A refusal is an `ActionError`, classified as for Close.
 	//
@@ -11105,6 +11125,10 @@ func (c *Client) GetImage(ctx context.Context, params *GetImageParams, reqEditor
 // issue that is already closed is not refused: both forges treat it as
 // done, so the call succeeds and there is no `already_closed` answer.
 //
+// Once the forge accepts, the issue leaves the dashboard and its counts
+// before this answers, and the stream says so. A read of the forge that
+// began earlier doesn't bring it back.
+//
 // A refusal is an `ActionError` classified from the forge's own answer:
 // `permission`, `rate_limited`, `forge_error`, or `unknown` with a
 // plain-words `message`. An issue has no allowed-actions list and no
@@ -11138,6 +11162,10 @@ func (c *Client) CloseIssueWithBody(ctx context.Context, contentType string, bod
 // or after posting a comment with `POST /api/v1/issues/comment`. Closing an
 // issue that is already closed is not refused: both forges treat it as
 // done, so the call succeeds and there is no `already_closed` answer.
+//
+// Once the forge accepts, the issue leaves the dashboard and its counts
+// before this answers, and the stream says so. A read of the forge that
+// began earlier doesn't bring it back.
 //
 // A refusal is an `ActionError` classified from the forge's own answer:
 // `permission`, `rate_limited`, `forge_error`, or `unknown` with a
@@ -11176,6 +11204,9 @@ func (c *Client) CloseIssue(ctx context.Context, body CloseIssueJSONRequestBody,
 // token saved, a `body` starting with `@dependabot ` is posted as the
 // linked GitHub account, and any other comment as the App.
 //
+// Once the forge accepts, the dashboard reads the issue's repository
+// again. That read runs after this answers.
+//
 // A refusal is an `ActionError`, classified as for Close.
 //
 // Closing, reopening and commenting change the issue, so they need write
@@ -11209,6 +11240,9 @@ func (c *Client) CommentOnIssueWithBody(ctx context.Context, contentType string,
 // token saved beside it, the comment is posted as that person. With no
 // token saved, a `body` starting with `@dependabot ` is posted as the
 // linked GitHub account, and any other comment as the App.
+//
+// Once the forge accepts, the dashboard reads the issue's repository
+// again. That read runs after this answers.
 //
 // A refusal is an `ActionError`, classified as for Close.
 //
@@ -11293,6 +11327,9 @@ func (c *Client) GetIssueDetails(ctx context.Context, params *GetIssueDetailsPar
 // Reopens the named issue: the undo the dialog offers right after a
 // close. Reopening one that is already open is not refused.
 //
+// Once the forge accepts, the dashboard reads the issue's repository
+// again. That read runs after this answers.
+//
 // A refusal is an `ActionError`, classified as for Close.
 //
 // Closing, reopening and commenting change the issue, so they need write
@@ -11321,6 +11358,9 @@ func (c *Client) ReopenIssueWithBody(ctx context.Context, contentType string, bo
 //
 // Reopens the named issue: the undo the dialog offers right after a
 // close. Reopening one that is already open is not refused.
+//
+// Once the forge accepts, the dashboard reads the issue's repository
+// again. That read runs after this answers.
 //
 // A refusal is an `ActionError`, classified as for Close.
 //
@@ -18546,6 +18586,10 @@ type ClientWithResponsesInterface interface {
 	// issue that is already closed is not refused: both forges treat it as
 	// done, so the call succeeds and there is no `already_closed` answer.
 	//
+	// Once the forge accepts, the issue leaves the dashboard and its counts
+	// before this answers, and the stream says so. A read of the forge that
+	// began earlier doesn't bring it back.
+	//
 	// A refusal is an `ActionError` classified from the forge's own answer:
 	// `permission`, `rate_limited`, `forge_error`, or `unknown` with a
 	// plain-words `message`. An issue has no allowed-actions list and no
@@ -18569,6 +18613,10 @@ type ClientWithResponsesInterface interface {
 	// or after posting a comment with `POST /api/v1/issues/comment`. Closing an
 	// issue that is already closed is not refused: both forges treat it as
 	// done, so the call succeeds and there is no `already_closed` answer.
+	//
+	// Once the forge accepts, the issue leaves the dashboard and its counts
+	// before this answers, and the stream says so. A read of the forge that
+	// began earlier doesn't bring it back.
 	//
 	// A refusal is an `ActionError` classified from the forge's own answer:
 	// `permission`, `rate_limited`, `forge_error`, or `unknown` with a
@@ -18597,6 +18645,9 @@ type ClientWithResponsesInterface interface {
 	// token saved, a `body` starting with `@dependabot ` is posted as the
 	// linked GitHub account, and any other comment as the App.
 	//
+	// Once the forge accepts, the dashboard reads the issue's repository
+	// again. That read runs after this answers.
+	//
 	// A refusal is an `ActionError`, classified as for Close.
 	//
 	// Closing, reopening and commenting change the issue, so they need write
@@ -18620,6 +18671,9 @@ type ClientWithResponsesInterface interface {
 	// token saved beside it, the comment is posted as that person. With no
 	// token saved, a `body` starting with `@dependabot ` is posted as the
 	// linked GitHub account, and any other comment as the App.
+	//
+	// Once the forge accepts, the dashboard reads the issue's repository
+	// again. That read runs after this answers.
 	//
 	// A refusal is an `ActionError`, classified as for Close.
 	//
@@ -18686,6 +18740,9 @@ type ClientWithResponsesInterface interface {
 	// Reopens the named issue: the undo the dialog offers right after a
 	// close. Reopening one that is already open is not refused.
 	//
+	// Once the forge accepts, the dashboard reads the issue's repository
+	// again. That read runs after this answers.
+	//
 	// A refusal is an `ActionError`, classified as for Close.
 	//
 	// Closing, reopening and commenting change the issue, so they need write
@@ -18704,6 +18761,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// Reopens the named issue: the undo the dialog offers right after a
 	// close. Reopening one that is already open is not refused.
+	//
+	// Once the forge accepts, the dashboard reads the issue's repository
+	// again. That read runs after this answers.
 	//
 	// A refusal is an `ActionError`, classified as for Close.
 	//
@@ -27000,6 +27060,10 @@ func (c *ClientWithResponses) GetImageWithResponse(ctx context.Context, params *
 // issue that is already closed is not refused: both forges treat it as
 // done, so the call succeeds and there is no `already_closed` answer.
 //
+// Once the forge accepts, the issue leaves the dashboard and its counts
+// before this answers, and the stream says so. A read of the forge that
+// began earlier doesn't bring it back.
+//
 // A refusal is an `ActionError` classified from the forge's own answer:
 // `permission`, `rate_limited`, `forge_error`, or `unknown` with a
 // plain-words `message`. An issue has no allowed-actions list and no
@@ -27029,6 +27093,10 @@ func (c *ClientWithResponses) CloseIssueWithBodyWithResponse(ctx context.Context
 // or after posting a comment with `POST /api/v1/issues/comment`. Closing an
 // issue that is already closed is not refused: both forges treat it as
 // done, so the call succeeds and there is no `already_closed` answer.
+//
+// Once the forge accepts, the issue leaves the dashboard and its counts
+// before this answers, and the stream says so. A read of the forge that
+// began earlier doesn't bring it back.
 //
 // A refusal is an `ActionError` classified from the forge's own answer:
 // `permission`, `rate_limited`, `forge_error`, or `unknown` with a
@@ -27063,6 +27131,9 @@ func (c *ClientWithResponses) CloseIssueWithResponse(ctx context.Context, body C
 // token saved, a `body` starting with `@dependabot ` is posted as the
 // linked GitHub account, and any other comment as the App.
 //
+// Once the forge accepts, the dashboard reads the issue's repository
+// again. That read runs after this answers.
+//
 // A refusal is an `ActionError`, classified as for Close.
 //
 // Closing, reopening and commenting change the issue, so they need write
@@ -27092,6 +27163,9 @@ func (c *ClientWithResponses) CommentOnIssueWithBodyWithResponse(ctx context.Con
 // token saved beside it, the comment is posted as that person. With no
 // token saved, a `body` starting with `@dependabot ` is posted as the
 // linked GitHub account, and any other comment as the App.
+//
+// Once the forge accepts, the dashboard reads the issue's repository
+// again. That read runs after this answers.
 //
 // A refusal is an `ActionError`, classified as for Close.
 //
@@ -27170,6 +27244,9 @@ func (c *ClientWithResponses) GetIssueDetailsWithResponse(ctx context.Context, p
 // Reopens the named issue: the undo the dialog offers right after a
 // close. Reopening one that is already open is not refused.
 //
+// Once the forge accepts, the dashboard reads the issue's repository
+// again. That read runs after this answers.
+//
 // A refusal is an `ActionError`, classified as for Close.
 //
 // Closing, reopening and commenting change the issue, so they need write
@@ -27194,6 +27271,9 @@ func (c *ClientWithResponses) ReopenIssueWithBodyWithResponse(ctx context.Contex
 //
 // Reopens the named issue: the undo the dialog offers right after a
 // close. Reopening one that is already open is not refused.
+//
+// Once the forge accepts, the dashboard reads the issue's repository
+// again. That read runs after this answers.
 //
 // A refusal is an `ActionError`, classified as for Close.
 //
