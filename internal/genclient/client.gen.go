@@ -1538,6 +1538,12 @@ type ActionError struct {
 	// With any other code it is the forge's own text, for logs.
 	Error string `json:"error"`
 
+	// MergedAt Only with `already_merged`, and only when the forge said. When the pull request was merged. Either of `mergedBy` and `mergedAt` can come without the other, and `message` names neither.
+	MergedAt *time.Time `json:"mergedAt,omitempty"`
+
+	// MergedBy Only with `already_merged`, and only when the forge said. The login of whoever merged the pull request, from the same re-read that answered the code.
+	MergedBy *string `json:"mergedBy,omitempty"`
+
 	// Message A short reason in plain words, safe to show a person, always.
 	// With `code: unknown` it is the forge's own sentence when that
 	// reads as one, "The forge didn't answer. Try again in a moment."
@@ -6150,7 +6156,7 @@ type WebhookFactStats struct {
 	// Comparisons One row per forge and kind that has been compared, ordered by forge and kind.
 	Comparisons []WebhookFactComparison `json:"comparisons"`
 
-	// Since When counting began, which is when the server last started.
+	// Since When the oldest count reported began, or when the server started if there is none.
 	Since time.Time `json:"since"`
 }
 
@@ -9325,7 +9331,7 @@ type ClientInterface interface {
 	//
 	// What a webhook delivery says is compared with a later read of the
 	// forge before anything is shown from it. This reports those
-	// comparisons since `since`, which is when the server last started: for
+	// comparisons for the connections in use, since `since`: for
 	// each forge and `kind` of fact, how many agreed, how many differed and
 	// which fields differed. A forge and kind never compared has no row,
 	// which is not agreement.
@@ -9333,8 +9339,10 @@ type ClientInterface interface {
 	// A check fact is counted as agreeing once however many reads meet it,
 	// and counts as differing only against a read of the same run attempt,
 	// once for each such read. A comment on an issue is `issueComment`,
-	// apart from `comment` on a pull request. Saving settings keeps the
-	// counts. They live in memory, and reading them calls no forge.
+	// apart from `comment` on a pull request. The counts are saved, so a
+	// restart keeps them. Another connection to a forge starts from zero, and
+	// so does a kind whose comparison a release changed. Reading them calls
+	// no forge.
 	//
 	// Corresponds with GET /api/v1/stats/webhook-facts (the `GetWebhookFactStats` operationId).
 	GetWebhookFactStats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13346,7 +13354,7 @@ func (c *Client) GetForgeApiStats(ctx context.Context, reqEditors ...RequestEdit
 //
 // What a webhook delivery says is compared with a later read of the
 // forge before anything is shown from it. This reports those
-// comparisons since `since`, which is when the server last started: for
+// comparisons for the connections in use, since `since`: for
 // each forge and `kind` of fact, how many agreed, how many differed and
 // which fields differed. A forge and kind never compared has no row,
 // which is not agreement.
@@ -13354,8 +13362,10 @@ func (c *Client) GetForgeApiStats(ctx context.Context, reqEditors ...RequestEdit
 // A check fact is counted as agreeing once however many reads meet it,
 // and counts as differing only against a read of the same run attempt,
 // once for each such read. A comment on an issue is `issueComment`,
-// apart from `comment` on a pull request. Saving settings keeps the
-// counts. They live in memory, and reading them calls no forge.
+// apart from `comment` on a pull request. The counts are saved, so a
+// restart keeps them. Another connection to a forge starts from zero, and
+// so does a kind whose comparison a release changed. Reading them calls
+// no forge.
 //
 // Corresponds with GET /api/v1/stats/webhook-facts (the `GetWebhookFactStats` operationId).
 func (c *Client) GetWebhookFactStats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -20061,7 +20071,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// What a webhook delivery says is compared with a later read of the
 	// forge before anything is shown from it. This reports those
-	// comparisons since `since`, which is when the server last started: for
+	// comparisons for the connections in use, since `since`: for
 	// each forge and `kind` of fact, how many agreed, how many differed and
 	// which fields differed. A forge and kind never compared has no row,
 	// which is not agreement.
@@ -20069,8 +20079,10 @@ type ClientWithResponsesInterface interface {
 	// A check fact is counted as agreeing once however many reads meet it,
 	// and counts as differing only against a read of the same run attempt,
 	// once for each such read. A comment on an issue is `issueComment`,
-	// apart from `comment` on a pull request. Saving settings keeps the
-	// counts. They live in memory, and reading them calls no forge.
+	// apart from `comment` on a pull request. The counts are saved, so a
+	// restart keeps them. Another connection to a forge starts from zero, and
+	// so does a kind whose comparison a release changed. Reading them calls
+	// no forge.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -28961,7 +28973,7 @@ func (c *ClientWithResponses) GetForgeApiStatsWithResponse(ctx context.Context, 
 //
 // What a webhook delivery says is compared with a later read of the
 // forge before anything is shown from it. This reports those
-// comparisons since `since`, which is when the server last started: for
+// comparisons for the connections in use, since `since`: for
 // each forge and `kind` of fact, how many agreed, how many differed and
 // which fields differed. A forge and kind never compared has no row,
 // which is not agreement.
@@ -28969,8 +28981,10 @@ func (c *ClientWithResponses) GetForgeApiStatsWithResponse(ctx context.Context, 
 // A check fact is counted as agreeing once however many reads meet it,
 // and counts as differing only against a read of the same run attempt,
 // once for each such read. A comment on an issue is `issueComment`,
-// apart from `comment` on a pull request. Saving settings keeps the
-// counts. They live in memory, and reading them calls no forge.
+// apart from `comment` on a pull request. The counts are saved, so a
+// restart keeps them. Another connection to a forge starts from zero, and
+// so does a kind whose comparison a release changed. Reading them calls
+// no forge.
 //
 // Returns a wrapper object for the known response body format(s).
 //
