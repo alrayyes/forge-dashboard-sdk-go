@@ -4974,6 +4974,7 @@ type PullRequest struct {
 	// is being read again. A check delivery sets it, and so does a push
 	// to the pull request's head or base branch or a review that states
 	// a verdict, once the forge's comparisons of that kind are proven.
+	// A rerun or cancel accepted from this app sets it too.
 	// Those values are not guessed from the delivery; a client
 	// shouldn't present them as final. A fact only; the client decides
 	// how to say it. Left out when false, and ends when the read
@@ -6999,6 +7000,10 @@ type ClientInterface interface {
 	// status too) still offers it, and the checks list then has no `runId`
 	// to send.
 	//
+	// On success the server reads again what the repository shows as
+	// running or waiting, marking those pull requests `rechecking`, or
+	// the whole repository when it shows nothing running.
+	//
 	// It is never queued for a rate-limit reset. After the reset the run may
 	// be a different one, started by a newer push, and a cancel can't be
 	// undone. A rate limit arrives as a 429 and the person decides again.
@@ -7034,6 +7039,10 @@ type ClientInterface interface {
 	// only running check is an external one (on Forgejo, a pending commit
 	// status too) still offers it, and the checks list then has no `runId`
 	// to send.
+	//
+	// On success the server reads again what the repository shows as
+	// running or waiting, marking those pull requests `rechecking`, or
+	// the whole repository when it shows nothing running.
 	//
 	// It is never queued for a rate-limit reset. After the reset the run may
 	// be a different one, started by a newer push, and a cancel can't be
@@ -8736,8 +8745,8 @@ type ClientInterface interface {
 	// after the close. Both are a 409 with a plain-words `message` that
 	// says what to do next.
 	//
-	// On success the pull request is listed on the board again from the
-	// next refresh.
+	// On success the server reads the repository again, which lists the
+	// pull request on the board.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8761,8 +8770,8 @@ type ClientInterface interface {
 	// after the close. Both are a 409 with a plain-words `message` that
 	// says what to do next.
 	//
-	// On success the pull request is listed on the board again from the
-	// next refresh.
+	// On success the server reads the repository again, which lists the
+	// pull request on the board.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8774,8 +8783,8 @@ type ClientInterface interface {
 	// Asks the forge to rerun the failed jobs of the Actions workflow
 	// runs on the pull request's head commit, and nothing that passed. It
 	// answers once the forge has queued them, not when they finish, so a
-	// client shows a queued state and lets the next refresh carry the
-	// result.
+	// client shows a queued state. The server marks the pull request
+	// `rechecking` and reads it again.
 	//
 	// A pull request offers it as a `rerun_checks` entry in
 	// `allowedActions`, on GitHub and Forgejo, when its CI is failing. A
@@ -8828,8 +8837,8 @@ type ClientInterface interface {
 	// Asks the forge to rerun the failed jobs of the Actions workflow
 	// runs on the pull request's head commit, and nothing that passed. It
 	// answers once the forge has queued them, not when they finish, so a
-	// client shows a queued state and lets the next refresh carry the
-	// result.
+	// client shows a queued state. The server marks the pull request
+	// `rechecking` and reads it again.
 	//
 	// A pull request offers it as a `rerun_checks` entry in
 	// `allowedActions`, on GitHub and Forgejo, when its CI is failing. A
@@ -10044,6 +10053,10 @@ func (c *Client) GetSession(ctx context.Context, reqEditors ...RequestEditorFn) 
 // status too) still offers it, and the checks list then has no `runId`
 // to send.
 //
+// On success the server reads again what the repository shows as
+// running or waiting, marking those pull requests `rechecking`, or
+// the whole repository when it shows nothing running.
+//
 // It is never queued for a rate-limit reset. After the reset the run may
 // be a different one, started by a newer push, and a cancel can't be
 // undone. A rate limit arrives as a 429 and the person decides again.
@@ -10089,6 +10102,10 @@ func (c *Client) CancelWorkflowRunWithBody(ctx context.Context, contentType stri
 // only running check is an external one (on Forgejo, a pending commit
 // status too) still offers it, and the checks list then has no `runId`
 // to send.
+//
+// On success the server reads again what the repository shows as
+// running or waiting, marking those pull requests `rechecking`, or
+// the whole repository when it shows nothing running.
 //
 // It is never queued for a rate-limit reset. After the reset the run may
 // be a different one, started by a newer push, and a cancel can't be
@@ -12351,8 +12368,8 @@ func (c *Client) CancelPullRequestRenovateRebase(ctx context.Context, body Cance
 // after the close. Both are a 409 with a plain-words `message` that
 // says what to do next.
 //
-// On success the pull request is listed on the board again from the
-// next refresh.
+// On success the server reads the repository again, which lists the
+// pull request on the board.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12386,8 +12403,8 @@ func (c *Client) ReopenPullRequestWithBody(ctx context.Context, contentType stri
 // after the close. Both are a 409 with a plain-words `message` that
 // says what to do next.
 //
-// On success the pull request is listed on the board again from the
-// next refresh.
+// On success the server reads the repository again, which lists the
+// pull request on the board.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12409,8 +12426,8 @@ func (c *Client) ReopenPullRequest(ctx context.Context, body ReopenPullRequestJS
 // Asks the forge to rerun the failed jobs of the Actions workflow
 // runs on the pull request's head commit, and nothing that passed. It
 // answers once the forge has queued them, not when they finish, so a
-// client shows a queued state and lets the next refresh carry the
-// result.
+// client shows a queued state. The server marks the pull request
+// `rechecking` and reads it again.
 //
 // A pull request offers it as a `rerun_checks` entry in
 // `allowedActions`, on GitHub and Forgejo, when its CI is failing. A
@@ -12473,8 +12490,8 @@ func (c *Client) RerunPullRequestChecksWithBody(ctx context.Context, contentType
 // Asks the forge to rerun the failed jobs of the Actions workflow
 // runs on the pull request's head commit, and nothing that passed. It
 // answers once the forge has queued them, not when they finish, so a
-// client shows a queued state and lets the next refresh carry the
-// result.
+// client shows a queued state. The server marks the pull request
+// `rechecking` and reads it again.
 //
 // A pull request offers it as a `rerun_checks` entry in
 // `allowedActions`, on GitHub and Forgejo, when its CI is failing. A
@@ -17729,6 +17746,10 @@ type ClientWithResponsesInterface interface {
 	// status too) still offers it, and the checks list then has no `runId`
 	// to send.
 	//
+	// On success the server reads again what the repository shows as
+	// running or waiting, marking those pull requests `rechecking`, or
+	// the whole repository when it shows nothing running.
+	//
 	// It is never queued for a rate-limit reset. After the reset the run may
 	// be a different one, started by a newer push, and a cancel can't be
 	// undone. A rate limit arrives as a 429 and the person decides again.
@@ -17764,6 +17785,10 @@ type ClientWithResponsesInterface interface {
 	// only running check is an external one (on Forgejo, a pending commit
 	// status too) still offers it, and the checks list then has no `runId`
 	// to send.
+	//
+	// On success the server reads again what the repository shows as
+	// running or waiting, marking those pull requests `rechecking`, or
+	// the whole repository when it shows nothing running.
 	//
 	// It is never queued for a rate-limit reset. After the reset the run may
 	// be a different one, started by a newer push, and a cancel can't be
@@ -19500,8 +19525,8 @@ type ClientWithResponsesInterface interface {
 	// after the close. Both are a 409 with a plain-words `message` that
 	// says what to do next.
 	//
-	// On success the pull request is listed on the board again from the
-	// next refresh.
+	// On success the server reads the repository again, which lists the
+	// pull request on the board.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -19525,8 +19550,8 @@ type ClientWithResponsesInterface interface {
 	// after the close. Both are a 409 with a plain-words `message` that
 	// says what to do next.
 	//
-	// On success the pull request is listed on the board again from the
-	// next refresh.
+	// On success the server reads the repository again, which lists the
+	// pull request on the board.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -19538,8 +19563,8 @@ type ClientWithResponsesInterface interface {
 	// Asks the forge to rerun the failed jobs of the Actions workflow
 	// runs on the pull request's head commit, and nothing that passed. It
 	// answers once the forge has queued them, not when they finish, so a
-	// client shows a queued state and lets the next refresh carry the
-	// result.
+	// client shows a queued state. The server marks the pull request
+	// `rechecking` and reads it again.
 	//
 	// A pull request offers it as a `rerun_checks` entry in
 	// `allowedActions`, on GitHub and Forgejo, when its CI is failing. A
@@ -19592,8 +19617,8 @@ type ClientWithResponsesInterface interface {
 	// Asks the forge to rerun the failed jobs of the Actions workflow
 	// runs on the pull request's head commit, and nothing that passed. It
 	// answers once the forge has queued them, not when they finish, so a
-	// client shows a queued state and lets the next refresh carry the
-	// result.
+	// client shows a queued state. The server marks the pull request
+	// `rechecking` and reads it again.
 	//
 	// A pull request offers it as a `rerun_checks` entry in
 	// `allowedActions`, on GitHub and Forgejo, when its CI is failing. A
@@ -26053,6 +26078,10 @@ func (c *ClientWithResponses) GetSessionWithResponse(ctx context.Context, reqEdi
 // status too) still offers it, and the checks list then has no `runId`
 // to send.
 //
+// On success the server reads again what the repository shows as
+// running or waiting, marking those pull requests `rechecking`, or
+// the whole repository when it shows nothing running.
+//
 // It is never queued for a rate-limit reset. After the reset the run may
 // be a different one, started by a newer push, and a cancel can't be
 // undone. A rate limit arrives as a 429 and the person decides again.
@@ -26094,6 +26123,10 @@ func (c *ClientWithResponses) CancelWorkflowRunWithBodyWithResponse(ctx context.
 // only running check is an external one (on Forgejo, a pending commit
 // status too) still offers it, and the checks list then has no `runId`
 // to send.
+//
+// On success the server reads again what the repository shows as
+// running or waiting, marking those pull requests `rechecking`, or
+// the whole repository when it shows nothing running.
 //
 // It is never queued for a rate-limit reset. After the reset the run may
 // be a different one, started by a newer push, and a cancel can't be
@@ -28166,8 +28199,8 @@ func (c *ClientWithResponses) CancelPullRequestRenovateRebaseWithResponse(ctx co
 // after the close. Both are a 409 with a plain-words `message` that
 // says what to do next.
 //
-// On success the pull request is listed on the board again from the
-// next refresh.
+// On success the server reads the repository again, which lists the
+// pull request on the board.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -28197,8 +28230,8 @@ func (c *ClientWithResponses) ReopenPullRequestWithBodyWithResponse(ctx context.
 // after the close. Both are a 409 with a plain-words `message` that
 // says what to do next.
 //
-// On success the pull request is listed on the board again from the
-// next refresh.
+// On success the server reads the repository again, which lists the
+// pull request on the board.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -28216,8 +28249,8 @@ func (c *ClientWithResponses) ReopenPullRequestWithResponse(ctx context.Context,
 // Asks the forge to rerun the failed jobs of the Actions workflow
 // runs on the pull request's head commit, and nothing that passed. It
 // answers once the forge has queued them, not when they finish, so a
-// client shows a queued state and lets the next refresh carry the
-// result.
+// client shows a queued state. The server marks the pull request
+// `rechecking` and reads it again.
 //
 // A pull request offers it as a `rerun_checks` entry in
 // `allowedActions`, on GitHub and Forgejo, when its CI is failing. A
@@ -28276,8 +28309,8 @@ func (c *ClientWithResponses) RerunPullRequestChecksWithBodyWithResponse(ctx con
 // Asks the forge to rerun the failed jobs of the Actions workflow
 // runs on the pull request's head commit, and nothing that passed. It
 // answers once the forge has queued them, not when they finish, so a
-// client shows a queued state and lets the next refresh carry the
-// result.
+// client shows a queued state. The server marks the pull request
+// `rechecking` and reads it again.
 //
 // A pull request offers it as a `rerun_checks` entry in
 // `allowedActions`, on GitHub and Forgejo, when its CI is failing. A
