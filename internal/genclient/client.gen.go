@@ -5454,17 +5454,15 @@ type SessionUser struct {
 	Username    string `json:"username"`
 }
 
-// SettingsRequest Replaces the signed-in user's saved GitHub/Forgejo configuration.
-// A blank `githubToken` or `forgejoToken` keeps whatever token is
-// already saved for that forge rather than clearing it — this is
-// the only way to update the username fields without having to
-// resubmit a token you don't want to re-paste. An omitted
-// `renovateAuthors` keeps the saved list too. A user can have several
-// GitHub App installations saved, and a client may not have read the
-// latest list, so a save says what it changes:
-// previousGithubAppInstallationId is the ID the client last saw saved,
-// and githubAppInstallationId the one it wants in its place. When the
-// two are equal, an omitted one counting as 0, no installation changes.
+// SettingsRequest Changes the signed-in user's saved GitHub/Forgejo configuration. A
+// property left out keeps what is saved, and an empty value clears it,
+// except a blank `githubToken` or `forgejoToken`, which keeps the
+// saved token. A user can have several GitHub App installations saved,
+// and a client may not have read the latest list, so a save says what
+// it changes: previousGithubAppInstallationId is the ID the client
+// last saw saved, and githubAppInstallationId the one it wants in its
+// place. When githubAppInstallationId is omitted, or the two are equal
+// (an omitted previous one counting as 0), no installation changes.
 // When they differ, the previous one is removed, if it is still saved,
 // and no other. Then the new one, unless it is 0 or already saved,
 // enabled or suspended, is added as the first. Sending the same save
@@ -5489,21 +5487,20 @@ type SettingsRequest struct {
 	ForgejoUsername *string `json:"forgejoUsername,omitempty"`
 
 	// GithubAppInstallationId The installation wanted in place of
-	// previousGithubAppInstallationId, 0 or omitted for none. On its own
-	// 0 removes nothing. A negative or non-integer value is a 400 naming
+	// previousGithubAppInstallationId, 0 for none. Omitted changes no
+	// installation. On its own 0 removes nothing. A negative or non-integer value is a 400 naming
 	// this field, as is one that would add an installation on a server
 	// with no GitHub App configured.
 	GithubAppInstallationId *int64  `json:"githubAppInstallationId,omitempty"`
 	GithubToken             *string `json:"githubToken,omitempty"`
 	GithubUsername          *string `json:"githubUsername,omitempty"`
 
-	// HideDependencyDashboard Replaces the saved choice; omitted means false, so a form sends
-	// it on every save. See
+	// HideDependencyDashboard Replaces the saved choice; omitting the property keeps it. See
 	// SettingsResponse.hideDependencyDashboard.
 	HideDependencyDashboard *bool `json:"hideDependencyDashboard,omitempty"`
 
-	// IgnoredTitles Replaces the saved list; omitted or empty clears it. Entries are
-	// trimmed; blanks and repeats (ignoring case) are dropped. Each
+	// IgnoredTitles Replaces the saved list; an empty one clears it, and omitting the
+	// property keeps it. Entries are trimmed; blanks and repeats (ignoring case) are dropped. Each
 	// must compile as a Go RE2 regular expression: one that does not
 	// is a 400 naming `ignoredTitles` and the entry, with the reason in
 	// plain words ("ignoredTitles entry 2, "(": missing closing )"),
@@ -8890,15 +8887,25 @@ type ClientInterface interface {
 
 	// PutSettingsWithBody Save the signed-in user's forge configuration
 	//
-	// Replaces every field, with these exceptions. A blank token means
-	// "keep whatever's already saved" rather than "clear it" — the only
-	// sensible behavior for a field the browser is never shown the
-	// current value of. An omitted `renovateAuthors` keeps the saved
-	// list. The GitHub App installations change only when
-	// `githubAppInstallationId` differs from
-	// `previousGithubAppInstallationId`. Saving triggers that user's
-	// dashboard to start refreshing from the new configuration. The
-	// response holds what is saved afterwards, as a following
+	// Changes only the fields the request sends. An omitted field, or one
+	// sent as `null`, keeps what is saved; an empty string, an empty list
+	// or `false` clears it. A blank token is the exception: it keeps the
+	// saved one too, since the browser is never shown the current value.
+	// The GitHub App installations change only when
+	// `githubAppInstallationId` is sent and differs from
+	// `previousGithubAppInstallationId`.
+	//
+	// When the save changes a token, a username, `forgejoUrl` or an
+	// installation, the dashboard rebuilds its forge connections and
+	// starts refreshing from them. Any other save keeps the running
+	// connections, and open dashboard streams are told the new choices.
+	// Two saves rebuild without such a change. One comes after any rebuild
+	// that failed, whatever asked for it. The other sends a token, a
+	// username, `forgejoUrl` or `githubAppInstallationId` while a GitHub
+	// App installation is in use, so a permission accepted on GitHub is
+	// read at once.
+	//
+	// The response holds what is saved afterwards, as a following
 	// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 	// differ from the one sent.
 	//
@@ -8920,15 +8927,25 @@ type ClientInterface interface {
 
 	// PutSettings Save the signed-in user's forge configuration
 	//
-	// Replaces every field, with these exceptions. A blank token means
-	// "keep whatever's already saved" rather than "clear it" — the only
-	// sensible behavior for a field the browser is never shown the
-	// current value of. An omitted `renovateAuthors` keeps the saved
-	// list. The GitHub App installations change only when
-	// `githubAppInstallationId` differs from
-	// `previousGithubAppInstallationId`. Saving triggers that user's
-	// dashboard to start refreshing from the new configuration. The
-	// response holds what is saved afterwards, as a following
+	// Changes only the fields the request sends. An omitted field, or one
+	// sent as `null`, keeps what is saved; an empty string, an empty list
+	// or `false` clears it. A blank token is the exception: it keeps the
+	// saved one too, since the browser is never shown the current value.
+	// The GitHub App installations change only when
+	// `githubAppInstallationId` is sent and differs from
+	// `previousGithubAppInstallationId`.
+	//
+	// When the save changes a token, a username, `forgejoUrl` or an
+	// installation, the dashboard rebuilds its forge connections and
+	// starts refreshing from them. Any other save keeps the running
+	// connections, and open dashboard streams are told the new choices.
+	// Two saves rebuild without such a change. One comes after any rebuild
+	// that failed, whatever asked for it. The other sends a token, a
+	// username, `forgejoUrl` or `githubAppInstallationId` while a GitHub
+	// App installation is in use, so a permission accepted on GitHub is
+	// read at once.
+	//
+	// The response holds what is saved afterwards, as a following
 	// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 	// differ from the one sent.
 	//
@@ -9083,7 +9100,7 @@ type ClientInterface interface {
 	// SetTimezoneWithBody Save the signed-in user's own time zone
 	//
 	// A dedicated, instant save, not routed through PUT /api/v1/settings,
-	// which replaces every other field. Exists for browsers that report
+	// which doesn't take the time zone. Exists for browsers that report
 	// UTC to every page, such as Firefox with fingerprint resistance.
 	//
 	// Takes any type of body and a specified content type.
@@ -9094,7 +9111,7 @@ type ClientInterface interface {
 	// SetTimezone Save the signed-in user's own time zone
 	//
 	// A dedicated, instant save, not routed through PUT /api/v1/settings,
-	// which replaces every other field. Exists for browsers that report
+	// which doesn't take the time zone. Exists for browsers that report
 	// UTC to every page, such as Firefox with fingerprint resistance.
 	//
 	// Takes a body of the `application/json` content type.
@@ -12707,15 +12724,25 @@ func (c *Client) GetSettings(ctx context.Context, reqEditors ...RequestEditorFn)
 
 // PutSettingsWithBody Save the signed-in user's forge configuration
 //
-// Replaces every field, with these exceptions. A blank token means
-// "keep whatever's already saved" rather than "clear it" — the only
-// sensible behavior for a field the browser is never shown the
-// current value of. An omitted `renovateAuthors` keeps the saved
-// list. The GitHub App installations change only when
-// `githubAppInstallationId` differs from
-// `previousGithubAppInstallationId`. Saving triggers that user's
-// dashboard to start refreshing from the new configuration. The
-// response holds what is saved afterwards, as a following
+// Changes only the fields the request sends. An omitted field, or one
+// sent as `null`, keeps what is saved; an empty string, an empty list
+// or `false` clears it. A blank token is the exception: it keeps the
+// saved one too, since the browser is never shown the current value.
+// The GitHub App installations change only when
+// `githubAppInstallationId` is sent and differs from
+// `previousGithubAppInstallationId`.
+//
+// When the save changes a token, a username, `forgejoUrl` or an
+// installation, the dashboard rebuilds its forge connections and
+// starts refreshing from them. Any other save keeps the running
+// connections, and open dashboard streams are told the new choices.
+// Two saves rebuild without such a change. One comes after any rebuild
+// that failed, whatever asked for it. The other sends a token, a
+// username, `forgejoUrl` or `githubAppInstallationId` while a GitHub
+// App installation is in use, so a permission accepted on GitHub is
+// read at once.
+//
+// The response holds what is saved afterwards, as a following
 // `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 // differ from the one sent.
 //
@@ -12747,15 +12774,25 @@ func (c *Client) PutSettingsWithBody(ctx context.Context, contentType string, bo
 
 // PutSettings Save the signed-in user's forge configuration
 //
-// Replaces every field, with these exceptions. A blank token means
-// "keep whatever's already saved" rather than "clear it" — the only
-// sensible behavior for a field the browser is never shown the
-// current value of. An omitted `renovateAuthors` keeps the saved
-// list. The GitHub App installations change only when
-// `githubAppInstallationId` differs from
-// `previousGithubAppInstallationId`. Saving triggers that user's
-// dashboard to start refreshing from the new configuration. The
-// response holds what is saved afterwards, as a following
+// Changes only the fields the request sends. An omitted field, or one
+// sent as `null`, keeps what is saved; an empty string, an empty list
+// or `false` clears it. A blank token is the exception: it keeps the
+// saved one too, since the browser is never shown the current value.
+// The GitHub App installations change only when
+// `githubAppInstallationId` is sent and differs from
+// `previousGithubAppInstallationId`.
+//
+// When the save changes a token, a username, `forgejoUrl` or an
+// installation, the dashboard rebuilds its forge connections and
+// starts refreshing from them. Any other save keeps the running
+// connections, and open dashboard streams are told the new choices.
+// Two saves rebuild without such a change. One comes after any rebuild
+// that failed, whatever asked for it. The other sends a token, a
+// username, `forgejoUrl` or `githubAppInstallationId` while a GitHub
+// App installation is in use, so a permission accepted on GitHub is
+// read at once.
+//
+// The response holds what is saved afterwards, as a following
 // `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 // differ from the one sent.
 //
@@ -13000,7 +13037,7 @@ func (c *Client) GetTimezone(ctx context.Context, reqEditors ...RequestEditorFn)
 // SetTimezoneWithBody Save the signed-in user's own time zone
 //
 // A dedicated, instant save, not routed through PUT /api/v1/settings,
-// which replaces every other field. Exists for browsers that report
+// which doesn't take the time zone. Exists for browsers that report
 // UTC to every page, such as Firefox with fingerprint resistance.
 //
 // Takes any type of body and a specified content type.
@@ -13021,7 +13058,7 @@ func (c *Client) SetTimezoneWithBody(ctx context.Context, contentType string, bo
 // SetTimezone Save the signed-in user's own time zone
 //
 // A dedicated, instant save, not routed through PUT /api/v1/settings,
-// which replaces every other field. Exists for browsers that report
+// which doesn't take the time zone. Exists for browsers that report
 // UTC to every page, such as Firefox with fingerprint resistance.
 //
 // Takes a body of the `application/json` content type.
@@ -19528,15 +19565,25 @@ type ClientWithResponsesInterface interface {
 
 	// PutSettingsWithBodyWithResponse Save the signed-in user's forge configuration
 	//
-	// Replaces every field, with these exceptions. A blank token means
-	// "keep whatever's already saved" rather than "clear it" — the only
-	// sensible behavior for a field the browser is never shown the
-	// current value of. An omitted `renovateAuthors` keeps the saved
-	// list. The GitHub App installations change only when
-	// `githubAppInstallationId` differs from
-	// `previousGithubAppInstallationId`. Saving triggers that user's
-	// dashboard to start refreshing from the new configuration. The
-	// response holds what is saved afterwards, as a following
+	// Changes only the fields the request sends. An omitted field, or one
+	// sent as `null`, keeps what is saved; an empty string, an empty list
+	// or `false` clears it. A blank token is the exception: it keeps the
+	// saved one too, since the browser is never shown the current value.
+	// The GitHub App installations change only when
+	// `githubAppInstallationId` is sent and differs from
+	// `previousGithubAppInstallationId`.
+	//
+	// When the save changes a token, a username, `forgejoUrl` or an
+	// installation, the dashboard rebuilds its forge connections and
+	// starts refreshing from them. Any other save keeps the running
+	// connections, and open dashboard streams are told the new choices.
+	// Two saves rebuild without such a change. One comes after any rebuild
+	// that failed, whatever asked for it. The other sends a token, a
+	// username, `forgejoUrl` or `githubAppInstallationId` while a GitHub
+	// App installation is in use, so a permission accepted on GitHub is
+	// read at once.
+	//
+	// The response holds what is saved afterwards, as a following
 	// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 	// differ from the one sent.
 	//
@@ -19558,15 +19605,25 @@ type ClientWithResponsesInterface interface {
 
 	// PutSettingsWithResponse Save the signed-in user's forge configuration
 	//
-	// Replaces every field, with these exceptions. A blank token means
-	// "keep whatever's already saved" rather than "clear it" — the only
-	// sensible behavior for a field the browser is never shown the
-	// current value of. An omitted `renovateAuthors` keeps the saved
-	// list. The GitHub App installations change only when
-	// `githubAppInstallationId` differs from
-	// `previousGithubAppInstallationId`. Saving triggers that user's
-	// dashboard to start refreshing from the new configuration. The
-	// response holds what is saved afterwards, as a following
+	// Changes only the fields the request sends. An omitted field, or one
+	// sent as `null`, keeps what is saved; an empty string, an empty list
+	// or `false` clears it. A blank token is the exception: it keeps the
+	// saved one too, since the browser is never shown the current value.
+	// The GitHub App installations change only when
+	// `githubAppInstallationId` is sent and differs from
+	// `previousGithubAppInstallationId`.
+	//
+	// When the save changes a token, a username, `forgejoUrl` or an
+	// installation, the dashboard rebuilds its forge connections and
+	// starts refreshing from them. Any other save keeps the running
+	// connections, and open dashboard streams are told the new choices.
+	// Two saves rebuild without such a change. One comes after any rebuild
+	// that failed, whatever asked for it. The other sends a token, a
+	// username, `forgejoUrl` or `githubAppInstallationId` while a GitHub
+	// App installation is in use, so a permission accepted on GitHub is
+	// read at once.
+	//
+	// The response holds what is saved afterwards, as a following
 	// `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 	// differ from the one sent.
 	//
@@ -19729,7 +19786,7 @@ type ClientWithResponsesInterface interface {
 	// SetTimezoneWithBodyWithResponse Save the signed-in user's own time zone
 	//
 	// A dedicated, instant save, not routed through PUT /api/v1/settings,
-	// which replaces every other field. Exists for browsers that report
+	// which doesn't take the time zone. Exists for browsers that report
 	// UTC to every page, such as Firefox with fingerprint resistance.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -19740,7 +19797,7 @@ type ClientWithResponsesInterface interface {
 	// SetTimezoneWithResponse Save the signed-in user's own time zone
 	//
 	// A dedicated, instant save, not routed through PUT /api/v1/settings,
-	// which replaces every other field. Exists for browsers that report
+	// which doesn't take the time zone. Exists for browsers that report
 	// UTC to every page, such as Firefox with fingerprint resistance.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -28288,15 +28345,25 @@ func (c *ClientWithResponses) GetSettingsWithResponse(ctx context.Context, reqEd
 
 // PutSettingsWithBodyWithResponse Save the signed-in user's forge configuration
 //
-// Replaces every field, with these exceptions. A blank token means
-// "keep whatever's already saved" rather than "clear it" — the only
-// sensible behavior for a field the browser is never shown the
-// current value of. An omitted `renovateAuthors` keeps the saved
-// list. The GitHub App installations change only when
-// `githubAppInstallationId` differs from
-// `previousGithubAppInstallationId`. Saving triggers that user's
-// dashboard to start refreshing from the new configuration. The
-// response holds what is saved afterwards, as a following
+// Changes only the fields the request sends. An omitted field, or one
+// sent as `null`, keeps what is saved; an empty string, an empty list
+// or `false` clears it. A blank token is the exception: it keeps the
+// saved one too, since the browser is never shown the current value.
+// The GitHub App installations change only when
+// `githubAppInstallationId` is sent and differs from
+// `previousGithubAppInstallationId`.
+//
+// When the save changes a token, a username, `forgejoUrl` or an
+// installation, the dashboard rebuilds its forge connections and
+// starts refreshing from them. Any other save keeps the running
+// connections, and open dashboard streams are told the new choices.
+// Two saves rebuild without such a change. One comes after any rebuild
+// that failed, whatever asked for it. The other sends a token, a
+// username, `forgejoUrl` or `githubAppInstallationId` while a GitHub
+// App installation is in use, so a permission accepted on GitHub is
+// read at once.
+//
+// The response holds what is saved afterwards, as a following
 // `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 // differ from the one sent.
 //
@@ -28324,15 +28391,25 @@ func (c *ClientWithResponses) PutSettingsWithBodyWithResponse(ctx context.Contex
 
 // PutSettingsWithResponse Save the signed-in user's forge configuration
 //
-// Replaces every field, with these exceptions. A blank token means
-// "keep whatever's already saved" rather than "clear it" — the only
-// sensible behavior for a field the browser is never shown the
-// current value of. An omitted `renovateAuthors` keeps the saved
-// list. The GitHub App installations change only when
-// `githubAppInstallationId` differs from
-// `previousGithubAppInstallationId`. Saving triggers that user's
-// dashboard to start refreshing from the new configuration. The
-// response holds what is saved afterwards, as a following
+// Changes only the fields the request sends. An omitted field, or one
+// sent as `null`, keeps what is saved; an empty string, an empty list
+// or `false` clears it. A blank token is the exception: it keeps the
+// saved one too, since the browser is never shown the current value.
+// The GitHub App installations change only when
+// `githubAppInstallationId` is sent and differs from
+// `previousGithubAppInstallationId`.
+//
+// When the save changes a token, a username, `forgejoUrl` or an
+// installation, the dashboard rebuilds its forge connections and
+// starts refreshing from them. Any other save keeps the running
+// connections, and open dashboard streams are told the new choices.
+// Two saves rebuild without such a change. One comes after any rebuild
+// that failed, whatever asked for it. The other sends a token, a
+// username, `forgejoUrl` or `githubAppInstallationId` while a GitHub
+// App installation is in use, so a permission accepted on GitHub is
+// read at once.
+//
+// The response holds what is saved afterwards, as a following
 // `GET /api/v1/settings` reports it, so `githubAppInstallationId` can
 // differ from the one sent.
 //
@@ -28549,7 +28626,7 @@ func (c *ClientWithResponses) GetTimezoneWithResponse(ctx context.Context, reqEd
 // SetTimezoneWithBodyWithResponse Save the signed-in user's own time zone
 //
 // A dedicated, instant save, not routed through PUT /api/v1/settings,
-// which replaces every other field. Exists for browsers that report
+// which doesn't take the time zone. Exists for browsers that report
 // UTC to every page, such as Firefox with fingerprint resistance.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -28566,7 +28643,7 @@ func (c *ClientWithResponses) SetTimezoneWithBodyWithResponse(ctx context.Contex
 // SetTimezoneWithResponse Save the signed-in user's own time zone
 //
 // A dedicated, instant save, not routed through PUT /api/v1/settings,
-// which replaces every other field. Exists for browsers that report
+// which doesn't take the time zone. Exists for browsers that report
 // UTC to every page, such as Firefox with fingerprint resistance.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
