@@ -7640,7 +7640,9 @@ type ClientInterface interface {
 	// a comment" calls this first and Close second, so when the second call
 	// fails the page knows the comment is already there and offers only the
 	// close again. On GitHub, with the App as the credential and a personal
-	// token saved beside it, the comment is posted as that person.
+	// token saved beside it, the comment is posted as that person. With no
+	// token saved, a `body` starting with `@dependabot ` is posted as the
+	// linked GitHub account, and any other comment as the App.
 	//
 	// A refusal is an `ActionError`, classified as for Close.
 	//
@@ -7662,7 +7664,9 @@ type ClientInterface interface {
 	// a comment" calls this first and Close second, so when the second call
 	// fails the page knows the comment is already there and offers only the
 	// close again. On GitHub, with the App as the credential and a personal
-	// token saved beside it, the comment is posted as that person.
+	// token saved beside it, the comment is posted as that person. With no
+	// token saved, a `body` starting with `@dependabot ` is posted as the
+	// linked GitHub account, and any other comment as the App.
 	//
 	// A refusal is an `ActionError`, classified as for Close.
 	//
@@ -10921,7 +10925,9 @@ func (c *Client) CloseIssue(ctx context.Context, body CloseIssueJSONRequestBody,
 // a comment" calls this first and Close second, so when the second call
 // fails the page knows the comment is already there and offers only the
 // close again. On GitHub, with the App as the credential and a personal
-// token saved beside it, the comment is posted as that person.
+// token saved beside it, the comment is posted as that person. With no
+// token saved, a `body` starting with `@dependabot ` is posted as the
+// linked GitHub account, and any other comment as the App.
 //
 // A refusal is an `ActionError`, classified as for Close.
 //
@@ -10953,7 +10959,9 @@ func (c *Client) CommentOnIssueWithBody(ctx context.Context, contentType string,
 // a comment" calls this first and Close second, so when the second call
 // fails the page knows the comment is already there and offers only the
 // close again. On GitHub, with the App as the credential and a personal
-// token saved beside it, the comment is posted as that person.
+// token saved beside it, the comment is posted as that person. With no
+// token saved, a `body` starting with `@dependabot ` is posted as the
+// linked GitHub account, and any other comment as the App.
 //
 // A refusal is an `ActionError`, classified as for Close.
 //
@@ -18328,7 +18336,9 @@ type ClientWithResponsesInterface interface {
 	// a comment" calls this first and Close second, so when the second call
 	// fails the page knows the comment is already there and offers only the
 	// close again. On GitHub, with the App as the credential and a personal
-	// token saved beside it, the comment is posted as that person.
+	// token saved beside it, the comment is posted as that person. With no
+	// token saved, a `body` starting with `@dependabot ` is posted as the
+	// linked GitHub account, and any other comment as the App.
 	//
 	// A refusal is an `ActionError`, classified as for Close.
 	//
@@ -18350,7 +18360,9 @@ type ClientWithResponsesInterface interface {
 	// a comment" calls this first and Close second, so when the second call
 	// fails the page knows the comment is already there and offers only the
 	// close again. On GitHub, with the App as the credential and a personal
-	// token saved beside it, the comment is posted as that person.
+	// token saved beside it, the comment is posted as that person. With no
+	// token saved, a `body` starting with `@dependabot ` is posted as the
+	// linked GitHub account, and any other comment as the App.
 	//
 	// A refusal is an `ActionError`, classified as for Close.
 	//
@@ -26780,7 +26792,9 @@ func (c *ClientWithResponses) CloseIssueWithResponse(ctx context.Context, body C
 // a comment" calls this first and Close second, so when the second call
 // fails the page knows the comment is already there and offers only the
 // close again. On GitHub, with the App as the credential and a personal
-// token saved beside it, the comment is posted as that person.
+// token saved beside it, the comment is posted as that person. With no
+// token saved, a `body` starting with `@dependabot ` is posted as the
+// linked GitHub account, and any other comment as the App.
 //
 // A refusal is an `ActionError`, classified as for Close.
 //
@@ -26808,7 +26822,9 @@ func (c *ClientWithResponses) CommentOnIssueWithBodyWithResponse(ctx context.Con
 // a comment" calls this first and Close second, so when the second call
 // fails the page knows the comment is already there and offers only the
 // close again. On GitHub, with the App as the credential and a personal
-// token saved beside it, the comment is posted as that person.
+// token saved beside it, the comment is posted as that person. With no
+// token saved, a `body` starting with `@dependabot ` is posted as the
+// linked GitHub account, and any other comment as the App.
 //
 // A refusal is an `ActionError`, classified as for Close.
 //
