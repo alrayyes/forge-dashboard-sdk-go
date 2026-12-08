@@ -5331,6 +5331,10 @@ type RepoStatus struct {
 	// server that sends no `internal` field. Forgejo always answers, so
 	// only a GitHub repository whose listing carried no visibility has
 	// none: absent, and a client must not read absence as `public`.
+	// Once the server has seen GitHub's deliveries agree with its reads
+	// often enough, one that makes a repository private changes this at
+	// once, told in a `board` event. One that makes it public waits for
+	// a read.
 	//
 	//
 	// Examples: private
@@ -5395,6 +5399,10 @@ type RepoStatus struct {
 // server that sends no `internal` field. Forgejo always answers, so
 // only a GitHub repository whose listing carried no visibility has
 // none: absent, and a client must not read absence as `public`.
+// Once the server has seen GitHub's deliveries agree with its reads
+// often enough, one that makes a repository private changes this at
+// once, told in a `board` event. One that makes it public waits for
+// a read.
 //
 // Examples: private
 type RepoStatusVisibility string
@@ -7566,6 +7574,8 @@ type ClientInterface interface {
 	// `cdn.libravatar.org`. They are fetched over https only, by exact name,
 	// with no token and only at a public address, and a redirect off that list
 	// is refused. Without `kind=avatar` they answer 403 like any other host.
+	// An avatar link on an allowed host that redirects to one of the four is
+	// followed there under the same rules.
 	//
 	// The body must be a PNG, JPEG, GIF or WebP by its own bytes, not by the
 	// host's `Content-Type`, and at most 8 MiB (512 KiB with `kind=avatar`).
@@ -10821,6 +10831,8 @@ func (c *Client) WatchDashboardStreamChecks(ctx context.Context, body WatchDashb
 // `cdn.libravatar.org`. They are fetched over https only, by exact name,
 // with no token and only at a public address, and a redirect off that list
 // is refused. Without `kind=avatar` they answer 403 like any other host.
+// An avatar link on an allowed host that redirects to one of the four is
+// followed there under the same rules.
 //
 // The body must be a PNG, JPEG, GIF or WebP by its own bytes, not by the
 // host's `Content-Type`, and at most 8 MiB (512 KiB with `kind=avatar`).
@@ -18260,6 +18272,8 @@ type ClientWithResponsesInterface interface {
 	// `cdn.libravatar.org`. They are fetched over https only, by exact name,
 	// with no token and only at a public address, and a redirect off that list
 	// is refused. Without `kind=avatar` they answer 403 like any other host.
+	// An avatar link on an allowed host that redirects to one of the four is
+	// followed there under the same rules.
 	//
 	// The body must be a PNG, JPEG, GIF or WebP by its own bytes, not by the
 	// host's `Content-Type`, and at most 8 MiB (512 KiB with `kind=avatar`).
@@ -26698,6 +26712,8 @@ func (c *ClientWithResponses) WatchDashboardStreamChecksWithResponse(ctx context
 // `cdn.libravatar.org`. They are fetched over https only, by exact name,
 // with no token and only at a public address, and a redirect off that list
 // is refused. Without `kind=avatar` they answer 403 like any other host.
+// An avatar link on an allowed host that redirects to one of the four is
+// followed there under the same rules.
 //
 // The body must be a PNG, JPEG, GIF or WebP by its own bytes, not by the
 // host's `Content-Type`, and at most 8 MiB (512 KiB with `kind=avatar`).
