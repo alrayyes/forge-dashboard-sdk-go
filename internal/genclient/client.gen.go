@@ -1563,6 +1563,43 @@ type ActionError struct {
 	UpstreamStatus *int `json:"upstreamStatus,omitempty"`
 }
 
+// ActionLock Which of the forge's actions can't run when this response is built,
+// and why. Omitted when none are locked. It comes from the same rule as
+// each pull request's `allowedActions`, so a client locks by this and
+// not by `reachable`, which only says whether the last refresh
+// succeeded.
+//
+// A refresh refused as `rate_limited` that reports its budgets locks
+// only what the spent ones block, and the rows stay marked as an earlier
+// answer by `staleSince`. A forge that did not answer, or refused
+// without reporting a budget, locks everything.
+//
+// This is the forge as a whole. After a refresh that failed for an
+// unknown reason it stays `all`, while a pull request in a repository
+// read since (no `staleSince`) is not locked in its `allowedActions`.
+//
+// It is per entry in `forges`, which is one per host. A pull request
+// names only its forge kind, so an action in `allowedActions` is locked
+// only when every host of the kind locks it.
+type ActionLock struct {
+	// Actions The locked actions, named as `AllowedAction.action`. It lists
+	// every action the lock covers, whether or not any pull request
+	// offers it now.
+	Actions []string `json:"actions"`
+
+	// Code `rate_limited` when a spent budget is the reason,
+	// `forge_unreachable` when the forge can't be asked.
+	Code string `json:"code"`
+
+	// ResetsAt Only with `rate_limited`: the first reset among the spent budgets,
+	// when something unlocks.
+	ResetsAt *time.Time `json:"resetsAt,omitempty"`
+
+	// Scope `all` locks every action, `rest` the actions that spend the REST
+	// budget, `graphql` those that spend the GraphQL budget.
+	Scope string `json:"scope"`
+}
+
 // Advisories The open dependency advisories on a repository's default branch, read
 // from GitHub's Dependabot alerts, or for a Forgejo repository from the
 // packages in its lockfiles matched against OSV, when the operator has
@@ -1803,6 +1840,9 @@ type AllowedAction struct {
 		// isn't known yet (its version unread) sets neither: the action
 		// stays open and the forge's own refusal answers a click. An action
 		// already blocked for its own reason keeps that reason.
+		//
+		// `rate_limited` is on an action that spends a budget which is
+		// used up (see `ForgeHealth.actionLock`).
 		Code string `json:"code"`
 
 		// Message Plain words, safe to show a person.
@@ -3024,6 +3064,26 @@ type ForgeFailureRequest string
 
 // ForgeHealth defines model for ForgeHealth.
 type ForgeHealth struct {
+	// ActionLock Which of the forge's actions can't run when this response is built,
+	// and why. Omitted when none are locked. It comes from the same rule as
+	// each pull request's `allowedActions`, so a client locks by this and
+	// not by `reachable`, which only says whether the last refresh
+	// succeeded.
+	//
+	// A refresh refused as `rate_limited` that reports its budgets locks
+	// only what the spent ones block, and the rows stay marked as an earlier
+	// answer by `staleSince`. A forge that did not answer, or refused
+	// without reporting a budget, locks everything.
+	//
+	// This is the forge as a whole. After a refresh that failed for an
+	// unknown reason it stays `all`, while a pull request in a repository
+	// read since (no `staleSince`) is not locked in its `allowedActions`.
+	//
+	// It is per entry in `forges`, which is one per host. A pull request
+	// names only its forge kind, so an action in `allowedActions` is locked
+	// only when every host of the kind locks it.
+	ActionLock *ActionLock `json:"actionLock,omitempty"`
+
 	// Blocks What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no personal access token saved), with the same `message` as the block on a pull request's `dependabot_rebase` and `dependabot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none.
 	Blocks *[]struct {
 		// Code The same codes as `AllowedAction.blocked.code`. A client
@@ -3973,9 +4033,12 @@ type MainBranch struct {
 	// Absent for a repository with no check.
 	Runs *[]MainBranchRun `json:"runs,omitempty"`
 
-	// StaleSince Set when this row is the last known one because its forge couldn't
-	// be read or its rate limit is spent: the time it was last fetched.
-	// Null otherwise. A client offers no write on a stale row.
+	// StaleSince Set when this row is the last known one because its forge, its
+	// installation or its repository couldn't be read, or the rate limit
+	// is spent: the time it was last fetched. Null otherwise. The forge's
+	// `actionLock` covers the forge as a whole. A row can be stale while
+	// `actionLock` is absent, such as when one installation failed, so its
+	// absence is not permission to write to a stale row's repository.
 	StaleSince *time.Time `json:"staleSince"`
 
 	// Status The result of the latest pipeline on a default branch's newest
