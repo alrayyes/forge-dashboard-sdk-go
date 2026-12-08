@@ -4097,6 +4097,14 @@ type MainBranch struct {
 	// refresh does not make.
 	LatestRelease *MainBranchRelease `json:"latestRelease"`
 
+	// Rechecking True while `status` and `checks` were read before a check delivery
+	// the server trusts said they moved, and the branch is being read
+	// again. Those values are not guessed from the delivery; a client
+	// shouldn't present them as final. A fact only; the client decides
+	// how to say it. Left out when false, and ends when the read arrives
+	// or five minutes after the first delivery.
+	Rechecking *bool `json:"rechecking,omitempty"`
+
 	// RunUrl Where to see the run on the forge: the failed job's page for a
 	// failed pipeline, else the run's, else the commit's. Falls back to
 	// the repository's `url`.
@@ -6337,7 +6345,7 @@ type WebhookFactComparison struct {
 	DifferedFields []WebhookFactFieldDifference `json:"differedFields"`
 	Forge          Forge                        `json:"forge"`
 
-	// Kind The kind of fact. Open-ended, so a new kind is not a breaking change; today `check`, `push`, `review`, `comment`, `issueComment`, `release`, `releaseRemoved`, `advisory`, `branchRule`, `visibility`, `pullRequestClosed`, `pullRequestMerged`, `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`, `issueClosed`, `issueReopened`, `issueLabels` and `issueTitle`.
+	// Kind The kind of fact. Open-ended, so a new kind is not a breaking change; today `check`, `push`, `review`, `comment`, `issueComment`, `release`, `releaseRemoved`, `advisory`, `branchRule`, `visibility`, `archived`, `pullRequestClosed`, `pullRequestMerged`, `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`, `issueClosed`, `issueReopened`, `issueLabels` and `issueTitle`.
 	Kind string `json:"kind"`
 }
 
