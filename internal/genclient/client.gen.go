@@ -909,6 +909,51 @@ func (e MainBranchStatus) Valid() bool {
 	}
 }
 
+// Defines values for MergeStackJobPhase.
+const (
+	Merging     MergeStackJobPhase = "merging"
+	Retargeting MergeStackJobPhase = "retargeting"
+)
+
+// Valid indicates whether the value is a known member of the MergeStackJobPhase enum.
+func (e MergeStackJobPhase) Valid() bool {
+	switch e {
+	case Merging:
+		return true
+	case Retargeting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MergeStackJobStatus.
+const (
+	MergeStackJobStatusDone    MergeStackJobStatus = "done"
+	MergeStackJobStatusFailed  MergeStackJobStatus = "failed"
+	MergeStackJobStatusQueued  MergeStackJobStatus = "queued"
+	MergeStackJobStatusRefused MergeStackJobStatus = "refused"
+	MergeStackJobStatusRunning MergeStackJobStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the MergeStackJobStatus enum.
+func (e MergeStackJobStatus) Valid() bool {
+	switch e {
+	case MergeStackJobStatusDone:
+		return true
+	case MergeStackJobStatusFailed:
+		return true
+	case MergeStackJobStatusQueued:
+		return true
+	case MergeStackJobStatusRefused:
+		return true
+	case MergeStackJobStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MergeStatus.
 const (
 	MergeStatusBlocked     MergeStatus = "blocked"
@@ -4328,6 +4373,68 @@ type MentionedIssue struct {
 	Url string `json:"url"`
 }
 
+// MergeStackJob A stack being merged in order.
+type MergeStackJob struct {
+	// Base The branch the bottom member targets, and the one each child is pointed at once its parent merges.
+	Base string `json:"base"`
+
+	// Code Why the job stopped or waits, from the `ActionError.code` set. A
+	// client treats a code it doesn't know like `unknown`.
+	Code      *string   `json:"code,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// FinishedAt Set once the status is final.
+	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+	Forge      Forge      `json:"forge"`
+	FullName   string     `json:"fullName"`
+
+	// Id Opaque. What GET /api/v1/merge-stack-jobs/{id} takes.
+	Id string `json:"id"`
+
+	// Members The pull request numbers, bottom first. Fixed when the job starts.
+	Members []int `json:"members"`
+
+	// Merged How many members have merged.
+	Merged int `json:"merged"`
+
+	// Message Plain words naming the member and the reason.
+	Message *string `json:"message,omitempty"`
+
+	// Phase What a running job is doing at its current member.
+	Phase *MergeStackJobPhase `json:"phase,omitempty"`
+
+	// RetryAt When a job backing off (rate limit, forge down) next asks the forge.
+	RetryAt *time.Time `json:"retryAt,omitempty"`
+
+	// Status `queued` and `running` are live. `done` merged every member.
+	// `refused` changed nothing because the stack isn't one the job
+	// merges. `failed` stopped at a member for a reason a person has
+	// to act on; `code` and `message` say which.
+	Status    MergeStackJobStatus `json:"status"`
+	UpdatedAt time.Time           `json:"updatedAt"`
+}
+
+// MergeStackJobPhase What a running job is doing at its current member.
+type MergeStackJobPhase string
+
+// MergeStackJobStatus `queued` and `running` are live. `done` merged every member.
+// `refused` changed nothing because the stack isn't one the job
+// merges. `failed` stopped at a member for a reason a person has
+// to act on; `code` and `message` say which.
+type MergeStackJobStatus string
+
+// MergeStackJobRequest Which stack to merge.
+type MergeStackJobRequest struct {
+	Forge Forge `json:"forge"`
+
+	// FullName "owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.
+	FullName string `json:"fullName"`
+
+	// Members The pull request numbers, bottom first. Exactly
+	// `PullRequest.stack.members` of any one of them.
+	Members []int `json:"members"`
+}
+
 // MergeStatus A pull request's mergeable/blocked state, as coarse as every forge
 // this service talks to can agree on. "blocked" covers anything
 // stopping a merge that isn't confirmed to be a real conflict —
@@ -6680,6 +6787,11 @@ type ListAdvisoriesParams struct {
 	Refresh *bool `form:"refresh,omitempty" json:"refresh,omitempty"`
 }
 
+// StartMergeStackJob409JSONResponseBody defines parameters for StartMergeStackJob.
+type StartMergeStackJob409JSONResponseBody struct {
+	union json.RawMessage
+}
+
 // GetPullRequestDetailsParams defines parameters for GetPullRequestDetails.
 type GetPullRequestDetailsParams struct {
 	Forge Forge `form:"forge" json:"forge"`
@@ -6771,6 +6883,9 @@ type ReopenIssueJSONRequestBody = IssueActionRequest
 // RerunMainBranchChecksJSONRequestBody defines body for RerunMainBranchChecks for application/json ContentType.
 type RerunMainBranchChecksJSONRequestBody = MainBranchRerunRequest
 
+// StartMergeStackJobJSONRequestBody defines body for StartMergeStackJob for application/json ContentType.
+type StartMergeStackJobJSONRequestBody = MergeStackJobRequest
+
 // ReportDashboardPresenceJSONRequestBody defines body for ReportDashboardPresence for application/json ContentType.
 type ReportDashboardPresenceJSONRequestBody = PresenceReport
 
@@ -6860,6 +6975,68 @@ type ReceiveForgejoWebhookJSONRequestBody = ReceiveForgejoWebhookJSONBody
 
 // ReceiveGitHubWebhookJSONRequestBody defines body for ReceiveGitHubWebhook for application/json ContentType.
 type ReceiveGitHubWebhookJSONRequestBody = ReceiveGitHubWebhookJSONBody
+
+// AsActionError returns the union data inside the StartMergeStackJob409JSONResponseBody as a ActionError
+func (t StartMergeStackJob409JSONResponseBody) AsActionError() (ActionError, error) {
+	var body ActionError
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromActionError overwrites any union data inside the StartMergeStackJob409JSONResponseBody as the provided ActionError
+func (t *StartMergeStackJob409JSONResponseBody) FromActionError(v ActionError) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeActionError performs a merge with any union data inside the StartMergeStackJob409JSONResponseBody, using the provided ActionError
+func (t *StartMergeStackJob409JSONResponseBody) MergeActionError(v ActionError) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsError returns the union data inside the StartMergeStackJob409JSONResponseBody as a Error
+func (t StartMergeStackJob409JSONResponseBody) AsError() (Error, error) {
+	var body Error
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromError overwrites any union data inside the StartMergeStackJob409JSONResponseBody as the provided Error
+func (t *StartMergeStackJob409JSONResponseBody) FromError(v Error) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeError performs a merge with any union data inside the StartMergeStackJob409JSONResponseBody, using the provided Error
+func (t *StartMergeStackJob409JSONResponseBody) MergeError(v Error) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t StartMergeStackJob409JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *StartMergeStackJob409JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -8269,6 +8446,56 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/main-branches/rerun-checks (the `RerunMainBranchChecks` operationId).
 	RerunMainBranchChecks(ctx context.Context, body RerunMainBranchChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartMergeStackJobWithBody Merge a stack of pull requests, bottom first
+	//
+	// Stores a job and answers at once; the server then merges the members
+	// one at a time, bottom first, and after each merge points the next
+	// member at the base branch. It waits for a member's checks, and stops
+	// and says where when one fails, conflicts or is refused by the forge.
+	// Read its progress with `GET /api/v1/merge-stack-jobs/{id}`.
+	//
+	// `members` must be the whole of one stack as the board shows it
+	// (`PullRequest.stack.members`), bottom first. A child with auto-merge
+	// armed is refused with 409 `not_mergeable` and nothing is stored, where
+	// the board knows it (`autoMergeEnabled` is set). Where it doesn't, the
+	// job's own check before it merges that child is the backstop and ends
+	// the job as `refused`. The job never turns auto-merge off. A stack with
+	// a live job answers 409 too, and a forge the dashboard doesn't know 400.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/merge-stack-jobs (the `StartMergeStackJob` operationId).
+	StartMergeStackJobWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartMergeStackJob Merge a stack of pull requests, bottom first
+	//
+	// Stores a job and answers at once; the server then merges the members
+	// one at a time, bottom first, and after each merge points the next
+	// member at the base branch. It waits for a member's checks, and stops
+	// and says where when one fails, conflicts or is refused by the forge.
+	// Read its progress with `GET /api/v1/merge-stack-jobs/{id}`.
+	//
+	// `members` must be the whole of one stack as the board shows it
+	// (`PullRequest.stack.members`), bottom first. A child with auto-merge
+	// armed is refused with 409 `not_mergeable` and nothing is stored, where
+	// the board knows it (`autoMergeEnabled` is set). Where it doesn't, the
+	// job's own check before it merges that child is the backstop and ends
+	// the job as `refused`. The job never turns auto-merge off. A stack with
+	// a live job answers 409 too, and a forge the dashboard doesn't know 400.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/merge-stack-jobs (the `StartMergeStackJob` operationId).
+	StartMergeStackJob(ctx context.Context, body StartMergeStackJobJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMergeStackJob Read a merge-stack job
+	//
+	// Where the job stands: how many members have merged, what it is doing
+	// now, and once it stops, why. A finished job is kept for 24 hours.
+	//
+	// Corresponds with GET /api/v1/merge-stack-jobs/{id} (the `GetMergeStackJob` operationId).
+	GetMergeStackJob(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReportDashboardPresenceWithBody Say whether a browser tab of the dashboard is being looked at
 	//
@@ -11718,6 +11945,86 @@ func (c *Client) RerunMainBranchChecksWithBody(ctx context.Context, contentType 
 // Corresponds with POST /api/v1/main-branches/rerun-checks (the `RerunMainBranchChecks` operationId).
 func (c *Client) RerunMainBranchChecks(ctx context.Context, body RerunMainBranchChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRerunMainBranchChecksRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartMergeStackJobWithBody Merge a stack of pull requests, bottom first
+//
+// Stores a job and answers at once; the server then merges the members
+// one at a time, bottom first, and after each merge points the next
+// member at the base branch. It waits for a member's checks, and stops
+// and says where when one fails, conflicts or is refused by the forge.
+// Read its progress with `GET /api/v1/merge-stack-jobs/{id}`.
+//
+// `members` must be the whole of one stack as the board shows it
+// (`PullRequest.stack.members`), bottom first. A child with auto-merge
+// armed is refused with 409 `not_mergeable` and nothing is stored, where
+// the board knows it (`autoMergeEnabled` is set). Where it doesn't, the
+// job's own check before it merges that child is the backstop and ends
+// the job as `refused`. The job never turns auto-merge off. A stack with
+// a live job answers 409 too, and a forge the dashboard doesn't know 400.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/merge-stack-jobs (the `StartMergeStackJob` operationId).
+func (c *Client) StartMergeStackJobWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartMergeStackJobRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartMergeStackJob Merge a stack of pull requests, bottom first
+//
+// Stores a job and answers at once; the server then merges the members
+// one at a time, bottom first, and after each merge points the next
+// member at the base branch. It waits for a member's checks, and stops
+// and says where when one fails, conflicts or is refused by the forge.
+// Read its progress with `GET /api/v1/merge-stack-jobs/{id}`.
+//
+// `members` must be the whole of one stack as the board shows it
+// (`PullRequest.stack.members`), bottom first. A child with auto-merge
+// armed is refused with 409 `not_mergeable` and nothing is stored, where
+// the board knows it (`autoMergeEnabled` is set). Where it doesn't, the
+// job's own check before it merges that child is the backstop and ends
+// the job as `refused`. The job never turns auto-merge off. A stack with
+// a live job answers 409 too, and a forge the dashboard doesn't know 400.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/merge-stack-jobs (the `StartMergeStackJob` operationId).
+func (c *Client) StartMergeStackJob(ctx context.Context, body StartMergeStackJobJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartMergeStackJobRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMergeStackJob Read a merge-stack job
+//
+// Where the job stands: how many members have merged, what it is doing
+// now, and once it stops, why. A finished job is kept for 24 hours.
+//
+// Corresponds with GET /api/v1/merge-stack-jobs/{id} (the `GetMergeStackJob` operationId).
+func (c *Client) GetMergeStackJob(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMergeStackJobRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -15952,6 +16259,80 @@ func NewRerunMainBranchChecksRequestWithBody(server string, contentType string, 
 	return req, nil
 }
 
+// NewStartMergeStackJobRequest calls the generic StartMergeStackJob builder with application/json body
+func NewStartMergeStackJobRequest(server string, body StartMergeStackJobJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartMergeStackJobRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewStartMergeStackJobRequestWithBody constructs an http.Request for the StartMergeStackJob method, with any body, and a specified content type
+func NewStartMergeStackJobRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/merge-stack-jobs")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetMergeStackJobRequest constructs an http.Request for the GetMergeStackJob method
+func NewGetMergeStackJobRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/merge-stack-jobs/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewReportDashboardPresenceRequest calls the generic ReportDashboardPresence builder with application/json body
 func NewReportDashboardPresenceRequest(server string, body ReportDashboardPresenceJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -19240,6 +19621,58 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/main-branches/rerun-checks (the `RerunMainBranchChecks` operationId).
 	RerunMainBranchChecksWithResponse(ctx context.Context, body RerunMainBranchChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*RerunMainBranchChecksResponse, error)
+
+	// StartMergeStackJobWithBodyWithResponse Merge a stack of pull requests, bottom first
+	//
+	// Stores a job and answers at once; the server then merges the members
+	// one at a time, bottom first, and after each merge points the next
+	// member at the base branch. It waits for a member's checks, and stops
+	// and says where when one fails, conflicts or is refused by the forge.
+	// Read its progress with `GET /api/v1/merge-stack-jobs/{id}`.
+	//
+	// `members` must be the whole of one stack as the board shows it
+	// (`PullRequest.stack.members`), bottom first. A child with auto-merge
+	// armed is refused with 409 `not_mergeable` and nothing is stored, where
+	// the board knows it (`autoMergeEnabled` is set). Where it doesn't, the
+	// job's own check before it merges that child is the backstop and ends
+	// the job as `refused`. The job never turns auto-merge off. A stack with
+	// a live job answers 409 too, and a forge the dashboard doesn't know 400.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/merge-stack-jobs (the `StartMergeStackJob` operationId).
+	StartMergeStackJobWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartMergeStackJobResponse, error)
+
+	// StartMergeStackJobWithResponse Merge a stack of pull requests, bottom first
+	//
+	// Stores a job and answers at once; the server then merges the members
+	// one at a time, bottom first, and after each merge points the next
+	// member at the base branch. It waits for a member's checks, and stops
+	// and says where when one fails, conflicts or is refused by the forge.
+	// Read its progress with `GET /api/v1/merge-stack-jobs/{id}`.
+	//
+	// `members` must be the whole of one stack as the board shows it
+	// (`PullRequest.stack.members`), bottom first. A child with auto-merge
+	// armed is refused with 409 `not_mergeable` and nothing is stored, where
+	// the board knows it (`autoMergeEnabled` is set). Where it doesn't, the
+	// job's own check before it merges that child is the backstop and ends
+	// the job as `refused`. The job never turns auto-merge off. A stack with
+	// a live job answers 409 too, and a forge the dashboard doesn't know 400.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/merge-stack-jobs (the `StartMergeStackJob` operationId).
+	StartMergeStackJobWithResponse(ctx context.Context, body StartMergeStackJobJSONRequestBody, reqEditors ...RequestEditorFn) (*StartMergeStackJobResponse, error)
+
+	// GetMergeStackJobWithResponse Read a merge-stack job
+	//
+	// Where the job stands: how many members have merged, what it is doing
+	// now, and once it stops, why. A finished job is kept for 24 hours.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/merge-stack-jobs/{id} (the `GetMergeStackJob` operationId).
+	GetMergeStackJobWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetMergeStackJobResponse, error)
 
 	// ReportDashboardPresenceWithBodyWithResponse Say whether a browser tab of the dashboard is being looked at
 	//
@@ -23184,6 +23617,130 @@ func (r RerunMainBranchChecksResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RerunMainBranchChecksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartMergeStackJobResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *MergeStackJob
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *StartMergeStackJob409JSONResponseBody
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r StartMergeStackJobResponse) GetJSON202() *MergeStackJob {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StartMergeStackJobResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartMergeStackJobResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartMergeStackJobResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r StartMergeStackJobResponse) GetJSON409() *StartMergeStackJob409JSONResponseBody {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r StartMergeStackJobResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartMergeStackJobResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartMergeStackJobResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartMergeStackJobResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMergeStackJobResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MergeStackJob
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMergeStackJobResponse) GetJSON200() *MergeStackJob {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMergeStackJobResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMergeStackJobResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMergeStackJobResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMergeStackJobResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMergeStackJobResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMergeStackJobResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -27903,6 +28460,76 @@ func (c *ClientWithResponses) RerunMainBranchChecksWithResponse(ctx context.Cont
 	return ParseRerunMainBranchChecksResponse(rsp)
 }
 
+// StartMergeStackJobWithBodyWithResponse Merge a stack of pull requests, bottom first
+//
+// Stores a job and answers at once; the server then merges the members
+// one at a time, bottom first, and after each merge points the next
+// member at the base branch. It waits for a member's checks, and stops
+// and says where when one fails, conflicts or is refused by the forge.
+// Read its progress with `GET /api/v1/merge-stack-jobs/{id}`.
+//
+// `members` must be the whole of one stack as the board shows it
+// (`PullRequest.stack.members`), bottom first. A child with auto-merge
+// armed is refused with 409 `not_mergeable` and nothing is stored, where
+// the board knows it (`autoMergeEnabled` is set). Where it doesn't, the
+// job's own check before it merges that child is the backstop and ends
+// the job as `refused`. The job never turns auto-merge off. A stack with
+// a live job answers 409 too, and a forge the dashboard doesn't know 400.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/merge-stack-jobs (the `StartMergeStackJob` operationId).
+func (c *ClientWithResponses) StartMergeStackJobWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartMergeStackJobResponse, error) {
+	rsp, err := c.StartMergeStackJobWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartMergeStackJobResponse(rsp)
+}
+
+// StartMergeStackJobWithResponse Merge a stack of pull requests, bottom first
+//
+// Stores a job and answers at once; the server then merges the members
+// one at a time, bottom first, and after each merge points the next
+// member at the base branch. It waits for a member's checks, and stops
+// and says where when one fails, conflicts or is refused by the forge.
+// Read its progress with `GET /api/v1/merge-stack-jobs/{id}`.
+//
+// `members` must be the whole of one stack as the board shows it
+// (`PullRequest.stack.members`), bottom first. A child with auto-merge
+// armed is refused with 409 `not_mergeable` and nothing is stored, where
+// the board knows it (`autoMergeEnabled` is set). Where it doesn't, the
+// job's own check before it merges that child is the backstop and ends
+// the job as `refused`. The job never turns auto-merge off. A stack with
+// a live job answers 409 too, and a forge the dashboard doesn't know 400.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/merge-stack-jobs (the `StartMergeStackJob` operationId).
+func (c *ClientWithResponses) StartMergeStackJobWithResponse(ctx context.Context, body StartMergeStackJobJSONRequestBody, reqEditors ...RequestEditorFn) (*StartMergeStackJobResponse, error) {
+	rsp, err := c.StartMergeStackJob(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartMergeStackJobResponse(rsp)
+}
+
+// GetMergeStackJobWithResponse Read a merge-stack job
+//
+// Where the job stands: how many members have merged, what it is doing
+// now, and once it stops, why. A finished job is kept for 24 hours.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/merge-stack-jobs/{id} (the `GetMergeStackJob` operationId).
+func (c *ClientWithResponses) GetMergeStackJobWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetMergeStackJobResponse, error) {
+	rsp, err := c.GetMergeStackJob(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMergeStackJobResponse(rsp)
+}
+
 // ReportDashboardPresenceWithBodyWithResponse Say whether a browser tab of the dashboard is being looked at
 //
 // The page calls this when its tab becomes visible or hidden
@@ -31811,6 +32438,100 @@ func ParseRerunMainBranchChecksResponse(rsp *http.Response) (*RerunMainBranchChe
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartMergeStackJobResponse parses an HTTP response from a StartMergeStackJobWithResponse call
+func ParseStartMergeStackJobResponse(rsp *http.Response) (*StartMergeStackJobResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartMergeStackJobResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest MergeStackJob
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest StartMergeStackJob409JSONResponseBody
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMergeStackJobResponse parses an HTTP response from a GetMergeStackJobWithResponse call
+func ParseGetMergeStackJobResponse(rsp *http.Response) (*GetMergeStackJobResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMergeStackJobResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MergeStackJob
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 
