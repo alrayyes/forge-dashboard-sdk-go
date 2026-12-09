@@ -5283,6 +5283,14 @@ type PullRequestAutoUpdateRequest struct {
 	Number int `json:"number"`
 }
 
+// PullRequestChecks defines model for PullRequestChecks.
+type PullRequestChecks struct {
+	Checks []Check `json:"checks"`
+
+	// ReadAt When the read these checks come from began. Always set by this endpoint.
+	ReadAt *time.Time `json:"readAt,omitempty"`
+}
+
 // PullRequestDependabotActionRequest Which pull request to act on, and which of Dependabot's own comment commands to send.
 type PullRequestDependabotActionRequest struct {
 	// Action Which Dependabot comment command to post — "@dependabot rebase" or "@dependabot recreate".
@@ -6790,6 +6798,22 @@ type ListAdvisoriesParams struct {
 // StartMergeStackJob409JSONResponseBody defines parameters for StartMergeStackJob.
 type StartMergeStackJob409JSONResponseBody struct {
 	union json.RawMessage
+}
+
+// GetPullRequestChecksParams defines parameters for GetPullRequestChecks.
+type GetPullRequestChecksParams struct {
+	Forge Forge `form:"forge" json:"forge"`
+
+	// FullName "owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.
+	FullName string `form:"fullName" json:"fullName"`
+
+	// Number Matching a PullRequest.number from GET /api/v1/dashboard.
+	Number int `form:"number" json:"number"`
+
+	// Cached When true, answer with the kept copy of the last read and don't ask the
+	// forge: 404 where none is good. For listing the jobs the moment a dialog
+	// opens, before the live read answers.
+	Cached *bool `form:"cached,omitempty" json:"cached,omitempty"`
 }
 
 // GetPullRequestDetailsParams defines parameters for GetPullRequestDetails.
@@ -8722,6 +8746,40 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/pull-requests/auto-update (the `SetPullRequestAutoUpdate` operationId).
 	SetPullRequestAutoUpdate(ctx context.Context, body SetPullRequestAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPullRequestChecks Read a pull request's checks, or the copy the server kept of the last read
+	//
+	// Every job of the pull request's head commit, as the pipeline dialog
+	// lists them: the `checks` of `RunEvent`, in one answer. The dialog
+	// otherwise reads them from the `run` events of the dashboard stream.
+	//
+	// Without `cached` this reads the forge, on GitHub and Forgejo alike, at
+	// the cost `get_pull_request_checks` states, and keeps the read.
+	//
+	// With `cached=true` the forge is never asked. The answer is the last read
+	// kept for this pull request when it is still good, and the same `checks`
+	// a read made then returned. It is good when all of these hold:
+	//
+	// - it was read no more than a minute ago;
+	// - no `check_run`, `workflow_run` or `status` delivery for the head
+	//   commit arrived since the read began;
+	// - the pull request's head commit, and the row the dashboard lists for it
+	//   (its CI state, check counts, newest status), are those the read was made
+	//   against.
+	//
+	// Forgejo sends no event for a commit status, so nothing could say its copy
+	// went out of date: with `cached` it is always a miss, and the client reads
+	// as before.
+	//
+	// Where it is not good, or nothing was kept, the answer is 404 and says
+	// so: the client reads without `cached`, as it did before. It is never a
+	// stale list, so a 200 may be shown at once. Copies are held in memory, so
+	// a restart is a miss. The kept copy of one pull request is replaced by
+	// every read of it, whoever asked: this endpoint, the dashboard stream or
+	// `get_pull_request_checks`.
+	//
+	// Corresponds with GET /api/v1/pull-requests/checks (the `GetPullRequestChecks` operationId).
+	GetPullRequestChecks(ctx context.Context, params *GetPullRequestChecksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ClosePullRequestWithBody Close one pull request without merging it, on the signed-in user's behalf
 	//
@@ -12331,6 +12389,50 @@ func (c *Client) SetPullRequestAutoUpdateWithBody(ctx context.Context, contentTy
 // Corresponds with POST /api/v1/pull-requests/auto-update (the `SetPullRequestAutoUpdate` operationId).
 func (c *Client) SetPullRequestAutoUpdate(ctx context.Context, body SetPullRequestAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetPullRequestAutoUpdateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPullRequestChecks Read a pull request's checks, or the copy the server kept of the last read
+//
+// Every job of the pull request's head commit, as the pipeline dialog
+// lists them: the `checks` of `RunEvent`, in one answer. The dialog
+// otherwise reads them from the `run` events of the dashboard stream.
+//
+// Without `cached` this reads the forge, on GitHub and Forgejo alike, at
+// the cost `get_pull_request_checks` states, and keeps the read.
+//
+// With `cached=true` the forge is never asked. The answer is the last read
+// kept for this pull request when it is still good, and the same `checks`
+// a read made then returned. It is good when all of these hold:
+//
+//   - it was read no more than a minute ago;
+//   - no `check_run`, `workflow_run` or `status` delivery for the head
+//     commit arrived since the read began;
+//   - the pull request's head commit, and the row the dashboard lists for it
+//     (its CI state, check counts, newest status), are those the read was made
+//     against.
+//
+// Forgejo sends no event for a commit status, so nothing could say its copy
+// went out of date: with `cached` it is always a miss, and the client reads
+// as before.
+//
+// Where it is not good, or nothing was kept, the answer is 404 and says
+// so: the client reads without `cached`, as it did before. It is never a
+// stale list, so a 200 may be shown at once. Copies are held in memory, so
+// a restart is a miss. The kept copy of one pull request is replaced by
+// every read of it, whoever asked: this endpoint, the dashboard stream or
+// `get_pull_request_checks`.
+//
+// Corresponds with GET /api/v1/pull-requests/checks (the `GetPullRequestChecks` operationId).
+func (c *Client) GetPullRequestChecks(ctx context.Context, params *GetPullRequestChecksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPullRequestChecksRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -16493,6 +16595,84 @@ func NewSetPullRequestAutoUpdateRequestWithBody(server string, contentType strin
 	return req, nil
 }
 
+// NewGetPullRequestChecksRequest constructs an http.Request for the GetPullRequestChecks method
+func NewGetPullRequestChecksRequest(server string, params *GetPullRequestChecksParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/pull-requests/checks")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "forge", params.Forge, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fullName", params.FullName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "number", params.Number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Cached != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cached", *params.Cached, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewClosePullRequestRequest calls the generic ClosePullRequest builder with application/json body
 func NewClosePullRequestRequest(server string, body ClosePullRequestJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -19899,6 +20079,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/pull-requests/auto-update (the `SetPullRequestAutoUpdate` operationId).
 	SetPullRequestAutoUpdateWithResponse(ctx context.Context, body SetPullRequestAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*SetPullRequestAutoUpdateResponse, error)
+
+	// GetPullRequestChecksWithResponse Read a pull request's checks, or the copy the server kept of the last read
+	//
+	// Every job of the pull request's head commit, as the pipeline dialog
+	// lists them: the `checks` of `RunEvent`, in one answer. The dialog
+	// otherwise reads them from the `run` events of the dashboard stream.
+	//
+	// Without `cached` this reads the forge, on GitHub and Forgejo alike, at
+	// the cost `get_pull_request_checks` states, and keeps the read.
+	//
+	// With `cached=true` the forge is never asked. The answer is the last read
+	// kept for this pull request when it is still good, and the same `checks`
+	// a read made then returned. It is good when all of these hold:
+	//
+	// - it was read no more than a minute ago;
+	// - no `check_run`, `workflow_run` or `status` delivery for the head
+	//   commit arrived since the read began;
+	// - the pull request's head commit, and the row the dashboard lists for it
+	//   (its CI state, check counts, newest status), are those the read was made
+	//   against.
+	//
+	// Forgejo sends no event for a commit status, so nothing could say its copy
+	// went out of date: with `cached` it is always a miss, and the client reads
+	// as before.
+	//
+	// Where it is not good, or nothing was kept, the answer is 404 and says
+	// so: the client reads without `cached`, as it did before. It is never a
+	// stale list, so a 200 may be shown at once. Copies are held in memory, so
+	// a restart is a miss. The kept copy of one pull request is replaced by
+	// every read of it, whoever asked: this endpoint, the dashboard stream or
+	// `get_pull_request_checks`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/pull-requests/checks (the `GetPullRequestChecks` operationId).
+	GetPullRequestChecksWithResponse(ctx context.Context, params *GetPullRequestChecksParams, reqEditors ...RequestEditorFn) (*GetPullRequestChecksResponse, error)
 
 	// ClosePullRequestWithBodyWithResponse Close one pull request without merging it, on the signed-in user's behalf
 	//
@@ -24045,6 +24261,89 @@ func (r SetPullRequestAutoUpdateResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetPullRequestAutoUpdateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPullRequestChecksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PullRequestChecks
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitedError
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPullRequestChecksResponse) GetJSON200() *PullRequestChecks {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetPullRequestChecksResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetPullRequestChecksResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetPullRequestChecksResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetPullRequestChecksResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetPullRequestChecksResponse) GetJSON429() *RateLimitedError {
+	return r.JSON429
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetPullRequestChecksResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPullRequestChecksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPullRequestChecksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPullRequestChecksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPullRequestChecksResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -28804,6 +29103,48 @@ func (c *ClientWithResponses) SetPullRequestAutoUpdateWithResponse(ctx context.C
 	return ParseSetPullRequestAutoUpdateResponse(rsp)
 }
 
+// GetPullRequestChecksWithResponse Read a pull request's checks, or the copy the server kept of the last read
+//
+// Every job of the pull request's head commit, as the pipeline dialog
+// lists them: the `checks` of `RunEvent`, in one answer. The dialog
+// otherwise reads them from the `run` events of the dashboard stream.
+//
+// Without `cached` this reads the forge, on GitHub and Forgejo alike, at
+// the cost `get_pull_request_checks` states, and keeps the read.
+//
+// With `cached=true` the forge is never asked. The answer is the last read
+// kept for this pull request when it is still good, and the same `checks`
+// a read made then returned. It is good when all of these hold:
+//
+//   - it was read no more than a minute ago;
+//   - no `check_run`, `workflow_run` or `status` delivery for the head
+//     commit arrived since the read began;
+//   - the pull request's head commit, and the row the dashboard lists for it
+//     (its CI state, check counts, newest status), are those the read was made
+//     against.
+//
+// Forgejo sends no event for a commit status, so nothing could say its copy
+// went out of date: with `cached` it is always a miss, and the client reads
+// as before.
+//
+// Where it is not good, or nothing was kept, the answer is 404 and says
+// so: the client reads without `cached`, as it did before. It is never a
+// stale list, so a 200 may be shown at once. Copies are held in memory, so
+// a restart is a miss. The kept copy of one pull request is replaced by
+// every read of it, whoever asked: this endpoint, the dashboard stream or
+// `get_pull_request_checks`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/pull-requests/checks (the `GetPullRequestChecks` operationId).
+func (c *ClientWithResponses) GetPullRequestChecksWithResponse(ctx context.Context, params *GetPullRequestChecksParams, reqEditors ...RequestEditorFn) (*GetPullRequestChecksResponse, error) {
+	rsp, err := c.GetPullRequestChecks(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPullRequestChecksResponse(rsp)
+}
+
 // ClosePullRequestWithBodyWithResponse Close one pull request without merging it, on the signed-in user's behalf
 //
 // Closes the named pull request — for one that turns out not to
@@ -32785,6 +33126,74 @@ func ParseSetPullRequestAutoUpdateResponse(rsp *http.Response) (*SetPullRequestA
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPullRequestChecksResponse parses an HTTP response from a GetPullRequestChecksWithResponse call
+func ParseGetPullRequestChecksResponse(rsp *http.Response) (*GetPullRequestChecksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPullRequestChecksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PullRequestChecks
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitedError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 
