@@ -2923,6 +2923,18 @@ type DetailsComment struct {
 // DetailsCommentFormat defines model for DetailsComment.Format.
 type DetailsCommentFormat string
 
+// DetailsStale Set on a details answer when the forge couldn't be read just now and
+// the content is the last read, kept from before. The same for every
+// forge. A client shows the content with a "may be out of date" notice
+// built from this, and drops the notice when a later read succeeds.
+type DetailsStale struct {
+	// Reason Why the forge couldn't be read, the message the error answer would have carried.
+	Reason string `json:"reason"`
+
+	// ResetsAt When a spent rate limit lifts. Absent where the forge didn't say.
+	ResetsAt *time.Time `json:"resetsAt,omitempty"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	Error string `json:"error"`
@@ -3635,6 +3647,10 @@ type IssueDetails struct {
 	// merged or in a repository the board doesn't track. The dialog words it.
 	PullRequest *IssuePullRequest `json:"pullRequest,omitempty"`
 
+	// ReadAt When the forge was last read for this content. On a `stale` answer
+	// this is the earlier read being shown, not now.
+	ReadAt *time.Time `json:"readAt,omitempty"`
+
 	// References The items related to this one, incoming first and then outgoing.
 	// An empty array means nothing is related. A closed or merged item
 	// has them as well as an open one: the board's own pills list open
@@ -3655,6 +3671,12 @@ type IssueDetails struct {
 	// keyword counts as `closes` only in a pull request, and the base
 	// branch isn't checked; in an issue it is a `mentions`.
 	References []ItemReference `json:"references"`
+
+	// Stale Set on a details answer when the forge couldn't be read just now and
+	// the content is the last read, kept from before. The same for every
+	// forge. A client shows the content with a "may be out of date" notice
+	// built from this, and drops the notice when a later read succeeds.
+	Stale *DetailsStale `json:"stale,omitempty"`
 
 	// State Whether the forge has the issue open or closed right now. The
 	// dialog draws its status from this, so an issue closed or reopened
@@ -5169,6 +5191,10 @@ type PullRequestDetails struct {
 	// Description A pull request's description, or the release notes of a release pull request.
 	Description DetailsBody `json:"description"`
 
+	// ReadAt When the forge was last read for this content. On a `stale` answer
+	// this is the earlier read being shown, not now.
+	ReadAt *time.Time `json:"readAt,omitempty"`
+
 	// ReleaseNotes For a release pull request, the release notes it will publish (a
 	// release-please pull request's description is its changelog). Null
 	// for any other pull request, and for a release pull request this
@@ -5190,6 +5216,12 @@ type PullRequestDetails struct {
 	// `reviewCommentCount` is a lower bound. GitHub only, past the first
 	// 100 threads; always false on Forgejo, where every review is read.
 	ReviewCommentsTruncated bool `json:"reviewCommentsTruncated"`
+
+	// Stale Set on a details answer when the forge couldn't be read just now and
+	// the content is the last read, kept from before. The same for every
+	// forge. A client shows the content with a "may be out of date" notice
+	// built from this, and drops the notice when a later read succeeds.
+	Stale *DetailsStale `json:"stale,omitempty"`
 }
 
 // PullRequestHideRequest Which pull request to hide, and for how long. Without `days` it stays
@@ -5420,7 +5452,17 @@ type ReleaseDetails struct {
 
 	// PublishedAt When it was published, RFC 3339. Always set, since a release with no publish date is a 404 instead.
 	PublishedAt string `json:"publishedAt"`
-	Tag         string `json:"tag"`
+
+	// ReadAt When the forge was last read for this content. On a `stale` answer
+	// this is the earlier read being shown, not now.
+	ReadAt *time.Time `json:"readAt,omitempty"`
+
+	// Stale Set on a details answer when the forge couldn't be read just now and
+	// the content is the last read, kept from before. The same for every
+	// forge. A client shows the content with a "may be out of date" notice
+	// built from this, and drops the notice when a later read succeeds.
+	Stale *DetailsStale `json:"stale,omitempty"`
+	Tag   string        `json:"tag"`
 
 	// Url The release's page on the forge.
 	Url string `json:"url"`
@@ -6587,6 +6629,11 @@ type GetIssueDetailsParams struct {
 
 	// Number Matching an Issue.number from GET /api/v1/dashboard.
 	Number int `form:"number" json:"number"`
+
+	// Cached When true, answer with the last read kept for this item and don't
+	// ask the forge: 404 where none is kept. For showing something the
+	// moment a dialog opens, before the live read answers.
+	Cached *bool `form:"cached,omitempty" json:"cached,omitempty"`
 }
 
 // ListAdvisoriesParams defines parameters for ListAdvisories.
@@ -6609,6 +6656,11 @@ type GetPullRequestDetailsParams struct {
 
 	// Number Matching a PullRequest.number from GET /api/v1/dashboard.
 	Number int `form:"number" json:"number"`
+
+	// Cached When true, answer with the last read kept for this item and don't
+	// ask the forge: 404 where none is kept. For showing something the
+	// moment a dialog opens, before the live read answers.
+	Cached *bool `form:"cached,omitempty" json:"cached,omitempty"`
 }
 
 // GetPullRequestRerunnableParams defines parameters for GetPullRequestRerunnable.
@@ -6631,6 +6683,11 @@ type GetReleaseDetailsParams struct {
 
 	// Tag Matching a MainBranchRelease.tag from GET /api/v1/main-branches.
 	Tag string `form:"tag" json:"tag"`
+
+	// Cached When true, answer with the last read kept for this item and don't
+	// ask the forge: 404 where none is kept. For showing something the
+	// moment a dialog opens, before the live read answers.
+	Cached *bool `form:"cached,omitempty" json:"cached,omitempty"`
 }
 
 // ReceiveForgejoWebhookJSONBody defines parameters for ReceiveForgejoWebhook.
@@ -8513,7 +8570,12 @@ type ClientInterface interface {
 	// number. An avatar is the forge's own URL, passed through unchanged;
 	// the page loads it through GET /api/v1/images, never from the forge.
 	//
-	// A forge that can't be read is an error, never an empty thread.
+	// A forge that can't be read is an error, never an empty thread, unless a
+	// read was kept for it (below).
+	// A read the forge rate-limits or can't reach answers 200 with the last
+	// read kept for the item, when there is one, marked by `stale` (why, and
+	// when a rate limit lifts) with `readAt` the time of that earlier read.
+	// The kept reads of a forge are removed when it is disconnected.
 	//
 	// Corresponds with GET /api/v1/pull-requests/details (the `GetPullRequestDetails` operationId).
 	GetPullRequestDetails(ctx context.Context, params *GetPullRequestDetailsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12048,7 +12110,12 @@ func (c *Client) PostPullRequestDependabotAction(ctx context.Context, body PostP
 // number. An avatar is the forge's own URL, passed through unchanged;
 // the page loads it through GET /api/v1/images, never from the forge.
 //
-// A forge that can't be read is an error, never an empty thread.
+// A forge that can't be read is an error, never an empty thread, unless a
+// read was kept for it (below).
+// A read the forge rate-limits or can't reach answers 200 with the last
+// read kept for the item, when there is one, marked by `stale` (why, and
+// when a rate limit lifts) with `readAt` the time of that earlier read.
+// The kept reads of a forge are removed when it is disconnected.
 //
 // Corresponds with GET /api/v1/pull-requests/details (the `GetPullRequestDetails` operationId).
 func (c *Client) GetPullRequestDetails(ctx context.Context, params *GetPullRequestDetailsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15550,6 +15617,18 @@ func NewGetIssueDetailsRequest(server string, params *GetIssueDetailsParams) (*h
 			}
 		}
 
+		if params.Cached != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cached", *params.Cached, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -16031,6 +16110,18 @@ func NewGetPullRequestDetailsRequest(server string, params *GetPullRequestDetail
 			for _, qp := range strings.Split(queryFrag, "&") {
 				rawQueryFragments = append(rawQueryFragments, qp)
 			}
+		}
+
+		if params.Cached != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cached", *params.Cached, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
 		}
 
 		if encoded := queryValues.Encode(); encoded != "" {
@@ -16584,6 +16675,18 @@ func NewGetReleaseDetailsRequest(server string, params *GetReleaseDetailsParams)
 			for _, qp := range strings.Split(queryFrag, "&") {
 				rawQueryFragments = append(rawQueryFragments, qp)
 			}
+		}
+
+		if params.Cached != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cached", *params.Cached, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
 		}
 
 		if encoded := queryValues.Encode(); encoded != "" {
@@ -19295,7 +19398,12 @@ type ClientWithResponsesInterface interface {
 	// number. An avatar is the forge's own URL, passed through unchanged;
 	// the page loads it through GET /api/v1/images, never from the forge.
 	//
-	// A forge that can't be read is an error, never an empty thread.
+	// A forge that can't be read is an error, never an empty thread, unless a
+	// read was kept for it (below).
+	// A read the forge rate-limits or can't reach answers 200 with the last
+	// read kept for the item, when there is one, marked by `stale` (why, and
+	// when a rate limit lifts) with `readAt` the time of that earlier read.
+	// The kept reads of a forge are removed when it is disconnected.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27917,7 +28025,12 @@ func (c *ClientWithResponses) PostPullRequestDependabotActionWithResponse(ctx co
 // number. An avatar is the forge's own URL, passed through unchanged;
 // the page loads it through GET /api/v1/images, never from the forge.
 //
-// A forge that can't be read is an error, never an empty thread.
+// A forge that can't be read is an error, never an empty thread, unless a
+// read was kept for it (below).
+// A read the forge rate-limits or can't reach answers 200 with the last
+// read kept for the item, when there is one, marked by `stale` (why, and
+// when a rate limit lifts) with `readAt` the time of that earlier read.
+// The kept reads of a forge are removed when it is disconnected.
 //
 // Returns a wrapper object for the known response body format(s).
 //
