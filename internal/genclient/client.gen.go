@@ -8596,6 +8596,10 @@ type ClientInterface interface {
 	// without end. The pull request need not be on the board yet: hiding
 	// one the user can't see is still a 204.
 	//
+	// A hidden pull request is left out of the periodic refresh's reads of
+	// reviews and checks (Forgejo), so its row is as of the last webhook or
+	// read. Webhooks still update it, and restoring it reads it again.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /api/v1/pull-requests/hide (the `HidePullRequest` operationId).
@@ -8616,6 +8620,10 @@ type ClientInterface interface {
 	// once the pull request is no longer open, so the list never grows
 	// without end. The pull request need not be on the board yet: hiding
 	// one the user can't see is still a 204.
+	//
+	// A hidden pull request is left out of the periodic refresh's reads of
+	// reviews and checks (Forgejo), so its row is as of the last webhook or
+	// read. Webhooks still update it, and restoring it reads it again.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8978,7 +8986,9 @@ type ClientInterface interface {
 	// UnhidePullRequestWithBody Bring a hidden pull request back onto the signed-in user's dashboard
 	//
 	// The reverse of POST /api/v1/pull-requests/hide. Idempotent: restoring a
-	// pull request that isn't hidden is a 204 too.
+	// pull request that isn't hidden is a 204 too. The pull request's repo is
+	// read again in the background, so its row is current without waiting for
+	// the next refresh.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8988,7 +8998,9 @@ type ClientInterface interface {
 	// UnhidePullRequest Bring a hidden pull request back onto the signed-in user's dashboard
 	//
 	// The reverse of POST /api/v1/pull-requests/hide. Idempotent: restoring a
-	// pull request that isn't hidden is a 204 too.
+	// pull request that isn't hidden is a 204 too. The pull request's repo is
+	// read again in the background, so its row is current without waiting for
+	// the next refresh.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9167,7 +9179,7 @@ type ClientInterface interface {
 	// behind its base branch gets updated automatically from then on, the same as clicking
 	// "Update branch" would, except that a Dependabot pull request gets
 	// its rebase comment and a Renovate one its rebase label instead, and
-	// a release-please pull request is skipped. Idempotent: enabling an already-enabled repo
+	// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
 	// is a no-op, not an error.
 	//
 	// Takes any type of body and a specified content type.
@@ -9181,7 +9193,7 @@ type ClientInterface interface {
 	// behind its base branch gets updated automatically from then on, the same as clicking
 	// "Update branch" would, except that a Dependabot pull request gets
 	// its rebase comment and a Renovate one its rebase label instead, and
-	// a release-please pull request is skipped. Idempotent: enabling an already-enabled repo
+	// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
 	// is a no-op, not an error.
 	//
 	// Takes a body of the `application/json` content type.
@@ -12146,6 +12158,10 @@ func (c *Client) GetPullRequestDetails(ctx context.Context, params *GetPullReque
 // without end. The pull request need not be on the board yet: hiding
 // one the user can't see is still a 204.
 //
+// A hidden pull request is left out of the periodic refresh's reads of
+// reviews and checks (Forgejo), so its row is as of the last webhook or
+// read. Webhooks still update it, and restoring it reads it again.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /api/v1/pull-requests/hide (the `HidePullRequest` operationId).
@@ -12176,6 +12192,10 @@ func (c *Client) HidePullRequestWithBody(ctx context.Context, contentType string
 // once the pull request is no longer open, so the list never grows
 // without end. The pull request need not be on the board yet: hiding
 // one the user can't see is still a 204.
+//
+// A hidden pull request is left out of the periodic refresh's reads of
+// reviews and checks (Forgejo), so its row is as of the last webhook or
+// read. Webhooks still update it, and restoring it reads it again.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12658,7 +12678,9 @@ func (c *Client) GetPullRequestRerunnable(ctx context.Context, params *GetPullRe
 // UnhidePullRequestWithBody Bring a hidden pull request back onto the signed-in user's dashboard
 //
 // The reverse of POST /api/v1/pull-requests/hide. Idempotent: restoring a
-// pull request that isn't hidden is a 204 too.
+// pull request that isn't hidden is a 204 too. The pull request's repo is
+// read again in the background, so its row is current without waiting for
+// the next refresh.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12678,7 +12700,9 @@ func (c *Client) UnhidePullRequestWithBody(ctx context.Context, contentType stri
 // UnhidePullRequest Bring a hidden pull request back onto the signed-in user's dashboard
 //
 // The reverse of POST /api/v1/pull-requests/hide. Idempotent: restoring a
-// pull request that isn't hidden is a 204 too.
+// pull request that isn't hidden is a 204 too. The pull request's repo is
+// read again in the background, so its row is current without waiting for
+// the next refresh.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12957,7 +12981,7 @@ func (c *Client) DisableAutoUpdateBranch(ctx context.Context, body DisableAutoUp
 // behind its base branch gets updated automatically from then on, the same as clicking
 // "Update branch" would, except that a Dependabot pull request gets
 // its rebase comment and a Renovate one its rebase label instead, and
-// a release-please pull request is skipped. Idempotent: enabling an already-enabled repo
+// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
 // is a no-op, not an error.
 //
 // Takes any type of body and a specified content type.
@@ -12981,7 +13005,7 @@ func (c *Client) EnableAutoUpdateBranchWithBody(ctx context.Context, contentType
 // behind its base branch gets updated automatically from then on, the same as clicking
 // "Update branch" would, except that a Dependabot pull request gets
 // its rebase comment and a Renovate one its rebase label instead, and
-// a release-please pull request is skipped. Idempotent: enabling an already-enabled repo
+// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
 // is a no-op, not an error.
 //
 // Takes a body of the `application/json` content type.
@@ -19426,6 +19450,10 @@ type ClientWithResponsesInterface interface {
 	// without end. The pull request need not be on the board yet: hiding
 	// one the user can't see is still a 204.
 	//
+	// A hidden pull request is left out of the periodic refresh's reads of
+	// reviews and checks (Forgejo), so its row is as of the last webhook or
+	// read. Webhooks still update it, and restoring it reads it again.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/pull-requests/hide (the `HidePullRequest` operationId).
@@ -19446,6 +19474,10 @@ type ClientWithResponsesInterface interface {
 	// once the pull request is no longer open, so the list never grows
 	// without end. The pull request need not be on the board yet: hiding
 	// one the user can't see is still a 204.
+	//
+	// A hidden pull request is left out of the periodic refresh's reads of
+	// reviews and checks (Forgejo), so its row is as of the last webhook or
+	// read. Webhooks still update it, and restoring it reads it again.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -19810,7 +19842,9 @@ type ClientWithResponsesInterface interface {
 	// UnhidePullRequestWithBodyWithResponse Bring a hidden pull request back onto the signed-in user's dashboard
 	//
 	// The reverse of POST /api/v1/pull-requests/hide. Idempotent: restoring a
-	// pull request that isn't hidden is a 204 too.
+	// pull request that isn't hidden is a 204 too. The pull request's repo is
+	// read again in the background, so its row is current without waiting for
+	// the next refresh.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -19820,7 +19854,9 @@ type ClientWithResponsesInterface interface {
 	// UnhidePullRequestWithResponse Bring a hidden pull request back onto the signed-in user's dashboard
 	//
 	// The reverse of POST /api/v1/pull-requests/hide. Idempotent: restoring a
-	// pull request that isn't hidden is a 204 too.
+	// pull request that isn't hidden is a 204 too. The pull request's repo is
+	// read again in the background, so its row is current without waiting for
+	// the next refresh.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -20005,7 +20041,7 @@ type ClientWithResponsesInterface interface {
 	// behind its base branch gets updated automatically from then on, the same as clicking
 	// "Update branch" would, except that a Dependabot pull request gets
 	// its rebase comment and a Renovate one its rebase label instead, and
-	// a release-please pull request is skipped. Idempotent: enabling an already-enabled repo
+	// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
 	// is a no-op, not an error.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -20019,7 +20055,7 @@ type ClientWithResponsesInterface interface {
 	// behind its base branch gets updated automatically from then on, the same as clicking
 	// "Update branch" would, except that a Dependabot pull request gets
 	// its rebase comment and a Renovate one its rebase label instead, and
-	// a release-please pull request is skipped. Idempotent: enabling an already-enabled repo
+	// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
 	// is a no-op, not an error.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -28059,6 +28095,10 @@ func (c *ClientWithResponses) GetPullRequestDetailsWithResponse(ctx context.Cont
 // without end. The pull request need not be on the board yet: hiding
 // one the user can't see is still a 204.
 //
+// A hidden pull request is left out of the periodic refresh's reads of
+// reviews and checks (Forgejo), so its row is as of the last webhook or
+// read. Webhooks still update it, and restoring it reads it again.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/v1/pull-requests/hide (the `HidePullRequest` operationId).
@@ -28085,6 +28125,10 @@ func (c *ClientWithResponses) HidePullRequestWithBodyWithResponse(ctx context.Co
 // once the pull request is no longer open, so the list never grows
 // without end. The pull request need not be on the board yet: hiding
 // one the user can't see is still a 204.
+//
+// A hidden pull request is left out of the periodic refresh's reads of
+// reviews and checks (Forgejo), so its row is as of the last webhook or
+// read. Webhooks still update it, and restoring it reads it again.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -28521,7 +28565,9 @@ func (c *ClientWithResponses) GetPullRequestRerunnableWithResponse(ctx context.C
 // UnhidePullRequestWithBodyWithResponse Bring a hidden pull request back onto the signed-in user's dashboard
 //
 // The reverse of POST /api/v1/pull-requests/hide. Idempotent: restoring a
-// pull request that isn't hidden is a 204 too.
+// pull request that isn't hidden is a 204 too. The pull request's repo is
+// read again in the background, so its row is current without waiting for
+// the next refresh.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -28537,7 +28583,9 @@ func (c *ClientWithResponses) UnhidePullRequestWithBodyWithResponse(ctx context.
 // UnhidePullRequestWithResponse Bring a hidden pull request back onto the signed-in user's dashboard
 //
 // The reverse of POST /api/v1/pull-requests/hide. Idempotent: restoring a
-// pull request that isn't hidden is a 204 too.
+// pull request that isn't hidden is a 204 too. The pull request's repo is
+// read again in the background, so its row is current without waiting for
+// the next refresh.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -28782,7 +28830,7 @@ func (c *ClientWithResponses) DisableAutoUpdateBranchWithResponse(ctx context.Co
 // behind its base branch gets updated automatically from then on, the same as clicking
 // "Update branch" would, except that a Dependabot pull request gets
 // its rebase comment and a Renovate one its rebase label instead, and
-// a release-please pull request is skipped. Idempotent: enabling an already-enabled repo
+// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
 // is a no-op, not an error.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -28802,7 +28850,7 @@ func (c *ClientWithResponses) EnableAutoUpdateBranchWithBodyWithResponse(ctx con
 // behind its base branch gets updated automatically from then on, the same as clicking
 // "Update branch" would, except that a Dependabot pull request gets
 // its rebase comment and a Renovate one its rebase label instead, and
-// a release-please pull request is skipped. Idempotent: enabling an already-enabled repo
+// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
 // is a no-op, not an error.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
