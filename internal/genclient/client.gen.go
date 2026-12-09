@@ -3688,6 +3688,15 @@ type IssueDetails struct {
 	// CommentsTruncated True when `commentCount` is more than the comments returned.
 	CommentsTruncated bool `json:"commentsTruncated"`
 
+	// Current Set only on a `cached=true` answer, when the server can vouch that
+	// nothing shown has changed since the read: no comment, review, label,
+	// edit or state delivery named this item since the read began, the
+	// read is under a minute old (a reaction sends no event) and the forge
+	// sends those events as webhooks. A client may then skip the live
+	// read. Absent means read live. Always absent on Forgejo and after a
+	// restart.
+	Current *bool `json:"current,omitempty"`
+
 	// Description A pull request's description, or the release notes of a release pull request.
 	Description DetailsBody `json:"description"`
 
@@ -5318,6 +5327,15 @@ type PullRequestDetails struct {
 	// CommentsTruncated True when `commentCount` is more than the comments returned.
 	CommentsTruncated bool `json:"commentsTruncated"`
 
+	// Current Set only on a `cached=true` answer, when the server can vouch that
+	// nothing shown has changed since the read: no comment, review, label,
+	// edit or state delivery named this item since the read began, the
+	// read is under a minute old (a reaction sends no event) and the forge
+	// sends those events as webhooks. A client may then skip the live
+	// read. Absent means read live. Always absent on Forgejo and after a
+	// restart.
+	Current *bool `json:"current,omitempty"`
+
 	// Description A pull request's description, or the release notes of a release pull request.
 	Description DetailsBody `json:"description"`
 
@@ -6780,7 +6798,9 @@ type GetIssueDetailsParams struct {
 
 	// Cached When true, answer with the last read kept for this item and don't
 	// ask the forge: 404 where none is kept. For showing something the
-	// moment a dialog opens, before the live read answers.
+	// moment a dialog opens, before the live read answers. A pull request
+	// or issue answer may carry `current`, which says the live read can be
+	// skipped.
 	Cached *bool `form:"cached,omitempty" json:"cached,omitempty"`
 }
 
@@ -6828,7 +6848,9 @@ type GetPullRequestDetailsParams struct {
 
 	// Cached When true, answer with the last read kept for this item and don't
 	// ask the forge: 404 where none is kept. For showing something the
-	// moment a dialog opens, before the live read answers.
+	// moment a dialog opens, before the live read answers. A pull request
+	// or issue answer may carry `current`, which says the live read can be
+	// skipped.
 	Cached *bool `form:"cached,omitempty" json:"cached,omitempty"`
 }
 
