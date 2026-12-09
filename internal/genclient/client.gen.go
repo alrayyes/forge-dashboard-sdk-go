@@ -4584,11 +4584,14 @@ type PullRequest struct {
 	// on this pull request, so a client can show a plain "armed by
 	// automation" mark instead of a switch it can't honour. Present
 	// only when `autoMergeEnabled` is true and the forge says who armed
-	// it: GitHub names the account, and a bot other than this app's own
-	// counts. Omitted means a person did, or the forge doesn't say
-	// (Forgejo today): a client must not read it as "a person armed
-	// it". Auto-merge armed through an ordinary account or a personal
-	// token can't be told from a person and is omitted.
+	// it. GitHub names the account, and a bot other than this app's own
+	// counts. Forgejo names the account on the schedule event of the
+	// pull request's timeline, and its built-in Actions user (what a
+	// job's token acts as) or a bot account counts. Omitted means a
+	// person did, or the forge doesn't say: a client must not read it
+	// as "a person armed it". Auto-merge armed through an ordinary
+	// account or a personal token can't be told from a person and is
+	// omitted.
 	AutoMergeByAutomation *bool `json:"autoMergeByAutomation,omitempty"`
 
 	// AutoMergeEnabled Whether auto-merge is currently scheduled on this pull request.
@@ -5894,6 +5897,14 @@ type SettingsResponse struct {
 	// never returned. A linked account wins over a pasted token.
 	ForgejoOAuthConnected bool `json:"forgejoOAuthConnected"`
 
+	// ForgejoOAuthNeedsSignIn True when the linked Forgejo account is still on file but the
+	// instance rejected its refresh token (revoked, expired or access
+	// removed), so only signing in again revives it. Absent otherwise.
+	// Never set because the instance was unreachable, rate limited or
+	// failing: those say nothing about the link. Cleared by a new sign-in
+	// or a disconnect.
+	ForgejoOAuthNeedsSignIn *bool `json:"forgejoOAuthNeedsSignIn,omitempty"`
+
 	// ForgejoSkippedAvatarHosts Other hosts a Forgejo avatar was refused for lately: the image
 	// proxy fetches from the saved instance and from Gravatar and
 	// Libravatar's own hosts, so an avatar on any other host is skipped
@@ -5943,6 +5954,9 @@ type SettingsResponse struct {
 	// GithubOAuthConnected Whether a GitHub account is linked through the GitHub App's user
 	// sign-in. The access and refresh tokens are never returned.
 	GithubOAuthConnected bool `json:"githubOAuthConnected"`
+
+	// GithubOAuthNeedsSignIn `forgejoOAuthNeedsSignIn` for the linked GitHub account.
+	GithubOAuthNeedsSignIn *bool `json:"githubOAuthNeedsSignIn,omitempty"`
 
 	// GithubTokenSet Whether a GitHub token is currently saved.
 	GithubTokenSet bool `json:"githubTokenSet"`
@@ -6022,8 +6036,9 @@ type SettingsResponseTheme string
 // only whether one is set. Field meanings are those of the same-named
 // SettingsResponse properties.
 type SettingsSummary struct {
-	ForgejoOAuthConfigured bool `json:"forgejoOAuthConfigured"`
-	ForgejoOAuthConnected  bool `json:"forgejoOAuthConnected"`
+	ForgejoOAuthConfigured  bool  `json:"forgejoOAuthConfigured"`
+	ForgejoOAuthConnected   bool  `json:"forgejoOAuthConnected"`
+	ForgejoOAuthNeedsSignIn *bool `json:"forgejoOAuthNeedsSignIn,omitempty"`
 
 	// ForgejoSkippedAvatarHosts Other hosts a Forgejo avatar was refused for lately: the image
 	// proxy fetches from the saved instance and from Gravatar and
@@ -6042,6 +6057,7 @@ type SettingsSummary struct {
 	GithubLogin               string               `json:"githubLogin"`
 	GithubOAuthConfigured     bool                 `json:"githubOAuthConfigured"`
 	GithubOAuthConnected      bool                 `json:"githubOAuthConnected"`
+	GithubOAuthNeedsSignIn    *bool                `json:"githubOAuthNeedsSignIn,omitempty"`
 	GithubTokenSet            bool                 `json:"githubTokenSet"`
 	GithubUsername            string               `json:"githubUsername"`
 	HideDependencyDashboard   bool                 `json:"hideDependencyDashboard"`
