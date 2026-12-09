@@ -3534,6 +3534,17 @@ type HiddenDraftsByKind struct {
 	Release    int `json:"release"`
 }
 
+// InstallationShowRequest defines model for InstallationShowRequest.
+type InstallationShowRequest struct {
+	ShowOnBoard bool `json:"showOnBoard"`
+}
+
+// InstallationShowResponse defines model for InstallationShowResponse.
+type InstallationShowResponse struct {
+	Id          int64 `json:"id"`
+	ShowOnBoard bool  `json:"showOnBoard"`
+}
+
 // Issue defines model for Issue.
 type Issue struct {
 	Author string `json:"author"`
@@ -5910,7 +5921,7 @@ type SettingsResponse struct {
 	// it's false.
 	GithubAppConfigured bool `json:"githubAppConfigured"`
 
-	// GithubAppInstallationId The first enabled installation of the server's GitHub App that
+	// GithubAppInstallationId The first enabled and shown installation of the server's GitHub App that
 	// this user has saved, or 0 if none is enabled. Not a
 	// secret — it's an opaque integer GitHub already shows the
 	// user on its own installation settings page — so, unlike
@@ -6130,6 +6141,10 @@ type SetupInstallation struct {
 
 	// Saved Whether this server has saved the installation.
 	Saved bool `json:"saved"`
+
+	// ShowOnBoard Whether reads use this installation. Present only when `saved` is
+	// true. Set with `PUT /api/v1/settings/installations/{id}`.
+	ShowOnBoard *bool `json:"showOnBoard,omitempty"`
 
 	// Suspended Whether GitHub has the installation suspended, as GitHub lists it
 	// on this read. When `installationsUnavailable` is true, it is what
@@ -6806,6 +6821,9 @@ type PutSettingsJSONRequestBody = SettingsRequest
 
 // SetFilterStateJSONRequestBody defines body for SetFilterState for application/json ContentType.
 type SetFilterStateJSONRequestBody = FilterState
+
+// SetInstallationShowOnBoardJSONRequestBody defines body for SetInstallationShowOnBoard for application/json ContentType.
+type SetInstallationShowOnBoardJSONRequestBody = InstallationShowRequest
 
 // SetThemeJSONRequestBody defines body for SetTheme for application/json ContentType.
 type SetThemeJSONRequestBody = ThemeRequest
@@ -9462,6 +9480,32 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /api/v1/settings/filter-state (the `SetFilterState` operationId).
 	SetFilterState(ctx context.Context, body SetFilterStateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetInstallationShowOnBoardWithBody Show a saved GitHub App installation on the board, or hide it
+	//
+	// The "Show on board" tick on a saved installation. It applies at once:
+	// the running sources are rebuilt before this answers, so reads use
+	// every installation that is shown, enabled and not suspended, and skip
+	// the rest. A hidden installation stays saved and listed. Lifting a
+	// GitHub suspension doesn't show it again.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
+	SetInstallationShowOnBoardWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetInstallationShowOnBoard Show a saved GitHub App installation on the board, or hide it
+	//
+	// The "Show on board" tick on a saved installation. It applies at once:
+	// the running sources are rebuilt before this answers, so reads use
+	// every installation that is shown, enabled and not suspended, and skip
+	// the rest. A hidden installation stays saved and listed. Lifting a
+	// GitHub suspension doesn't show it again.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
+	SetInstallationShowOnBoard(ctx context.Context, id int64, body SetInstallationShowOnBoardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSettingsSummary The signed-in user's settings, read without side effects
 	//
@@ -13425,6 +13469,52 @@ func (c *Client) SetFilterState(ctx context.Context, body SetFilterStateJSONRequ
 	return c.Client.Do(req)
 }
 
+// SetInstallationShowOnBoardWithBody Show a saved GitHub App installation on the board, or hide it
+//
+// The "Show on board" tick on a saved installation. It applies at once:
+// the running sources are rebuilt before this answers, so reads use
+// every installation that is shown, enabled and not suspended, and skip
+// the rest. A hidden installation stays saved and listed. Lifting a
+// GitHub suspension doesn't show it again.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
+func (c *Client) SetInstallationShowOnBoardWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetInstallationShowOnBoardRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetInstallationShowOnBoard Show a saved GitHub App installation on the board, or hide it
+//
+// The "Show on board" tick on a saved installation. It applies at once:
+// the running sources are rebuilt before this answers, so reads use
+// every installation that is shown, enabled and not suspended, and skip
+// the rest. A hidden installation stays saved and listed. Lifting a
+// GitHub suspension doesn't show it again.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
+func (c *Client) SetInstallationShowOnBoard(ctx context.Context, id int64, body SetInstallationShowOnBoardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetInstallationShowOnBoardRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetSettingsSummary The signed-in user's settings, read without side effects
 //
 // The same data as `GET /api/v1/settings`, plus `webhookConfigured`. It
@@ -17101,6 +17191,53 @@ func NewSetFilterStateRequestWithBody(server string, contentType string, body io
 	return req, nil
 }
 
+// NewSetInstallationShowOnBoardRequest calls the generic SetInstallationShowOnBoard builder with application/json body
+func NewSetInstallationShowOnBoardRequest(server string, id int64, body SetInstallationShowOnBoardJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetInstallationShowOnBoardRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetInstallationShowOnBoardRequestWithBody constructs an http.Request for the SetInstallationShowOnBoard method, with any body, and a specified content type
+func NewSetInstallationShowOnBoardRequestWithBody(server string, id int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/settings/installations/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetSettingsSummaryRequest constructs an http.Request for the GetSettingsSummary method
 func NewGetSettingsSummaryRequest(server string) (*http.Request, error) {
 	var err error
@@ -20328,6 +20465,32 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /api/v1/settings/filter-state (the `SetFilterState` operationId).
 	SetFilterStateWithResponse(ctx context.Context, body SetFilterStateJSONRequestBody, reqEditors ...RequestEditorFn) (*SetFilterStateResponse, error)
+
+	// SetInstallationShowOnBoardWithBodyWithResponse Show a saved GitHub App installation on the board, or hide it
+	//
+	// The "Show on board" tick on a saved installation. It applies at once:
+	// the running sources are rebuilt before this answers, so reads use
+	// every installation that is shown, enabled and not suspended, and skip
+	// the rest. A hidden installation stays saved and listed. Lifting a
+	// GitHub suspension doesn't show it again.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
+	SetInstallationShowOnBoardWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetInstallationShowOnBoardResponse, error)
+
+	// SetInstallationShowOnBoardWithResponse Show a saved GitHub App installation on the board, or hide it
+	//
+	// The "Show on board" tick on a saved installation. It applies at once:
+	// the running sources are rebuilt before this answers, so reads use
+	// every installation that is shown, enabled and not suspended, and skip
+	// the rest. A hidden installation stays saved and listed. Lifting a
+	// GitHub suspension doesn't show it again.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
+	SetInstallationShowOnBoardWithResponse(ctx context.Context, id int64, body SetInstallationShowOnBoardJSONRequestBody, reqEditors ...RequestEditorFn) (*SetInstallationShowOnBoardResponse, error)
 
 	// GetSettingsSummaryWithResponse The signed-in user's settings, read without side effects
 	//
@@ -25128,6 +25291,75 @@ func (r SetFilterStateResponse) ContentType() string {
 	return ""
 }
 
+type SetInstallationShowOnBoardResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstallationShowResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetInstallationShowOnBoardResponse) GetJSON200() *InstallationShowResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetInstallationShowOnBoardResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetInstallationShowOnBoardResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetInstallationShowOnBoardResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SetInstallationShowOnBoardResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r SetInstallationShowOnBoardResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetInstallationShowOnBoardResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetInstallationShowOnBoardResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetInstallationShowOnBoardResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetSettingsSummaryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -29214,6 +29446,44 @@ func (c *ClientWithResponses) SetFilterStateWithResponse(ctx context.Context, bo
 	return ParseSetFilterStateResponse(rsp)
 }
 
+// SetInstallationShowOnBoardWithBodyWithResponse Show a saved GitHub App installation on the board, or hide it
+//
+// The "Show on board" tick on a saved installation. It applies at once:
+// the running sources are rebuilt before this answers, so reads use
+// every installation that is shown, enabled and not suspended, and skip
+// the rest. A hidden installation stays saved and listed. Lifting a
+// GitHub suspension doesn't show it again.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
+func (c *ClientWithResponses) SetInstallationShowOnBoardWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetInstallationShowOnBoardResponse, error) {
+	rsp, err := c.SetInstallationShowOnBoardWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetInstallationShowOnBoardResponse(rsp)
+}
+
+// SetInstallationShowOnBoardWithResponse Show a saved GitHub App installation on the board, or hide it
+//
+// The "Show on board" tick on a saved installation. It applies at once:
+// the running sources are rebuilt before this answers, so reads use
+// every installation that is shown, enabled and not suspended, and skip
+// the rest. A hidden installation stays saved and listed. Lifting a
+// GitHub suspension doesn't show it again.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
+func (c *ClientWithResponses) SetInstallationShowOnBoardWithResponse(ctx context.Context, id int64, body SetInstallationShowOnBoardJSONRequestBody, reqEditors ...RequestEditorFn) (*SetInstallationShowOnBoardResponse, error) {
+	rsp, err := c.SetInstallationShowOnBoard(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetInstallationShowOnBoardResponse(rsp)
+}
+
 // GetSettingsSummaryWithResponse The signed-in user's settings, read without side effects
 //
 // The same data as `GET /api/v1/settings`, plus `webhookConfigured`. It
@@ -33251,6 +33521,60 @@ func ParseSetFilterStateResponse(rsp *http.Response) (*SetFilterStateResponse, e
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetInstallationShowOnBoardResponse parses an HTTP response from a SetInstallationShowOnBoardWithResponse call
+func ParseSetInstallationShowOnBoardResponse(rsp *http.Response) (*SetInstallationShowOnBoardResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetInstallationShowOnBoardResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstallationShowResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 
