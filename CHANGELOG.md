@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.347.1](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v1.347.0...v1.347.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **ci:** take the spec baseline before fetching the new one ([#771](https://github.com/alrayyes/forge-dashboard-sdk-go/issues/771)) ([3e63178](https://github.com/alrayyes/forge-dashboard-sdk-go/commit/3e631781e4e68c36c9dc5adf04d3c41c6ef8b6a2))
+
 ## [1.347.0](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v1.346.0...v1.347.0) (2026-12-09)
 
 
