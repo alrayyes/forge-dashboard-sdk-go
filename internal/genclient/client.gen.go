@@ -129,6 +129,42 @@ func (e ApprovalWait) Valid() bool {
 	}
 }
 
+// Defines values for AuthMethodForgeForge.
+const (
+	AuthMethodForgeForgeForgejo AuthMethodForgeForge = "forgejo"
+	AuthMethodForgeForgeGithub  AuthMethodForgeForge = "github"
+)
+
+// Valid indicates whether the value is a known member of the AuthMethodForgeForge enum.
+func (e AuthMethodForgeForge) Valid() bool {
+	switch e {
+	case AuthMethodForgeForgeForgejo:
+		return true
+	case AuthMethodForgeForgeGithub:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuthMethodForgeIcon.
+const (
+	AuthMethodForgeIconForgejo AuthMethodForgeIcon = "forgejo"
+	AuthMethodForgeIconGithub  AuthMethodForgeIcon = "github"
+)
+
+// Valid indicates whether the value is a known member of the AuthMethodForgeIcon enum.
+func (e AuthMethodForgeIcon) Valid() bool {
+	switch e {
+	case AuthMethodForgeIconForgejo:
+		return true
+	case AuthMethodForgeIconGithub:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AutoMergeStatusState.
 const (
 	AutoMergeStatusStateStopped AutoMergeStatusState = "stopped"
@@ -1940,6 +1976,38 @@ type AllowedAction struct {
 // `awaitingWorkflowApproval` is the older boolean and reads false for
 // "unknown".
 type ApprovalWait string
+
+// AuthMethodForge defines model for AuthMethodForge.
+type AuthMethodForge struct {
+	// Forge Names the forge in the sign-in routes.
+	Forge AuthMethodForgeForge `json:"forge"`
+
+	// Icon A stable token the page maps to the forge's brand icon.
+	Icon AuthMethodForgeIcon `json:"icon"`
+
+	// Label Display name of the forge, such as "GitHub" or "Forgejo".
+	//
+	// Examples: GitHub
+	Label string `json:"label"`
+}
+
+// AuthMethodForgeForge Names the forge in the sign-in routes.
+type AuthMethodForgeForge string
+
+// AuthMethodForgeIcon A stable token the page maps to the forge's brand icon.
+type AuthMethodForgeIcon string
+
+// AuthMethods defines model for AuthMethods.
+type AuthMethods struct {
+	// Oauth Forges the owner can sign in with. Empty while registration is open.
+	Oauth []AuthMethodForge `json:"oauth"`
+
+	// Passkey True once an account holds a passkey.
+	Passkey bool `json:"passkey"`
+
+	// RegistrationOpen True only when the instance has zero registered users.
+	RegistrationOpen bool `json:"registrationOpen"`
+}
 
 // AutoMergeStatus Where an armed pull request stands, so the row can say why
 // auto-merge is waiting or stopped in words and not by colour. Present
@@ -7290,6 +7358,25 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/auth/logout (the `Logout` operationId).
 	Logout(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAuthMethods Which ways of signing in the login page can offer
+	//
+	// Unauthenticated, and never cached (`Cache-Control: no-store`), because
+	// the answer changes the moment a passkey is registered or a forge is
+	// linked. `passkey` is true once an account holds a passkey.
+	// `registrationOpen` is the same fact as `open` on
+	// GET /api/v1/auth/registration-status. While registration is open,
+	// `oauth` is empty: a forge sign-in must never stand in for the first
+	// passkey.
+	//
+	// `oauth` lists the forges the owner can sign in with: linked, with the
+	// account recorded, and opted in to sign-in. The per-forge opt-in in
+	// Settings does not exist yet, so no forge is opted in and `oauth` is
+	// always empty for now. It carries no host, login or
+	// account id, only what the page needs to draw a button.
+	//
+	// Corresponds with GET /api/v1/auth/methods (the `GetAuthMethods` operationId).
+	GetAuthMethods(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// BeginRegistration Start a passkey registration ceremony
 	//
 	// An instance has one user. The first registration on a fresh
@@ -10412,6 +10499,35 @@ func (c *Client) FinishLogin(ctx context.Context, body FinishLoginJSONRequestBod
 // Corresponds with POST /api/v1/auth/logout (the `Logout` operationId).
 func (c *Client) Logout(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewLogoutRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAuthMethods Which ways of signing in the login page can offer
+//
+// Unauthenticated, and never cached (`Cache-Control: no-store`), because
+// the answer changes the moment a passkey is registered or a forge is
+// linked. `passkey` is true once an account holds a passkey.
+// `registrationOpen` is the same fact as `open` on
+// GET /api/v1/auth/registration-status. While registration is open,
+// `oauth` is empty: a forge sign-in must never stand in for the first
+// passkey.
+//
+// `oauth` lists the forges the owner can sign in with: linked, with the
+// account recorded, and opted in to sign-in. The per-forge opt-in in
+// Settings does not exist yet, so no forge is opted in and `oauth` is
+// always empty for now. It carries no host, login or
+// account id, only what the page needs to draw a button.
+//
+// Corresponds with GET /api/v1/auth/methods (the `GetAuthMethods` operationId).
+func (c *Client) GetAuthMethods(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAuthMethodsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -14869,6 +14985,33 @@ func NewLogoutRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetAuthMethodsRequest constructs an http.Request for the GetAuthMethods method
+func NewGetAuthMethodsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/auth/methods")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewBeginRegistrationRequest constructs an http.Request for the BeginRegistration method
 func NewBeginRegistrationRequest(server string) (*http.Request, error) {
 	var err error
@@ -18583,6 +18726,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/auth/logout (the `Logout` operationId).
 	LogoutWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*LogoutResponse, error)
 
+	// GetAuthMethodsWithResponse Which ways of signing in the login page can offer
+	//
+	// Unauthenticated, and never cached (`Cache-Control: no-store`), because
+	// the answer changes the moment a passkey is registered or a forge is
+	// linked. `passkey` is true once an account holds a passkey.
+	// `registrationOpen` is the same fact as `open` on
+	// GET /api/v1/auth/registration-status. While registration is open,
+	// `oauth` is empty: a forge sign-in must never stand in for the first
+	// passkey.
+	//
+	// `oauth` lists the forges the owner can sign in with: linked, with the
+	// account recorded, and opted in to sign-in. The per-forge opt-in in
+	// Settings does not exist yet, so no forge is opted in and `oauth` is
+	// always empty for now. It carries no host, login or
+	// account id, only what the page needs to draw a button.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/auth/methods (the `GetAuthMethods` operationId).
+	GetAuthMethodsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAuthMethodsResponse, error)
+
 	// BeginRegistrationWithResponse Start a passkey registration ceremony
 	//
 	// An instance has one user. The first registration on a fresh
@@ -21999,6 +22163,61 @@ func (r LogoutResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r LogoutResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetAuthMethodsResponse200Headers the declared response headers of an HTTP 200 response for GetAuthMethods
+type GetAuthMethodsResponse200Headers struct {
+	CacheControl *string
+}
+
+type GetAuthMethodsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AuthMethods
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetAuthMethodsResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAuthMethodsResponse) GetJSON200() *AuthMethods {
+	return r.JSON200
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetAuthMethodsResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAuthMethodsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAuthMethodsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAuthMethodsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAuthMethodsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -27294,6 +27513,33 @@ func (c *ClientWithResponses) LogoutWithResponse(ctx context.Context, reqEditors
 	return ParseLogoutResponse(rsp)
 }
 
+// GetAuthMethodsWithResponse Which ways of signing in the login page can offer
+//
+// Unauthenticated, and never cached (`Cache-Control: no-store`), because
+// the answer changes the moment a passkey is registered or a forge is
+// linked. `passkey` is true once an account holds a passkey.
+// `registrationOpen` is the same fact as `open` on
+// GET /api/v1/auth/registration-status. While registration is open,
+// `oauth` is empty: a forge sign-in must never stand in for the first
+// passkey.
+//
+// `oauth` lists the forges the owner can sign in with: linked, with the
+// account recorded, and opted in to sign-in. The per-forge opt-in in
+// Settings does not exist yet, so no forge is opted in and `oauth` is
+// always empty for now. It carries no host, login or
+// account id, only what the page needs to draw a button.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/auth/methods (the `GetAuthMethods` operationId).
+func (c *ClientWithResponses) GetAuthMethodsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAuthMethodsResponse, error) {
+	rsp, err := c.GetAuthMethods(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAuthMethodsResponse(rsp)
+}
+
 // BeginRegistrationWithResponse Start a passkey registration ceremony
 //
 // An instance has one user. The first registration on a fresh
@@ -31341,6 +31587,52 @@ func ParseLogoutResponse(rsp *http.Response) (*LogoutResponse, error) {
 	response := &LogoutResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetAuthMethodsResponse parses an HTTP response from a GetAuthMethodsWithResponse call
+func ParseGetAuthMethodsResponse(rsp *http.Response) (*GetAuthMethodsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAuthMethodsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuthMethods
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetAuthMethodsResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil
