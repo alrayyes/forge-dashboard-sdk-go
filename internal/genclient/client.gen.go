@@ -4175,6 +4175,19 @@ type MainBranch struct {
 	// refresh does not make.
 	LatestRelease *MainBranchRelease `json:"latestRelease"`
 
+	// QueuedOnly True when the pipeline is waiting for a runner and nothing has
+	// started: `status` reads "running", no check is running, every check
+	// that has not finished is known to be queued (`checks.queued` equals
+	// `checks.waiting`, and is above 0), and none is held for approval or
+	// ungradable. Checks that already finished may sit beside the queued
+	// ones. False when anything runs, when a workflow is held for
+	// approval (`status` reads "awaiting_approval", or `checks.held` is above 0), and when the
+	// forge does not say which waiting checks are queued, as with a
+	// pending commit status. It is a fact beside `status`, not a new value of
+	// it, so `status` reads exactly as before. Always sent; a client that
+	// may talk to an older server reads a missing one as false.
+	QueuedOnly *bool `json:"queuedOnly,omitempty"`
+
 	// Rechecking True while `status`, `checks`, `latestRelease` or `advisories` were
 	// read before a check, release or advisory delivery the server trusts
 	// said they moved, and the branch is being read again. Those values are not guessed from the delivery; a client
@@ -5117,6 +5130,19 @@ type PullRequest struct {
 	// Cancel with `id`. A final outcome is not here: it is in the
 	// dashboard's `queuedActions`.
 	Queued *QueuedAction `json:"queued,omitempty"`
+
+	// QueuedOnly True when the pipeline is waiting for a runner and nothing has
+	// started: `ci` reads `pending`, no check is running, every check that has
+	// not finished is known to be queued (`checks.queued` equals
+	// `checks.waiting`, and is above 0), and none is held for approval or
+	// ungradable. Checks that already finished may sit beside the queued
+	// ones. False when anything runs, when a workflow is held for
+	// approval (`awaitingWorkflowApproval`, `checks.held`), and when the
+	// forge does not say which waiting checks are queued, as with a
+	// pending commit status. It is a fact beside `ci`, not a new value of
+	// it, so `ci` reads exactly as before. Always sent; a client that
+	// may talk to an older server reads a missing one as false.
+	QueuedOnly *bool `json:"queuedOnly,omitempty"`
 
 	// ReadyToMerge True when the pull request is mergeable, its CI is green and it
 	// isn't a draft: what the Ready quick filter lists. Always
