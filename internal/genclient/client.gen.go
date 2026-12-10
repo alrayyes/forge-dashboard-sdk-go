@@ -8072,6 +8072,18 @@ type ClientInterface interface {
 	// wins too: nothing is stored, and the browser goes to the page the
 	// sign-in was started from with `invalid_state`.
 	//
+	// The same address finishes a sign-in to the dashboard begun with
+	// `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
+	// no session. It checks the browser holds the `__Host-fd_login` cookie of
+	// that attempt, exchanges the code, and reads the account. It saves
+	// nothing and revokes nothing. If the account's id, on Forgejo with its
+	// instance, is the one linked and opted in, it starts a session
+	// and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
+	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
+	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
+	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
+	// `account_unreadable` or `internal`.
+	//
 	// Corresponds with GET /api/v1/connections/forgejo/callback (the `FinishForgejoConnection` operationId).
 	FinishForgejoConnection(ctx context.Context, params *FinishForgejoConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -8474,6 +8486,18 @@ type ClientInterface interface {
 	// was started. A disconnect that lands while the code is being exchanged
 	// wins too: nothing is stored, and the browser goes to the page the
 	// sign-in was started from with `invalid_state`.
+	//
+	// The same address finishes a sign-in to the dashboard begun with
+	// `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
+	// no session. It checks the browser holds the `__Host-fd_login` cookie of
+	// that attempt, exchanges the code, and reads the account. It saves
+	// nothing and revokes nothing. If the account's id, on Forgejo with its
+	// instance, is the one linked and opted in, it starts a session
+	// and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
+	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
+	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
+	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
+	// `account_unreadable` or `internal`.
 	//
 	// Corresponds with GET /api/v1/connections/github/callback (the `FinishGitHubConnection` operationId).
 	FinishGitHubConnection(ctx context.Context, params *FinishGitHubConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11524,6 +11548,18 @@ func (c *Client) StartForgejoConnection(ctx context.Context, body StartForgejoCo
 // wins too: nothing is stored, and the browser goes to the page the
 // sign-in was started from with `invalid_state`.
 //
+// The same address finishes a sign-in to the dashboard begun with
+// `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
+// no session. It checks the browser holds the `__Host-fd_login` cookie of
+// that attempt, exchanges the code, and reads the account. It saves
+// nothing and revokes nothing. If the account's id, on Forgejo with its
+// instance, is the one linked and opted in, it starts a session
+// and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
+// chosen at begin, else `/`. Anything else redirects to `/login.html` with
+// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
+// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
+// `account_unreadable` or `internal`.
+//
 // Corresponds with GET /api/v1/connections/forgejo/callback (the `FinishForgejoConnection` operationId).
 func (c *Client) FinishForgejoConnection(ctx context.Context, params *FinishForgejoConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewFinishForgejoConnectionRequest(c.Server, params)
@@ -12036,6 +12072,18 @@ func (c *Client) StartGitHubAppManifest(ctx context.Context, body StartGitHubApp
 // was started. A disconnect that lands while the code is being exchanged
 // wins too: nothing is stored, and the browser goes to the page the
 // sign-in was started from with `invalid_state`.
+//
+// The same address finishes a sign-in to the dashboard begun with
+// `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
+// no session. It checks the browser holds the `__Host-fd_login` cookie of
+// that attempt, exchanges the code, and reads the account. It saves
+// nothing and revokes nothing. If the account's id, on Forgejo with its
+// instance, is the one linked and opted in, it starts a session
+// and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
+// chosen at begin, else `/`. Anything else redirects to `/login.html` with
+// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
+// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
+// `account_unreadable` or `internal`.
 //
 // Corresponds with GET /api/v1/connections/github/callback (the `FinishGitHubConnection` operationId).
 func (c *Client) FinishGitHubConnection(ctx context.Context, params *FinishGitHubConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -20073,6 +20121,18 @@ type ClientWithResponsesInterface interface {
 	// wins too: nothing is stored, and the browser goes to the page the
 	// sign-in was started from with `invalid_state`.
 	//
+	// The same address finishes a sign-in to the dashboard begun with
+	// `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
+	// no session. It checks the browser holds the `__Host-fd_login` cookie of
+	// that attempt, exchanges the code, and reads the account. It saves
+	// nothing and revokes nothing. If the account's id, on Forgejo with its
+	// instance, is the one linked and opted in, it starts a session
+	// and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
+	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
+	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
+	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
+	// `account_unreadable` or `internal`.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/connections/forgejo/callback (the `FinishForgejoConnection` operationId).
@@ -20485,6 +20545,18 @@ type ClientWithResponsesInterface interface {
 	// was started. A disconnect that lands while the code is being exchanged
 	// wins too: nothing is stored, and the browser goes to the page the
 	// sign-in was started from with `invalid_state`.
+	//
+	// The same address finishes a sign-in to the dashboard begun with
+	// `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
+	// no session. It checks the browser holds the `__Host-fd_login` cookie of
+	// that attempt, exchanges the code, and reads the account. It saves
+	// nothing and revokes nothing. If the account's id, on Forgejo with its
+	// instance, is the one linked and opted in, it starts a session
+	// and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
+	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
+	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
+	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
+	// `account_unreadable` or `internal`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -29393,6 +29465,18 @@ func (c *ClientWithResponses) StartForgejoConnectionWithResponse(ctx context.Con
 // wins too: nothing is stored, and the browser goes to the page the
 // sign-in was started from with `invalid_state`.
 //
+// The same address finishes a sign-in to the dashboard begun with
+// `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
+// no session. It checks the browser holds the `__Host-fd_login` cookie of
+// that attempt, exchanges the code, and reads the account. It saves
+// nothing and revokes nothing. If the account's id, on Forgejo with its
+// instance, is the one linked and opted in, it starts a session
+// and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
+// chosen at begin, else `/`. Anything else redirects to `/login.html` with
+// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
+// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
+// `account_unreadable` or `internal`.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/connections/forgejo/callback (the `FinishForgejoConnection` operationId).
@@ -29871,6 +29955,18 @@ func (c *ClientWithResponses) StartGitHubAppManifestWithResponse(ctx context.Con
 // was started. A disconnect that lands while the code is being exchanged
 // wins too: nothing is stored, and the browser goes to the page the
 // sign-in was started from with `invalid_state`.
+//
+// The same address finishes a sign-in to the dashboard begun with
+// `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
+// no session. It checks the browser holds the `__Host-fd_login` cookie of
+// that attempt, exchanges the code, and reads the account. It saves
+// nothing and revokes nothing. If the account's id, on Forgejo with its
+// instance, is the one linked and opted in, it starts a session
+// and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
+// chosen at begin, else `/`. Anything else redirects to `/login.html` with
+// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
+// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
+// `account_unreadable` or `internal`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
