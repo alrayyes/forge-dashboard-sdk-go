@@ -4029,6 +4029,15 @@ type LinkedPullRequest struct {
 	// Examples: /pull-requests.html?pr=github/alrayyes/hush-hush/12
 	PageUrl string `json:"pageUrl"`
 
+	// QueuedOnly The same fact as `PullRequest.queuedOnly`, so a pill can say a
+	// pipeline waits for a runner without opening the pull request: true
+	// when `ci` reads `pending`, no check runs, and every unfinished
+	// check is known to be queued. False when anything runs, when a run
+	// is held for approval, and when the forge does not say which waits
+	// are queued. `ci` is unchanged beside it. Always sent; a client that
+	// may talk to an older server reads a missing one as false.
+	QueuedOnly *bool `json:"queuedOnly,omitempty"`
+
 	// Repo The pull request's repository as `owner/name`, which is not always the issue's own.
 	Repo string `json:"repo"`
 
