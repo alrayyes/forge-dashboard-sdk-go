@@ -1038,6 +1038,63 @@ func (e MilestoneState) Valid() bool {
 	}
 }
 
+// Defines values for MilestoneIssueState.
+const (
+	MilestoneIssueStateClosed MilestoneIssueState = "closed"
+	MilestoneIssueStateOpen   MilestoneIssueState = "open"
+)
+
+// Valid indicates whether the value is a known member of the MilestoneIssueState enum.
+func (e MilestoneIssueState) Valid() bool {
+	switch e {
+	case MilestoneIssueStateClosed:
+		return true
+	case MilestoneIssueStateOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MilestoneIssueLinkRelation.
+const (
+	MilestoneIssueLinkRelationCloses     MilestoneIssueLinkRelation = "closes"
+	MilestoneIssueLinkRelationMentions   MilestoneIssueLinkRelation = "mentions"
+	MilestoneIssueLinkRelationReferences MilestoneIssueLinkRelation = "references"
+)
+
+// Valid indicates whether the value is a known member of the MilestoneIssueLinkRelation enum.
+func (e MilestoneIssueLinkRelation) Valid() bool {
+	switch e {
+	case MilestoneIssueLinkRelationCloses:
+		return true
+	case MilestoneIssueLinkRelationMentions:
+		return true
+	case MilestoneIssueLinkRelationReferences:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MilestoneIssuesMilestoneState.
+const (
+	MilestoneIssuesMilestoneStateClosed MilestoneIssuesMilestoneState = "closed"
+	MilestoneIssuesMilestoneStateOpen   MilestoneIssuesMilestoneState = "open"
+)
+
+// Valid indicates whether the value is a known member of the MilestoneIssuesMilestoneState enum.
+func (e MilestoneIssuesMilestoneState) Valid() bool {
+	switch e {
+	case MilestoneIssuesMilestoneStateClosed:
+		return true
+	case MilestoneIssuesMilestoneStateOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PollCostState.
 const (
 	PollCostStateKnown   PollCostState = "known"
@@ -1548,6 +1605,27 @@ func (e GetImageParamsWidth) Valid() bool {
 	case N640:
 		return true
 	case N960:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetMilestoneIssuesParamsState.
+const (
+	GetMilestoneIssuesParamsStateAll    GetMilestoneIssuesParamsState = "all"
+	GetMilestoneIssuesParamsStateClosed GetMilestoneIssuesParamsState = "closed"
+	GetMilestoneIssuesParamsStateOpen   GetMilestoneIssuesParamsState = "open"
+)
+
+// Valid indicates whether the value is a known member of the GetMilestoneIssuesParamsState enum.
+func (e GetMilestoneIssuesParamsState) Valid() bool {
+	switch e {
+	case GetMilestoneIssuesParamsStateAll:
+		return true
+	case GetMilestoneIssuesParamsStateClosed:
+		return true
+	case GetMilestoneIssuesParamsStateOpen:
 		return true
 	default:
 		return false
@@ -3979,7 +4057,9 @@ type Label struct {
 	Name string `json:"name"`
 }
 
-// LinkedPullRequest One open pull request that will close an issue when it merges.
+// LinkedPullRequest One open pull request that relates to an issue: it will close it when it
+// merges, or it references it, or it mentions it. The relation is named
+// where the pull request is listed against the issue.
 type LinkedPullRequest struct {
 	// AwaitingWorkflowApproval The same flag as on the pull request itself: true when GitHub is
 	// holding a workflow run on the head commit until someone approves
@@ -4576,7 +4656,7 @@ type MergeStatus string
 
 // Milestone defines model for Milestone.
 type Milestone struct {
-	// ClosedCount Closed items in the milestone, pull requests included.
+	// ClosedCount Closed issues in the milestone, pull requests not counted.
 	ClosedCount int `json:"closedCount"`
 
 	// DueOn The due date as a calendar date, or null when there is none. It is
@@ -4592,8 +4672,8 @@ type Milestone struct {
 	// across the instance.
 	Number int `json:"number"`
 
-	// OpenCount Open items in the milestone. The forge counts pull requests as well
-	// as issues, so it can be more than the issues listed. Both counts
+	// OpenCount Open issues in the milestone, pull requests not counted, so it
+	// agrees with the issues the milestone's dialog lists. Both counts
 	// are as of the last time one of the milestone's issues was read. A
 	// GitHub poll between full reads asks only for changed issues, so a
 	// pull request joining, leaving or closing moves the counts only once
@@ -4610,6 +4690,151 @@ type Milestone struct {
 
 // MilestoneState defines model for Milestone.State.
 type MilestoneState string
+
+// MilestoneIssue An `Issue` as the Issues overview draws it, with the same fields and
+// meanings, re-listed here: every `Issue` field is repeated except the
+// three pull request lists, and a contract test fails when `Issue` gains
+// one this schema lacks. There are two differences. `linkedPullRequests`,
+// `mentionedByPullRequests` and `referencedByPullRequests` are one list,
+// `linked`, whose entries point at the page's `pullRequests`, so a pull
+// request's CI is sent once. And it adds `state`, `closedAt` and
+// `closedBy`.
+type MilestoneIssue struct {
+	Author          string `json:"author"`
+	AuthorAvatarUrl string `json:"authorAvatarUrl"`
+	AuthorUrl       string `json:"authorUrl"`
+
+	// ClosedAt When the issue closed, or null while it is open.
+	ClosedAt *time.Time `json:"closedAt"`
+
+	// ClosedBy The pull request that closed the issue, or null while it is open
+	// or when the forge's issue read doesn't say, which costs no extra
+	// call. GitHub says so in the same read, for an issue a pull request
+	// closed. Forgejo's issue read carries no such field, so it is always
+	// null there, and a client then shows the issue as closed with no
+	// "closed by".
+	ClosedBy     *MilestoneIssueClosedBy `json:"closedBy"`
+	CreatedAt    time.Time               `json:"createdAt"`
+	Forge        Forge                   `json:"forge"`
+	Housekeeping bool                    `json:"housekeeping"`
+	Labels       []Label                 `json:"labels"`
+
+	// Linked The open pull requests related to the issue, each with its
+	// relation, ordered by repository and number. Always present, and
+	// empty when there are none. A closed issue lists only pull requests
+	// that are still open. A pull request is listed once, under the
+	// first relation that fits: `closes`, then `references`, then
+	// `mentions`, the same as the overview row.
+	Linked    []MilestoneIssueLink `json:"linked"`
+	Milestone *Milestone           `json:"milestone"`
+	Number    int                  `json:"number"`
+	Repo      string               `json:"repo"`
+	State     MilestoneIssueState  `json:"state"`
+	Title     string               `json:"title"`
+	UpdatedAt time.Time            `json:"updatedAt"`
+	Url       string               `json:"url"`
+}
+
+// MilestoneIssueState defines model for MilestoneIssue.State.
+type MilestoneIssueState string
+
+// MilestoneIssueClosedBy defines model for MilestoneIssueClosedBy.
+type MilestoneIssueClosedBy struct {
+	Number int `json:"number"`
+
+	// Repo The pull request's repository as `owner/name`.
+	Repo string `json:"repo"`
+
+	// Url The pull request on its forge.
+	Url string `json:"url"`
+}
+
+// MilestoneIssueLink defines model for MilestoneIssueLink.
+type MilestoneIssueLink struct {
+	// Key A key of the answer's `pullRequests`, in the same format.
+	//
+	// Examples: github:alrayyes/hush-hush#7
+	Key string `json:"key"`
+
+	// Relation `closes`: the pull request will close the issue when it merges.
+	// GitHub takes this from its own closing references; Forgejo reads
+	// the closing keywords in the pull request's description, so a
+	// keyword it doesn't read isn't shown. `references`: Refs, Related
+	// to or See in the title or description. `mentions`: any other
+	// mention in the title or description. Both of the last two are read
+	// from text on both forges.
+	Relation MilestoneIssueLinkRelation `json:"relation"`
+}
+
+// MilestoneIssueLinkRelation `closes`: the pull request will close the issue when it merges.
+// GitHub takes this from its own closing references; Forgejo reads
+// the closing keywords in the pull request's description, so a
+// keyword it doesn't read isn't shown. `references`: Refs, Related
+// to or See in the title or description. `mentions`: any other
+// mention in the title or description. Both of the last two are read
+// from text on both forges.
+type MilestoneIssueLinkRelation string
+
+// MilestoneIssues One page of one milestone's issues, with its header.
+type MilestoneIssues struct {
+	// ClosedCount Closed issues in the milestone, pull requests not counted.
+	ClosedCount int `json:"closedCount"`
+
+	// Items This page's issues of this repository, newest first by issue
+	// number, in the `state` asked for.
+	Items []MilestoneIssue `json:"items"`
+
+	// Milestone The milestone's header.
+	Milestone struct {
+		// DueOn As `Milestone.dueOn`.
+		DueOn  *openapi_types.Date           `json:"dueOn"`
+		Number int                           `json:"number"`
+		State  MilestoneIssuesMilestoneState `json:"state"`
+		Title  string                        `json:"title"`
+
+		// Url The milestone's page on its forge.
+		Url string `json:"url"`
+	} `json:"milestone"`
+
+	// MoreUrl The milestone's issue list on the forge, for the issues this page
+	// doesn't hold. Null when nothing is cut off.
+	MoreUrl *string `json:"moreUrl"`
+
+	// NextCursor The `cursor` that asks for the next page of this repository, or
+	// null on the last page.
+	NextCursor *string `json:"nextCursor"`
+
+	// OpenCount Open issues in the milestone, pull requests not counted.
+	OpenCount int `json:"openCount"`
+
+	// PullRequests Every pull request that an item's `linked` names, once, keyed by
+	// `<forge>:<owner>/<name>#<number>` of the pull request, for example
+	// `github:alrayyes/hush-hush#7`: its own repository, not always the
+	// milestone's. It is the exact key the pull request rows of the
+	// dashboard feed are identified by (forge, `repo` and `number`
+	// joined this way, the repository's case as the feed gives it).
+	// Only open pull requests the dashboard already holds, so it is
+	// empty when nothing links.
+	PullRequests map[string]LinkedPullRequest `json:"pullRequests"`
+
+	// ReadAt When the forge was last read for this content. On a `stale` answer
+	// this is the earlier read being shown, not now.
+	ReadAt time.Time `json:"readAt"`
+
+	// Repo The repository's full name, "owner/repo".
+	//
+	// Examples: alrayyes/hush-hush
+	Repo string `json:"repo"`
+
+	// Stale Set on a details answer when the forge couldn't be read just now and
+	// the content is the last read, kept from before. The same for every
+	// forge. A client shows the content with a "may be out of date" notice
+	// built from this, and drops the notice when a later read succeeds.
+	Stale *DetailsStale `json:"stale,omitempty"`
+}
+
+// MilestoneIssuesMilestoneState defines model for MilestoneIssues.Milestone.State.
+type MilestoneIssuesMilestoneState string
 
 // NavCounts `countsByKind` under older names, kept while an open page still reads
 // them. A new client reads `countsByKind`.
@@ -6965,6 +7190,36 @@ type StartMergeStackJob409JSONResponseBody struct {
 	union json.RawMessage
 }
 
+// GetMilestoneIssuesParams defines parameters for GetMilestoneIssues.
+type GetMilestoneIssuesParams struct {
+	// Cursor A `nextCursor` from an earlier answer for this same repository,
+	// milestone and `state`. Opaque: a client passes it back as it is.
+	// Absent asks for the first page. A cursor is only valid with the
+	// `state` it came from: one given with a different `state`, or one
+	// that isn't valid at all, is a 400.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// State Which issues to list. `all` lists open and closed together.
+	// The header's counts are the whole milestone's whatever this is.
+	State *GetMilestoneIssuesParamsState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Limit The most items one page holds, per repository. A value outside 1
+	// to 50 is a 400.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cached When true, answer with the last read kept and don't ask the forge.
+	// A read is kept for one repository's milestone together with the
+	// `state`, `cursor` and `limit` it was asked with, so only a request
+	// with the same four finds it. One nothing was read for before, a
+	// page, `state` or `limit` included, is the usual 404, "nothing was
+	// read for this before". For showing something the moment a dialog
+	// opens, before the live read answers.
+	Cached *bool `form:"cached,omitempty" json:"cached,omitempty"`
+}
+
+// GetMilestoneIssuesParamsState defines parameters for GetMilestoneIssues.
+type GetMilestoneIssuesParamsState string
+
 // GetPullRequestChecksParams defines parameters for GetPullRequestChecks.
 type GetPullRequestChecksParams struct {
 	Forge Forge `form:"forge" json:"forge"`
@@ -8706,6 +8961,57 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/merge-stack-jobs/{id} (the `GetMergeStackJob` operationId).
 	GetMergeStackJob(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMilestoneIssues Read one milestone's issues, open and closed, on demand
+	//
+	// What the milestone dialog lists: the issues in one milestone of one
+	// repository, open and closed, as the Issues overview draws a row. The
+	// read happens only when a dialog opens. The closed issues are never
+	// part of GET /api/v1/dashboard's snapshot or its stream.
+	//
+	// A milestone belongs to one repository, so this answers for one
+	// repository. A page that merges same-named milestones from several
+	// repositories makes one call per repository and merges the answers
+	// itself. `limit`, `cursor`, `nextCursor` and `moreUrl` are all per
+	// repository, one call each.
+	//
+	// The answer is saved with the other details. Reading follows
+	// GET /api/v1/issues/details: `cached=true` answers with the saved read
+	// or a 404, and a 429 or 502 from the forge answers 200 with the saved
+	// read and `stale` set. Without a saved read those are errors.
+	//
+	// `state` picks which issues are listed: `open`, `closed` or `all`
+	// (the default). A dialog that shows an Open group and then a Closed
+	// group asks for each with its own `state`, and keeps one cursor for
+	// each. Items are ordered by issue number, newest first, within any
+	// `state`. On GitHub a cursor marks an issue, so it stays valid while
+	// issues close. On Forgejo it marks a page number, so an issue that
+	// changes state between two pages can be skipped or listed twice. A
+	// page holds at most `limit` issues. When more remain, `nextCursor` is the cursor for
+	// the next page and `moreUrl` is the milestone's issue list on the
+	// forge. `moreUrl` is null when nothing is cut off, which is when
+	// `nextCursor` is null.
+	//
+	// Each item is the Issues overview row (see `MilestoneIssue`) with its
+	// `state`, `closedAt` and `closedBy`. The pull requests that link to an
+	// issue are not repeated in each item. They come from the pull requests
+	// the dashboard already holds, so a read costs the forge no request for
+	// them, and they are the open ones only: a pull request that merged or
+	// closed is not in `linked`, and has no CI. An item's `linked` names
+	// each by a key into the top-level `pullRequests` map, which holds each
+	// pull request's CI and checks once, with the relation to that issue.
+	// The relations are the ones the overview row uses.
+	//
+	// `openCount`, `closedCount` and `items` are for this repository's
+	// milestone only, so a page that merges same-named milestones from
+	// several repositories adds them up itself. The two counts cover the
+	// whole milestone whatever `state` is asked for, so they don't change
+	// from one page or `state` to the next. They count issues only, pull
+	// requests left out, and so do `Milestone.openCount` and
+	// `Milestone.closedCount` everywhere else. The chip and this list agree.
+	//
+	// Corresponds with GET /api/v1/milestones/{forge}/{owner}/{repo}/{number}/issues (the `GetMilestoneIssues` operationId).
+	GetMilestoneIssues(ctx context.Context, forge Forge, owner string, repo string, number int, params *GetMilestoneIssuesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReportDashboardPresenceWithBody Say whether a browser tab of the dashboard is being looked at
 	//
@@ -12321,6 +12627,67 @@ func (c *Client) StartMergeStackJob(ctx context.Context, body StartMergeStackJob
 // Corresponds with GET /api/v1/merge-stack-jobs/{id} (the `GetMergeStackJob` operationId).
 func (c *Client) GetMergeStackJob(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMergeStackJobRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMilestoneIssues Read one milestone's issues, open and closed, on demand
+//
+// What the milestone dialog lists: the issues in one milestone of one
+// repository, open and closed, as the Issues overview draws a row. The
+// read happens only when a dialog opens. The closed issues are never
+// part of GET /api/v1/dashboard's snapshot or its stream.
+//
+// A milestone belongs to one repository, so this answers for one
+// repository. A page that merges same-named milestones from several
+// repositories makes one call per repository and merges the answers
+// itself. `limit`, `cursor`, `nextCursor` and `moreUrl` are all per
+// repository, one call each.
+//
+// The answer is saved with the other details. Reading follows
+// GET /api/v1/issues/details: `cached=true` answers with the saved read
+// or a 404, and a 429 or 502 from the forge answers 200 with the saved
+// read and `stale` set. Without a saved read those are errors.
+//
+// `state` picks which issues are listed: `open`, `closed` or `all`
+// (the default). A dialog that shows an Open group and then a Closed
+// group asks for each with its own `state`, and keeps one cursor for
+// each. Items are ordered by issue number, newest first, within any
+// `state`. On GitHub a cursor marks an issue, so it stays valid while
+// issues close. On Forgejo it marks a page number, so an issue that
+// changes state between two pages can be skipped or listed twice. A
+// page holds at most `limit` issues. When more remain, `nextCursor` is the cursor for
+// the next page and `moreUrl` is the milestone's issue list on the
+// forge. `moreUrl` is null when nothing is cut off, which is when
+// `nextCursor` is null.
+//
+// Each item is the Issues overview row (see `MilestoneIssue`) with its
+// `state`, `closedAt` and `closedBy`. The pull requests that link to an
+// issue are not repeated in each item. They come from the pull requests
+// the dashboard already holds, so a read costs the forge no request for
+// them, and they are the open ones only: a pull request that merged or
+// closed is not in `linked`, and has no CI. An item's `linked` names
+// each by a key into the top-level `pullRequests` map, which holds each
+// pull request's CI and checks once, with the relation to that issue.
+// The relations are the ones the overview row uses.
+//
+// `openCount`, `closedCount` and `items` are for this repository's
+// milestone only, so a page that merges same-named milestones from
+// several repositories adds them up itself. The two counts cover the
+// whole milestone whatever `state` is asked for, so they don't change
+// from one page or `state` to the next. They count issues only, pull
+// requests left out, and so do `Milestone.openCount` and
+// `Milestone.closedCount` everywhere else. The chip and this list agree.
+//
+// Corresponds with GET /api/v1/milestones/{forge}/{owner}/{repo}/{number}/issues (the `GetMilestoneIssues` operationId).
+func (c *Client) GetMilestoneIssues(ctx context.Context, forge Forge, owner string, repo string, number int, params *GetMilestoneIssuesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMilestoneIssuesRequest(c.Server, forge, owner, repo, number, params)
 	if err != nil {
 		return nil, err
 	}
@@ -16733,6 +17100,124 @@ func NewGetMergeStackJobRequest(server string, id string) (*http.Request, error)
 	return req, nil
 }
 
+// NewGetMilestoneIssuesRequest constructs an http.Request for the GetMilestoneIssues method
+func NewGetMilestoneIssuesRequest(server string, forge Forge, owner string, repo string, number int, params *GetMilestoneIssuesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "forge", forge, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "owner", owner, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam3 string
+
+	pathParam3, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/milestones/%s/%s/%s/%s/issues", pathParam0, pathParam1, pathParam2, pathParam3)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cached != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cached", *params.Cached, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewReportDashboardPresenceRequest calls the generic ReportDashboardPresence builder with application/json body
 func NewReportDashboardPresenceRequest(server string, body ReportDashboardPresenceJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -20199,6 +20684,59 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/merge-stack-jobs/{id} (the `GetMergeStackJob` operationId).
 	GetMergeStackJobWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetMergeStackJobResponse, error)
+
+	// GetMilestoneIssuesWithResponse Read one milestone's issues, open and closed, on demand
+	//
+	// What the milestone dialog lists: the issues in one milestone of one
+	// repository, open and closed, as the Issues overview draws a row. The
+	// read happens only when a dialog opens. The closed issues are never
+	// part of GET /api/v1/dashboard's snapshot or its stream.
+	//
+	// A milestone belongs to one repository, so this answers for one
+	// repository. A page that merges same-named milestones from several
+	// repositories makes one call per repository and merges the answers
+	// itself. `limit`, `cursor`, `nextCursor` and `moreUrl` are all per
+	// repository, one call each.
+	//
+	// The answer is saved with the other details. Reading follows
+	// GET /api/v1/issues/details: `cached=true` answers with the saved read
+	// or a 404, and a 429 or 502 from the forge answers 200 with the saved
+	// read and `stale` set. Without a saved read those are errors.
+	//
+	// `state` picks which issues are listed: `open`, `closed` or `all`
+	// (the default). A dialog that shows an Open group and then a Closed
+	// group asks for each with its own `state`, and keeps one cursor for
+	// each. Items are ordered by issue number, newest first, within any
+	// `state`. On GitHub a cursor marks an issue, so it stays valid while
+	// issues close. On Forgejo it marks a page number, so an issue that
+	// changes state between two pages can be skipped or listed twice. A
+	// page holds at most `limit` issues. When more remain, `nextCursor` is the cursor for
+	// the next page and `moreUrl` is the milestone's issue list on the
+	// forge. `moreUrl` is null when nothing is cut off, which is when
+	// `nextCursor` is null.
+	//
+	// Each item is the Issues overview row (see `MilestoneIssue`) with its
+	// `state`, `closedAt` and `closedBy`. The pull requests that link to an
+	// issue are not repeated in each item. They come from the pull requests
+	// the dashboard already holds, so a read costs the forge no request for
+	// them, and they are the open ones only: a pull request that merged or
+	// closed is not in `linked`, and has no CI. An item's `linked` names
+	// each by a key into the top-level `pullRequests` map, which holds each
+	// pull request's CI and checks once, with the relation to that issue.
+	// The relations are the ones the overview row uses.
+	//
+	// `openCount`, `closedCount` and `items` are for this repository's
+	// milestone only, so a page that merges same-named milestones from
+	// several repositories adds them up itself. The two counts cover the
+	// whole milestone whatever `state` is asked for, so they don't change
+	// from one page or `state` to the next. They count issues only, pull
+	// requests left out, and so do `Milestone.openCount` and
+	// `Milestone.closedCount` everywhere else. The chip and this list agree.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/milestones/{forge}/{owner}/{repo}/{number}/issues (the `GetMilestoneIssues` operationId).
+	GetMilestoneIssuesWithResponse(ctx context.Context, forge Forge, owner string, repo string, number int, params *GetMilestoneIssuesParams, reqEditors ...RequestEditorFn) (*GetMilestoneIssuesResponse, error)
 
 	// ReportDashboardPresenceWithBodyWithResponse Say whether a browser tab of the dashboard is being looked at
 	//
@@ -24383,6 +24921,89 @@ func (r GetMergeStackJobResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetMergeStackJobResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMilestoneIssuesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MilestoneIssues
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitedError
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMilestoneIssuesResponse) GetJSON200() *MilestoneIssues {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetMilestoneIssuesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMilestoneIssuesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetMilestoneIssuesResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMilestoneIssuesResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetMilestoneIssuesResponse) GetJSON429() *RateLimitedError {
+	return r.JSON429
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetMilestoneIssuesResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMilestoneIssuesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMilestoneIssuesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMilestoneIssuesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMilestoneIssuesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -29330,6 +29951,65 @@ func (c *ClientWithResponses) GetMergeStackJobWithResponse(ctx context.Context, 
 	return ParseGetMergeStackJobResponse(rsp)
 }
 
+// GetMilestoneIssuesWithResponse Read one milestone's issues, open and closed, on demand
+//
+// What the milestone dialog lists: the issues in one milestone of one
+// repository, open and closed, as the Issues overview draws a row. The
+// read happens only when a dialog opens. The closed issues are never
+// part of GET /api/v1/dashboard's snapshot or its stream.
+//
+// A milestone belongs to one repository, so this answers for one
+// repository. A page that merges same-named milestones from several
+// repositories makes one call per repository and merges the answers
+// itself. `limit`, `cursor`, `nextCursor` and `moreUrl` are all per
+// repository, one call each.
+//
+// The answer is saved with the other details. Reading follows
+// GET /api/v1/issues/details: `cached=true` answers with the saved read
+// or a 404, and a 429 or 502 from the forge answers 200 with the saved
+// read and `stale` set. Without a saved read those are errors.
+//
+// `state` picks which issues are listed: `open`, `closed` or `all`
+// (the default). A dialog that shows an Open group and then a Closed
+// group asks for each with its own `state`, and keeps one cursor for
+// each. Items are ordered by issue number, newest first, within any
+// `state`. On GitHub a cursor marks an issue, so it stays valid while
+// issues close. On Forgejo it marks a page number, so an issue that
+// changes state between two pages can be skipped or listed twice. A
+// page holds at most `limit` issues. When more remain, `nextCursor` is the cursor for
+// the next page and `moreUrl` is the milestone's issue list on the
+// forge. `moreUrl` is null when nothing is cut off, which is when
+// `nextCursor` is null.
+//
+// Each item is the Issues overview row (see `MilestoneIssue`) with its
+// `state`, `closedAt` and `closedBy`. The pull requests that link to an
+// issue are not repeated in each item. They come from the pull requests
+// the dashboard already holds, so a read costs the forge no request for
+// them, and they are the open ones only: a pull request that merged or
+// closed is not in `linked`, and has no CI. An item's `linked` names
+// each by a key into the top-level `pullRequests` map, which holds each
+// pull request's CI and checks once, with the relation to that issue.
+// The relations are the ones the overview row uses.
+//
+// `openCount`, `closedCount` and `items` are for this repository's
+// milestone only, so a page that merges same-named milestones from
+// several repositories adds them up itself. The two counts cover the
+// whole milestone whatever `state` is asked for, so they don't change
+// from one page or `state` to the next. They count issues only, pull
+// requests left out, and so do `Milestone.openCount` and
+// `Milestone.closedCount` everywhere else. The chip and this list agree.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/milestones/{forge}/{owner}/{repo}/{number}/issues (the `GetMilestoneIssues` operationId).
+func (c *ClientWithResponses) GetMilestoneIssuesWithResponse(ctx context.Context, forge Forge, owner string, repo string, number int, params *GetMilestoneIssuesParams, reqEditors ...RequestEditorFn) (*GetMilestoneIssuesResponse, error) {
+	rsp, err := c.GetMilestoneIssues(ctx, forge, owner, repo, number, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMilestoneIssuesResponse(rsp)
+}
+
 // ReportDashboardPresenceWithBodyWithResponse Say whether a browser tab of the dashboard is being looked at
 //
 // The page calls this when its tab becomes visible or hidden
@@ -33451,6 +34131,74 @@ func ParseGetMergeStackJobResponse(rsp *http.Response) (*GetMergeStackJobRespons
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMilestoneIssuesResponse parses an HTTP response from a GetMilestoneIssuesWithResponse call
+func ParseGetMilestoneIssuesResponse(rsp *http.Response) (*GetMilestoneIssuesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMilestoneIssuesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MilestoneIssues
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitedError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 
