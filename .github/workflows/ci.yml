@@ -30,6 +30,8 @@ jobs:
         run: ./scripts/sweep-release-prs.test.sh
       - name: A failed diff fails the audit job
         run: ./scripts/audit-diff.test.sh
+      - name: Spec classification flags breaking changes
+        run: ./scripts/classify-spec.test.sh
       - name: test the hook tool runner
         run: ./scripts/test-hook-tool.sh
       - name: Test the regeneration gate
