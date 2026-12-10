@@ -1539,6 +1539,24 @@ func (e UpdateRequestPhase) Valid() bool {
 	}
 }
 
+// Defines values for BeginAuthOAuthParamsForge.
+const (
+	BeginAuthOAuthParamsForgeForgejo BeginAuthOAuthParamsForge = "forgejo"
+	BeginAuthOAuthParamsForgeGithub  BeginAuthOAuthParamsForge = "github"
+)
+
+// Valid indicates whether the value is a known member of the BeginAuthOAuthParamsForge enum.
+func (e BeginAuthOAuthParamsForge) Valid() bool {
+	switch e {
+	case BeginAuthOAuthParamsForgeForgejo:
+		return true
+	case BeginAuthOAuthParamsForgeGithub:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DisconnectGitHub200JSONResponseBodyRevoked.
 const (
 	False DisconnectGitHub200JSONResponseBodyRevoked = false
@@ -2124,6 +2142,17 @@ type AuthMethods struct {
 
 	// RegistrationOpen True only when the instance has zero registered users.
 	RegistrationOpen bool `json:"registrationOpen"`
+}
+
+// AuthOAuthBeginRequest defines model for AuthOAuthBeginRequest.
+type AuthOAuthBeginRequest struct {
+	// Next A path on this site to open once signed in.
+	Next *string `json:"next,omitempty"`
+}
+
+// AuthOAuthBeginResponse defines model for AuthOAuthBeginResponse.
+type AuthOAuthBeginResponse struct {
+	Url string `json:"url"`
 }
 
 // AutoMergeStatus Where an armed pull request stands, so the row can say why
@@ -6998,6 +7027,9 @@ type FinishAddCredentialParams struct {
 	Label string `form:"label" json:"label"`
 }
 
+// BeginAuthOAuthParamsForge defines parameters for BeginAuthOAuth.
+type BeginAuthOAuthParamsForge string
+
 // GetCheckLogParams defines parameters for GetCheckLog.
 type GetCheckLogParams struct {
 	Forge Forge `form:"forge" json:"forge"`
@@ -7321,6 +7353,9 @@ type RenameCredentialJSONRequestBody = RenameCredentialRequest
 
 // FinishLoginJSONRequestBody defines body for FinishLogin for application/json ContentType.
 type FinishLoginJSONRequestBody = WebAuthnCeremonyOptions
+
+// BeginAuthOAuthJSONRequestBody defines body for BeginAuthOAuth for application/json ContentType.
+type BeginAuthOAuthJSONRequestBody = AuthOAuthBeginRequest
 
 // FinishRegistrationJSONRequestBody defines body for FinishRegistration for application/json ContentType.
 type FinishRegistrationJSONRequestBody = WebAuthnCeremonyOptions
@@ -7701,6 +7736,64 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/auth/methods (the `GetAuthMethods` operationId).
 	GetAuthMethods(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginAuthOAuthWithBody Start signing in with a connected forge account
+	//
+	// Unauthenticated, and never cached. Starts a sign-in with the account the
+	// owner linked for `forge` and allowed to sign in
+	// (`PUT /api/v1/connections/{forge}/sign-in`), and returns the forge's
+	// consent page. The browser goes there, and the forge sends it back to the
+	// connect callback, which finishes the sign-in.
+	//
+	// The answer sets `__Host-fd_login`, a ten-minute `HttpOnly`, `Secure`,
+	// `SameSite=Lax` cookie. Only the browser that holds it can finish this
+	// attempt, so a sign-in can't be started in one browser and completed in
+	// another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
+	// localhost.
+	//
+	// `next` is the page to open once signed in. It must be a path on this
+	// site: one `/` first, never `//` or a backslash, no control characters.
+	// Anything else is 400 `invalid_next`.
+	//
+	// A forge that isn't on offer, for any reason, answers the same 404
+	// `not_available`: not opted in, not linked, no client on this server, or
+	// no account holds a passkey yet. The same list is on
+	// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
+	// the answer is 429 `rate_limited` with `Retry-After`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/auth/oauth/{forge}/begin (the `BeginAuthOAuth` operationId).
+	BeginAuthOAuthWithBody(ctx context.Context, forge BeginAuthOAuthParamsForge, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginAuthOAuth Start signing in with a connected forge account
+	//
+	// Unauthenticated, and never cached. Starts a sign-in with the account the
+	// owner linked for `forge` and allowed to sign in
+	// (`PUT /api/v1/connections/{forge}/sign-in`), and returns the forge's
+	// consent page. The browser goes there, and the forge sends it back to the
+	// connect callback, which finishes the sign-in.
+	//
+	// The answer sets `__Host-fd_login`, a ten-minute `HttpOnly`, `Secure`,
+	// `SameSite=Lax` cookie. Only the browser that holds it can finish this
+	// attempt, so a sign-in can't be started in one browser and completed in
+	// another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
+	// localhost.
+	//
+	// `next` is the page to open once signed in. It must be a path on this
+	// site: one `/` first, never `//` or a backslash, no control characters.
+	// Anything else is 400 `invalid_next`.
+	//
+	// A forge that isn't on offer, for any reason, answers the same 404
+	// `not_available`: not opted in, not linked, no client on this server, or
+	// no account holds a passkey yet. The same list is on
+	// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
+	// the answer is 429 `rate_limited` with `Retry-After`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/auth/oauth/{forge}/begin (the `BeginAuthOAuth` operationId).
+	BeginAuthOAuth(ctx context.Context, forge BeginAuthOAuthParamsForge, body BeginAuthOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// BeginRegistration Start a passkey registration ceremony
 	//
@@ -10954,6 +11047,84 @@ func (c *Client) Logout(ctx context.Context, reqEditors ...RequestEditorFn) (*ht
 // Corresponds with GET /api/v1/auth/methods (the `GetAuthMethods` operationId).
 func (c *Client) GetAuthMethods(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAuthMethodsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginAuthOAuthWithBody Start signing in with a connected forge account
+//
+// Unauthenticated, and never cached. Starts a sign-in with the account the
+// owner linked for `forge` and allowed to sign in
+// (`PUT /api/v1/connections/{forge}/sign-in`), and returns the forge's
+// consent page. The browser goes there, and the forge sends it back to the
+// connect callback, which finishes the sign-in.
+//
+// The answer sets `__Host-fd_login`, a ten-minute `HttpOnly`, `Secure`,
+// `SameSite=Lax` cookie. Only the browser that holds it can finish this
+// attempt, so a sign-in can't be started in one browser and completed in
+// another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
+// localhost.
+//
+// `next` is the page to open once signed in. It must be a path on this
+// site: one `/` first, never `//` or a backslash, no control characters.
+// Anything else is 400 `invalid_next`.
+//
+// A forge that isn't on offer, for any reason, answers the same 404
+// `not_available`: not opted in, not linked, no client on this server, or
+// no account holds a passkey yet. The same list is on
+// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
+// the answer is 429 `rate_limited` with `Retry-After`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/auth/oauth/{forge}/begin (the `BeginAuthOAuth` operationId).
+func (c *Client) BeginAuthOAuthWithBody(ctx context.Context, forge BeginAuthOAuthParamsForge, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginAuthOAuthRequestWithBody(c.Server, forge, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginAuthOAuth Start signing in with a connected forge account
+//
+// Unauthenticated, and never cached. Starts a sign-in with the account the
+// owner linked for `forge` and allowed to sign in
+// (`PUT /api/v1/connections/{forge}/sign-in`), and returns the forge's
+// consent page. The browser goes there, and the forge sends it back to the
+// connect callback, which finishes the sign-in.
+//
+// The answer sets `__Host-fd_login`, a ten-minute `HttpOnly`, `Secure`,
+// `SameSite=Lax` cookie. Only the browser that holds it can finish this
+// attempt, so a sign-in can't be started in one browser and completed in
+// another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
+// localhost.
+//
+// `next` is the page to open once signed in. It must be a path on this
+// site: one `/` first, never `//` or a backslash, no control characters.
+// Anything else is 400 `invalid_next`.
+//
+// A forge that isn't on offer, for any reason, answers the same 404
+// `not_available`: not opted in, not linked, no client on this server, or
+// no account holds a passkey yet. The same list is on
+// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
+// the answer is 429 `rate_limited` with `Retry-After`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/auth/oauth/{forge}/begin (the `BeginAuthOAuth` operationId).
+func (c *Client) BeginAuthOAuth(ctx context.Context, forge BeginAuthOAuthParamsForge, body BeginAuthOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginAuthOAuthRequest(c.Server, forge, body)
 	if err != nil {
 		return nil, err
 	}
@@ -15580,6 +15751,53 @@ func NewGetAuthMethodsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewBeginAuthOAuthRequest calls the generic BeginAuthOAuth builder with application/json body
+func NewBeginAuthOAuthRequest(server string, forge BeginAuthOAuthParamsForge, body BeginAuthOAuthJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBeginAuthOAuthRequestWithBody(server, forge, "application/json", bodyReader)
+}
+
+// NewBeginAuthOAuthRequestWithBody constructs an http.Request for the BeginAuthOAuth method, with any body, and a specified content type
+func NewBeginAuthOAuthRequestWithBody(server string, forge BeginAuthOAuthParamsForge, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "forge", forge, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/auth/oauth/%s/begin", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewBeginRegistrationRequest constructs an http.Request for the BeginRegistration method
 func NewBeginRegistrationRequest(server string) (*http.Request, error) {
 	var err error
@@ -19506,6 +19724,64 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/auth/methods (the `GetAuthMethods` operationId).
 	GetAuthMethodsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAuthMethodsResponse, error)
 
+	// BeginAuthOAuthWithBodyWithResponse Start signing in with a connected forge account
+	//
+	// Unauthenticated, and never cached. Starts a sign-in with the account the
+	// owner linked for `forge` and allowed to sign in
+	// (`PUT /api/v1/connections/{forge}/sign-in`), and returns the forge's
+	// consent page. The browser goes there, and the forge sends it back to the
+	// connect callback, which finishes the sign-in.
+	//
+	// The answer sets `__Host-fd_login`, a ten-minute `HttpOnly`, `Secure`,
+	// `SameSite=Lax` cookie. Only the browser that holds it can finish this
+	// attempt, so a sign-in can't be started in one browser and completed in
+	// another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
+	// localhost.
+	//
+	// `next` is the page to open once signed in. It must be a path on this
+	// site: one `/` first, never `//` or a backslash, no control characters.
+	// Anything else is 400 `invalid_next`.
+	//
+	// A forge that isn't on offer, for any reason, answers the same 404
+	// `not_available`: not opted in, not linked, no client on this server, or
+	// no account holds a passkey yet. The same list is on
+	// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
+	// the answer is 429 `rate_limited` with `Retry-After`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/auth/oauth/{forge}/begin (the `BeginAuthOAuth` operationId).
+	BeginAuthOAuthWithBodyWithResponse(ctx context.Context, forge BeginAuthOAuthParamsForge, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginAuthOAuthResponse, error)
+
+	// BeginAuthOAuthWithResponse Start signing in with a connected forge account
+	//
+	// Unauthenticated, and never cached. Starts a sign-in with the account the
+	// owner linked for `forge` and allowed to sign in
+	// (`PUT /api/v1/connections/{forge}/sign-in`), and returns the forge's
+	// consent page. The browser goes there, and the forge sends it back to the
+	// connect callback, which finishes the sign-in.
+	//
+	// The answer sets `__Host-fd_login`, a ten-minute `HttpOnly`, `Secure`,
+	// `SameSite=Lax` cookie. Only the browser that holds it can finish this
+	// attempt, so a sign-in can't be started in one browser and completed in
+	// another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
+	// localhost.
+	//
+	// `next` is the page to open once signed in. It must be a path on this
+	// site: one `/` first, never `//` or a backslash, no control characters.
+	// Anything else is 400 `invalid_next`.
+	//
+	// A forge that isn't on offer, for any reason, answers the same 404
+	// `not_available`: not opted in, not linked, no client on this server, or
+	// no account holds a passkey yet. The same list is on
+	// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
+	// the answer is 429 `rate_limited` with `Retry-After`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/auth/oauth/{forge}/begin (the `BeginAuthOAuth` operationId).
+	BeginAuthOAuthWithResponse(ctx context.Context, forge BeginAuthOAuthParamsForge, body BeginAuthOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginAuthOAuthResponse, error)
+
 	// BeginRegistrationWithResponse Start a passkey registration ceremony
 	//
 	// An instance has one user. The first registration on a fresh
@@ -23083,6 +23359,90 @@ func (r GetAuthMethodsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAuthMethodsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// BeginAuthOAuthResponse200Headers the declared response headers of an HTTP 200 response for BeginAuthOAuth
+type BeginAuthOAuthResponse200Headers struct {
+	CacheControl *string
+	SetCookie    *string
+}
+
+// BeginAuthOAuthResponse429Headers the declared response headers of an HTTP 429 response for BeginAuthOAuth
+type BeginAuthOAuthResponse429Headers struct {
+	RetryAfter *int
+}
+
+type BeginAuthOAuthResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AuthOAuthBeginResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *BeginAuthOAuthResponse200Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *BeginAuthOAuthResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BeginAuthOAuthResponse) GetJSON200() *AuthOAuthBeginResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r BeginAuthOAuthResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r BeginAuthOAuthResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r BeginAuthOAuthResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r BeginAuthOAuthResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginAuthOAuthResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginAuthOAuthResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginAuthOAuthResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginAuthOAuthResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -28604,6 +28964,76 @@ func (c *ClientWithResponses) GetAuthMethodsWithResponse(ctx context.Context, re
 	return ParseGetAuthMethodsResponse(rsp)
 }
 
+// BeginAuthOAuthWithBodyWithResponse Start signing in with a connected forge account
+//
+// Unauthenticated, and never cached. Starts a sign-in with the account the
+// owner linked for `forge` and allowed to sign in
+// (`PUT /api/v1/connections/{forge}/sign-in`), and returns the forge's
+// consent page. The browser goes there, and the forge sends it back to the
+// connect callback, which finishes the sign-in.
+//
+// The answer sets `__Host-fd_login`, a ten-minute `HttpOnly`, `Secure`,
+// `SameSite=Lax` cookie. Only the browser that holds it can finish this
+// attempt, so a sign-in can't be started in one browser and completed in
+// another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
+// localhost.
+//
+// `next` is the page to open once signed in. It must be a path on this
+// site: one `/` first, never `//` or a backslash, no control characters.
+// Anything else is 400 `invalid_next`.
+//
+// A forge that isn't on offer, for any reason, answers the same 404
+// `not_available`: not opted in, not linked, no client on this server, or
+// no account holds a passkey yet. The same list is on
+// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
+// the answer is 429 `rate_limited` with `Retry-After`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/auth/oauth/{forge}/begin (the `BeginAuthOAuth` operationId).
+func (c *ClientWithResponses) BeginAuthOAuthWithBodyWithResponse(ctx context.Context, forge BeginAuthOAuthParamsForge, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginAuthOAuthResponse, error) {
+	rsp, err := c.BeginAuthOAuthWithBody(ctx, forge, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginAuthOAuthResponse(rsp)
+}
+
+// BeginAuthOAuthWithResponse Start signing in with a connected forge account
+//
+// Unauthenticated, and never cached. Starts a sign-in with the account the
+// owner linked for `forge` and allowed to sign in
+// (`PUT /api/v1/connections/{forge}/sign-in`), and returns the forge's
+// consent page. The browser goes there, and the forge sends it back to the
+// connect callback, which finishes the sign-in.
+//
+// The answer sets `__Host-fd_login`, a ten-minute `HttpOnly`, `Secure`,
+// `SameSite=Lax` cookie. Only the browser that holds it can finish this
+// attempt, so a sign-in can't be started in one browser and completed in
+// another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
+// localhost.
+//
+// `next` is the page to open once signed in. It must be a path on this
+// site: one `/` first, never `//` or a backslash, no control characters.
+// Anything else is 400 `invalid_next`.
+//
+// A forge that isn't on offer, for any reason, answers the same 404
+// `not_available`: not opted in, not linked, no client on this server, or
+// no account holds a passkey yet. The same list is on
+// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
+// the answer is 429 `rate_limited` with `Retry-After`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/auth/oauth/{forge}/begin (the `BeginAuthOAuth` operationId).
+func (c *ClientWithResponses) BeginAuthOAuthWithResponse(ctx context.Context, forge BeginAuthOAuthParamsForge, body BeginAuthOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginAuthOAuthResponse, error) {
+	rsp, err := c.BeginAuthOAuth(ctx, forge, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginAuthOAuthResponse(rsp)
+}
+
 // BeginRegistrationWithResponse Start a passkey registration ceremony
 //
 // An instance has one user. The first registration on a fresh
@@ -32827,6 +33257,90 @@ func ParseGetAuthMethodsResponse(rsp *http.Response) (*GetAuthMethodsResponse, e
 			headers.CacheControl = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseBeginAuthOAuthResponse parses an HTTP response from a BeginAuthOAuthWithResponse call
+func ParseBeginAuthOAuthResponse(rsp *http.Response) (*BeginAuthOAuthResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginAuthOAuthResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuthOAuthBeginResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers BeginAuthOAuthResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 429:
+		var headers BeginAuthOAuthResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
 	}
 
 	return response, nil
