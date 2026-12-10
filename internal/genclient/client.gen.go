@@ -614,16 +614,16 @@ func (e ForgeFailureRequest) Valid() bool {
 
 // Defines values for ForgeHealthCause.
 const (
-	Slow     ForgeHealthCause = "slow"
-	Starting ForgeHealthCause = "starting"
+	ForgeHealthCauseSlow     ForgeHealthCause = "slow"
+	ForgeHealthCauseStarting ForgeHealthCause = "starting"
 )
 
 // Valid indicates whether the value is a known member of the ForgeHealthCause enum.
 func (e ForgeHealthCause) Valid() bool {
 	switch e {
-	case Slow:
+	case ForgeHealthCauseSlow:
 		return true
-	case Starting:
+	case ForgeHealthCauseStarting:
 		return true
 	default:
 		return false
@@ -1374,6 +1374,27 @@ func (e SignInReturnTo) Valid() bool {
 	case Settings:
 		return true
 	case Setup:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StatusPhase.
+const (
+	StatusPhaseReady    StatusPhase = "ready"
+	StatusPhaseStarting StatusPhase = "starting"
+	StatusPhaseStopping StatusPhase = "stopping"
+)
+
+// Valid indicates whether the value is a known member of the StatusPhase enum.
+func (e StatusPhase) Valid() bool {
+	switch e {
+	case StatusPhaseReady:
+		return true
+	case StatusPhaseStarting:
+		return true
+	case StatusPhaseStopping:
 		return true
 	default:
 		return false
@@ -6515,6 +6536,27 @@ type StartGitHubConnectionRequest struct {
 	ReturnTo *SignInReturnTo `json:"returnTo,omitempty"`
 }
 
+// Status defines model for Status.
+type Status struct {
+	// Phase `starting`: the first live read of the forges since the process
+	// started has not finished. `ready`: it has, or there was nothing to
+	// read. `stopping`: the server has begun to shut down.
+	Phase StatusPhase `json:"phase"`
+
+	// Version The release tag this binary was built from, with no leading
+	// "v", or "dev" for a build outside the release pipeline. A page
+	// built from another release knows a new one was deployed.
+	//
+	//
+	// Examples: 0.12.1, dev
+	Version string `json:"version"`
+}
+
+// StatusPhase `starting`: the first live read of the forges since the process
+// started has not finished. `ready`: it has, or there was nothing to
+// read. `stopping`: the server has begun to shut down.
+type StatusPhase string
+
 // StreamWatchRequest defines model for StreamWatchRequest.
 type StreamWatchRequest struct {
 	// Refresh List every subject again, including the ones already watched.
@@ -10155,6 +10197,28 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/stats/webhook-facts (the `GetWebhookFactStats` operationId).
 	GetWebhookFactStats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetStatus Whether the service is starting, ready or stopping
+	//
+	// Answers without a session or token, and without a call to either
+	// forge or a read of the database, so a page can poll it cheaply while
+	// the service restarts. It says which part of its life the server is in,
+	// and which release it runs. It is never cached: every answer is read
+	// fresh from the running process.
+	//
+	// `starting` holds until the first live read of the forges since this
+	// process started has finished, whether each forge answered or failed,
+	// or until the grace `/readyz` allows for that first read has run out,
+	// so a stuck read can't hold the phase for good. A server that answers
+	// from its saved snapshot is still `starting` until then. When nothing
+	// is connected yet there is nothing to read, so the phase is `ready`,
+	// and connecting a forge later does not turn it back to `starting`.
+	// `stopping` is set when the shutdown drain begins. A server in that
+	// phase still answers this request with 200: the body carries the
+	// phase, where `/readyz` answers 503.
+	//
+	// Corresponds with GET /api/v1/status (the `GetStatus` operationId).
+	GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListAPITokens List the signed-in user's own personal API tokens
 	//
 	// Metadata only, per APIToken's own description — a raw value never reappears once created.
@@ -10191,8 +10255,9 @@ type ClientInterface interface {
 	//
 	// The tag goreleaser stamped the running binary with ("dev" for a
 	// build outside the release pipeline). Needs a session or an API
-	// token: a signed-out visitor learns nothing about the release,
-	// since a version tells an attacker which known weaknesses to try.
+	// token. It also says which major API version the server speaks. The
+	// release tag alone is public, on `GET /api/v1/status`, because a page
+	// that lost its connection has to compare it with its own.
 	// The footer of every signed-in page reads it. It stays at this
 	// address, outside `/api/v1`, because it says which major versions
 	// the server speaks.
@@ -14437,6 +14502,38 @@ func (c *Client) GetWebhookFactStats(ctx context.Context, reqEditors ...RequestE
 	return c.Client.Do(req)
 }
 
+// GetStatus Whether the service is starting, ready or stopping
+//
+// Answers without a session or token, and without a call to either
+// forge or a read of the database, so a page can poll it cheaply while
+// the service restarts. It says which part of its life the server is in,
+// and which release it runs. It is never cached: every answer is read
+// fresh from the running process.
+//
+// `starting` holds until the first live read of the forges since this
+// process started has finished, whether each forge answered or failed,
+// or until the grace `/readyz` allows for that first read has run out,
+// so a stuck read can't hold the phase for good. A server that answers
+// from its saved snapshot is still `starting` until then. When nothing
+// is connected yet there is nothing to read, so the phase is `ready`,
+// and connecting a forge later does not turn it back to `starting`.
+// `stopping` is set when the shutdown drain begins. A server in that
+// phase still answers this request with 200: the body carries the
+// phase, where `/readyz` answers 503.
+//
+// Corresponds with GET /api/v1/status (the `GetStatus` operationId).
+func (c *Client) GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListAPITokens List the signed-in user's own personal API tokens
 //
 // Metadata only, per APIToken's own description — a raw value never reappears once created.
@@ -14513,8 +14610,9 @@ func (c *Client) DeleteAPIToken(ctx context.Context, id PathTokenID, reqEditors 
 //
 // The tag goreleaser stamped the running binary with ("dev" for a
 // build outside the release pipeline). Needs a session or an API
-// token: a signed-out visitor learns nothing about the release,
-// since a version tells an attacker which known weaknesses to try.
+// token. It also says which major API version the server speaks. The
+// release tag alone is public, on `GET /api/v1/status`, because a page
+// that lost its connection has to compare it with its own.
 // The footer of every signed-in page reads it. It stays at this
 // address, outside `/api/v1`, because it says which major versions
 // the server speaks.
@@ -18299,6 +18397,33 @@ func NewGetWebhookFactStatsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetStatusRequest constructs an http.Request for the GetStatus method
+func NewGetStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/status")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListAPITokensRequest constructs an http.Request for the ListAPITokens method
 func NewListAPITokensRequest(server string) (*http.Request, error) {
 	var err error
@@ -21593,6 +21718,30 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/stats/webhook-facts (the `GetWebhookFactStats` operationId).
 	GetWebhookFactStatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWebhookFactStatsResponse, error)
 
+	// GetStatusWithResponse Whether the service is starting, ready or stopping
+	//
+	// Answers without a session or token, and without a call to either
+	// forge or a read of the database, so a page can poll it cheaply while
+	// the service restarts. It says which part of its life the server is in,
+	// and which release it runs. It is never cached: every answer is read
+	// fresh from the running process.
+	//
+	// `starting` holds until the first live read of the forges since this
+	// process started has finished, whether each forge answered or failed,
+	// or until the grace `/readyz` allows for that first read has run out,
+	// so a stuck read can't hold the phase for good. A server that answers
+	// from its saved snapshot is still `starting` until then. When nothing
+	// is connected yet there is nothing to read, so the phase is `ready`,
+	// and connecting a forge later does not turn it back to `starting`.
+	// `stopping` is set when the shutdown drain begins. A server in that
+	// phase still answers this request with 200: the body carries the
+	// phase, where `/readyz` answers 503.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/status (the `GetStatus` operationId).
+	GetStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetStatusResponse, error)
+
 	// ListAPITokensWithResponse List the signed-in user's own personal API tokens
 	//
 	// Metadata only, per APIToken's own description — a raw value never reappears once created.
@@ -21633,8 +21782,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// The tag goreleaser stamped the running binary with ("dev" for a
 	// build outside the release pipeline). Needs a session or an API
-	// token: a signed-out visitor learns nothing about the release,
-	// since a version tells an attacker which known weaknesses to try.
+	// token. It also says which major API version the server speaks. The
+	// release tag alone is public, on `GET /api/v1/status`, because a page
+	// that lost its connection has to compare it with its own.
 	// The footer of every signed-in page reads it. It stays at this
 	// address, outside `/api/v1`, because it says which major versions
 	// the server speaks.
@@ -26963,6 +27113,54 @@ func (r GetWebhookFactStatsResponse) ContentType() string {
 	return ""
 }
 
+// GetStatusResponse200Headers the declared response headers of an HTTP 200 response for GetStatus
+type GetStatusResponse200Headers struct {
+	CacheControl *string
+}
+
+type GetStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Status
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetStatusResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetStatusResponse) GetJSON200() *Status {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListAPITokensResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31059,6 +31257,36 @@ func (c *ClientWithResponses) GetWebhookFactStatsWithResponse(ctx context.Contex
 	return ParseGetWebhookFactStatsResponse(rsp)
 }
 
+// GetStatusWithResponse Whether the service is starting, ready or stopping
+//
+// Answers without a session or token, and without a call to either
+// forge or a read of the database, so a page can poll it cheaply while
+// the service restarts. It says which part of its life the server is in,
+// and which release it runs. It is never cached: every answer is read
+// fresh from the running process.
+//
+// `starting` holds until the first live read of the forges since this
+// process started has finished, whether each forge answered or failed,
+// or until the grace `/readyz` allows for that first read has run out,
+// so a stuck read can't hold the phase for good. A server that answers
+// from its saved snapshot is still `starting` until then. When nothing
+// is connected yet there is nothing to read, so the phase is `ready`,
+// and connecting a forge later does not turn it back to `starting`.
+// `stopping` is set when the shutdown drain begins. A server in that
+// phase still answers this request with 200: the body carries the
+// phase, where `/readyz` answers 503.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/status (the `GetStatus` operationId).
+func (c *ClientWithResponses) GetStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetStatusResponse, error) {
+	rsp, err := c.GetStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetStatusResponse(rsp)
+}
+
 // ListAPITokensWithResponse List the signed-in user's own personal API tokens
 //
 // Metadata only, per APIToken's own description — a raw value never reappears once created.
@@ -31123,8 +31351,9 @@ func (c *ClientWithResponses) DeleteAPITokenWithResponse(ctx context.Context, id
 //
 // The tag goreleaser stamped the running binary with ("dev" for a
 // build outside the release pipeline). Needs a session or an API
-// token: a signed-out visitor learns nothing about the release,
-// since a version tells an attacker which known weaknesses to try.
+// token. It also says which major API version the server speaks. The
+// release tag alone is public, on `GET /api/v1/status`, because a page
+// that lost its connection has to compare it with its own.
 // The footer of every signed-in page reads it. It stays at this
 // address, outside `/api/v1`, because it says which major versions
 // the server speaks.
@@ -35391,6 +35620,45 @@ func ParseGetWebhookFactStatsResponse(rsp *http.Response) (*GetWebhookFactStatsR
 		}
 		response.JSON401 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseGetStatusResponse parses an HTTP response from a GetStatusWithResponse call
+func ParseGetStatusResponse(rsp *http.Response) (*GetStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetStatusResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil
