@@ -8527,8 +8527,9 @@ type ClientInterface interface {
 	// linked for that forge. Off for every new link, and reset when
 	// the forge is linked again. Turning it on needs the account id recorded
 	// at link time; a link from before that was recorded answers 409 and
-	// needs reconnecting. A browser session only: a personal API token is
-	// refused with 403.
+	// needs reconnecting. Turning it off answers 409 while it is the only way
+	// in: no other forge is on and no passkey is registered. A browser session
+	// only: a personal API token is refused with 403.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8541,8 +8542,9 @@ type ClientInterface interface {
 	// linked for that forge. Off for every new link, and reset when
 	// the forge is linked again. Turning it on needs the account id recorded
 	// at link time; a link from before that was recorded answers 409 and
-	// needs reconnecting. A browser session only: a personal API token is
-	// refused with 403.
+	// needs reconnecting. Turning it off answers 409 while it is the only way
+	// in: no other forge is on and no passkey is registered. A browser session
+	// only: a personal API token is refused with 403.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12133,8 +12135,9 @@ func (c *Client) FinishGitHubInstallation(ctx context.Context, params *FinishGit
 // linked for that forge. Off for every new link, and reset when
 // the forge is linked again. Turning it on needs the account id recorded
 // at link time; a link from before that was recorded answers 409 and
-// needs reconnecting. A browser session only: a personal API token is
-// refused with 403.
+// needs reconnecting. Turning it off answers 409 while it is the only way
+// in: no other forge is on and no passkey is registered. A browser session
+// only: a personal API token is refused with 403.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12157,8 +12160,9 @@ func (c *Client) SetConnectionSignInWithBody(ctx context.Context, forge SetConne
 // linked for that forge. Off for every new link, and reset when
 // the forge is linked again. Turning it on needs the account id recorded
 // at link time; a link from before that was recorded answers 409 and
-// needs reconnecting. A browser session only: a personal API token is
-// refused with 403.
+// needs reconnecting. Turning it off answers 409 while it is the only way
+// in: no other forge is on and no passkey is registered. A browser session
+// only: a personal API token is refused with 403.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -20590,8 +20594,9 @@ type ClientWithResponsesInterface interface {
 	// linked for that forge. Off for every new link, and reset when
 	// the forge is linked again. Turning it on needs the account id recorded
 	// at link time; a link from before that was recorded answers 409 and
-	// needs reconnecting. A browser session only: a personal API token is
-	// refused with 403.
+	// needs reconnecting. Turning it off answers 409 while it is the only way
+	// in: no other forge is on and no passkey is registered. A browser session
+	// only: a personal API token is refused with 403.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -20604,8 +20609,9 @@ type ClientWithResponsesInterface interface {
 	// linked for that forge. Off for every new link, and reset when
 	// the forge is linked again. Turning it on needs the account id recorded
 	// at link time; a link from before that was recorded answers 409 and
-	// needs reconnecting. A browser session only: a personal API token is
-	// refused with 403.
+	// needs reconnecting. Turning it off answers 409 while it is the only way
+	// in: no other forge is on and no passkey is registered. A browser session
+	// only: a personal API token is refused with 403.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -30012,8 +30018,9 @@ func (c *ClientWithResponses) FinishGitHubInstallationWithResponse(ctx context.C
 // linked for that forge. Off for every new link, and reset when
 // the forge is linked again. Turning it on needs the account id recorded
 // at link time; a link from before that was recorded answers 409 and
-// needs reconnecting. A browser session only: a personal API token is
-// refused with 403.
+// needs reconnecting. Turning it off answers 409 while it is the only way
+// in: no other forge is on and no passkey is registered. A browser session
+// only: a personal API token is refused with 403.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -30032,8 +30039,9 @@ func (c *ClientWithResponses) SetConnectionSignInWithBodyWithResponse(ctx contex
 // linked for that forge. Off for every new link, and reset when
 // the forge is linked again. Turning it on needs the account id recorded
 // at link time; a link from before that was recorded answers 409 and
-// needs reconnecting. A browser session only: a personal API token is
-// refused with 403.
+// needs reconnecting. Turning it off answers 409 while it is the only way
+// in: no other forge is on and no passkey is registered. A browser session
+// only: a personal API token is refused with 403.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
