@@ -1554,6 +1554,24 @@ func (e DisconnectGitHub200JSONResponseBodyRevoked) Valid() bool {
 	}
 }
 
+// Defines values for SetConnectionSignInParamsForge.
+const (
+	SetConnectionSignInParamsForgeForgejo SetConnectionSignInParamsForge = "forgejo"
+	SetConnectionSignInParamsForgeGithub  SetConnectionSignInParamsForge = "github"
+)
+
+// Valid indicates whether the value is a known member of the SetConnectionSignInParamsForge enum.
+func (e SetConnectionSignInParamsForge) Valid() bool {
+	switch e {
+	case SetConnectionSignInParamsForgeForgejo:
+		return true
+	case SetConnectionSignInParamsForgeGithub:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetImageParamsForge.
 const (
 	GetImageParamsForgeForgejo GetImageParamsForge = "forgejo"
@@ -2889,6 +2907,11 @@ type ClosingIssue struct {
 // ConnectionAuthorizeResponse defines model for ConnectionAuthorizeResponse.
 type ConnectionAuthorizeResponse struct {
 	AuthorizeUrl string `json:"authorizeUrl"`
+}
+
+// ConnectionSignInRequest defines model for ConnectionSignInRequest.
+type ConnectionSignInRequest struct {
+	Enabled bool `json:"enabled"`
 }
 
 // CountsByKind The board's numbers by the data they count, so a client decides where
@@ -7038,6 +7061,9 @@ type FinishGitHubInstallationParams struct {
 	SetupAction    *string `form:"setup_action,omitempty" json:"setup_action,omitempty"`
 }
 
+// SetConnectionSignInParamsForge defines parameters for SetConnectionSignIn.
+type SetConnectionSignInParamsForge string
+
 // GetDashboardParams defines parameters for GetDashboard.
 type GetDashboardParams struct {
 	// IncludeDrafts Whether draft pull requests are in `pullRequests`. Defaults to
@@ -7313,6 +7339,9 @@ type SaveGitHubAppJSONRequestBody = GitHubAppInput
 
 // StartGitHubAppManifestJSONRequestBody defines body for StartGitHubAppManifest for application/json ContentType.
 type StartGitHubAppManifestJSONRequestBody = GitHubAppManifestRequest
+
+// SetConnectionSignInJSONRequestBody defines body for SetConnectionSignIn for application/json ContentType.
+type SetConnectionSignInJSONRequestBody = ConnectionSignInRequest
 
 // WatchDashboardStreamChecksJSONRequestBody defines body for WatchDashboardStreamChecks for application/json ContentType.
 type WatchDashboardStreamChecksJSONRequestBody = StreamWatchRequest
@@ -7666,10 +7695,9 @@ type ClientInterface interface {
 	// passkey.
 	//
 	// `oauth` lists the forges the owner can sign in with: linked, with the
-	// account recorded, and opted in to sign-in. The per-forge opt-in in
-	// Settings does not exist yet, so no forge is opted in and `oauth` is
-	// always empty for now. It carries no host, login or
-	// account id, only what the page needs to draw a button.
+	// account recorded, and opted in to sign-in
+	// (`PUT /api/v1/connections/{forge}/sign-in`, off by default). It carries
+	// no host, login or account id, only what the page needs to draw a button.
 	//
 	// Corresponds with GET /api/v1/auth/methods (the `GetAuthMethods` operationId).
 	GetAuthMethods(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8371,6 +8399,34 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/connections/github/installed (the `FinishGitHubInstallation` operationId).
 	FinishGitHubInstallation(ctx context.Context, params *FinishGitHubInstallationParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetConnectionSignInWithBody Allow, or stop allowing, sign-in with a connected forge account
+	//
+	// The per-forge opt-in for signing in to the dashboard with the account
+	// linked for that forge. Off for every new link, and reset when
+	// the forge is linked again. Turning it on needs the account id recorded
+	// at link time; a link from before that was recorded answers 409 and
+	// needs reconnecting. A browser session only: a personal API token is
+	// refused with 403.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/connections/{forge}/sign-in (the `SetConnectionSignIn` operationId).
+	SetConnectionSignInWithBody(ctx context.Context, forge SetConnectionSignInParamsForge, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetConnectionSignIn Allow, or stop allowing, sign-in with a connected forge account
+	//
+	// The per-forge opt-in for signing in to the dashboard with the account
+	// linked for that forge. Off for every new link, and reset when
+	// the forge is linked again. Turning it on needs the account id recorded
+	// at link time; a link from before that was recorded answers 409 and
+	// needs reconnecting. A browser session only: a personal API token is
+	// refused with 403.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/connections/{forge}/sign-in (the `SetConnectionSignIn` operationId).
+	SetConnectionSignIn(ctx context.Context, forge SetConnectionSignInParamsForge, body SetConnectionSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDashboard The aggregated view
 	//
@@ -10891,10 +10947,9 @@ func (c *Client) Logout(ctx context.Context, reqEditors ...RequestEditorFn) (*ht
 // passkey.
 //
 // `oauth` lists the forges the owner can sign in with: linked, with the
-// account recorded, and opted in to sign-in. The per-forge opt-in in
-// Settings does not exist yet, so no forge is opted in and `oauth` is
-// always empty for now. It carries no host, login or
-// account id, only what the page needs to draw a button.
+// account recorded, and opted in to sign-in
+// (`PUT /api/v1/connections/{forge}/sign-in`, off by default). It carries
+// no host, login or account id, only what the page needs to draw a button.
 //
 // Corresponds with GET /api/v1/auth/methods (the `GetAuthMethods` operationId).
 func (c *Client) GetAuthMethods(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11837,6 +11892,54 @@ func (c *Client) FinishGitHubConnection(ctx context.Context, params *FinishGitHu
 // Corresponds with GET /api/v1/connections/github/installed (the `FinishGitHubInstallation` operationId).
 func (c *Client) FinishGitHubInstallation(ctx context.Context, params *FinishGitHubInstallationParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewFinishGitHubInstallationRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetConnectionSignInWithBody Allow, or stop allowing, sign-in with a connected forge account
+//
+// The per-forge opt-in for signing in to the dashboard with the account
+// linked for that forge. Off for every new link, and reset when
+// the forge is linked again. Turning it on needs the account id recorded
+// at link time; a link from before that was recorded answers 409 and
+// needs reconnecting. A browser session only: a personal API token is
+// refused with 403.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/connections/{forge}/sign-in (the `SetConnectionSignIn` operationId).
+func (c *Client) SetConnectionSignInWithBody(ctx context.Context, forge SetConnectionSignInParamsForge, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetConnectionSignInRequestWithBody(c.Server, forge, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetConnectionSignIn Allow, or stop allowing, sign-in with a connected forge account
+//
+// The per-forge opt-in for signing in to the dashboard with the account
+// linked for that forge. Off for every new link, and reset when
+// the forge is linked again. Turning it on needs the account id recorded
+// at link time; a link from before that was recorded answers 409 and
+// needs reconnecting. A browser session only: a personal API token is
+// refused with 403.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/connections/{forge}/sign-in (the `SetConnectionSignIn` operationId).
+func (c *Client) SetConnectionSignIn(ctx context.Context, forge SetConnectionSignInParamsForge, body SetConnectionSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetConnectionSignInRequest(c.Server, forge, body)
 	if err != nil {
 		return nil, err
 	}
@@ -16296,6 +16399,53 @@ func NewFinishGitHubInstallationRequest(server string, params *FinishGitHubInsta
 	return req, nil
 }
 
+// NewSetConnectionSignInRequest calls the generic SetConnectionSignIn builder with application/json body
+func NewSetConnectionSignInRequest(server string, forge SetConnectionSignInParamsForge, body SetConnectionSignInJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetConnectionSignInRequestWithBody(server, forge, "application/json", bodyReader)
+}
+
+// NewSetConnectionSignInRequestWithBody constructs an http.Request for the SetConnectionSignIn method, with any body, and a specified content type
+func NewSetConnectionSignInRequestWithBody(server string, forge SetConnectionSignInParamsForge, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "forge", forge, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/connections/%s/sign-in", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetDashboardRequest constructs an http.Request for the GetDashboard method
 func NewGetDashboardRequest(server string, params *GetDashboardParams) (*http.Request, error) {
 	var err error
@@ -19347,10 +19497,9 @@ type ClientWithResponsesInterface interface {
 	// passkey.
 	//
 	// `oauth` lists the forges the owner can sign in with: linked, with the
-	// account recorded, and opted in to sign-in. The per-forge opt-in in
-	// Settings does not exist yet, so no forge is opted in and `oauth` is
-	// always empty for now. It carries no host, login or
-	// account id, only what the page needs to draw a button.
+	// account recorded, and opted in to sign-in
+	// (`PUT /api/v1/connections/{forge}/sign-in`, off by default). It carries
+	// no host, login or account id, only what the page needs to draw a button.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -20078,6 +20227,34 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/connections/github/installed (the `FinishGitHubInstallation` operationId).
 	FinishGitHubInstallationWithResponse(ctx context.Context, params *FinishGitHubInstallationParams, reqEditors ...RequestEditorFn) (*FinishGitHubInstallationResponse, error)
+
+	// SetConnectionSignInWithBodyWithResponse Allow, or stop allowing, sign-in with a connected forge account
+	//
+	// The per-forge opt-in for signing in to the dashboard with the account
+	// linked for that forge. Off for every new link, and reset when
+	// the forge is linked again. Turning it on needs the account id recorded
+	// at link time; a link from before that was recorded answers 409 and
+	// needs reconnecting. A browser session only: a personal API token is
+	// refused with 403.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/connections/{forge}/sign-in (the `SetConnectionSignIn` operationId).
+	SetConnectionSignInWithBodyWithResponse(ctx context.Context, forge SetConnectionSignInParamsForge, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetConnectionSignInResponse, error)
+
+	// SetConnectionSignInWithResponse Allow, or stop allowing, sign-in with a connected forge account
+	//
+	// The per-forge opt-in for signing in to the dashboard with the account
+	// linked for that forge. Off for every new link, and reset when
+	// the forge is linked again. Turning it on needs the account id recorded
+	// at link time; a link from before that was recorded answers 409 and
+	// needs reconnecting. A browser session only: a personal API token is
+	// refused with 403.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/connections/{forge}/sign-in (the `SetConnectionSignIn` operationId).
+	SetConnectionSignInWithResponse(ctx context.Context, forge SetConnectionSignInParamsForge, body SetConnectionSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*SetConnectionSignInResponse, error)
 
 	// GetDashboardWithResponse The aggregated view
 	//
@@ -23962,6 +24139,75 @@ func (r FinishGitHubInstallationResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r FinishGitHubInstallationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetConnectionSignInResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetConnectionSignInResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetConnectionSignInResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetConnectionSignInResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetConnectionSignInResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SetConnectionSignInResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r SetConnectionSignInResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetConnectionSignInResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetConnectionSignInResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetConnectionSignInResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -28343,10 +28589,9 @@ func (c *ClientWithResponses) LogoutWithResponse(ctx context.Context, reqEditors
 // passkey.
 //
 // `oauth` lists the forges the owner can sign in with: linked, with the
-// account recorded, and opted in to sign-in. The per-forge opt-in in
-// Settings does not exist yet, so no forge is opted in and `oauth` is
-// always empty for now. It carries no host, login or
-// account id, only what the page needs to draw a button.
+// account recorded, and opted in to sign-in
+// (`PUT /api/v1/connections/{forge}/sign-in`, off by default). It carries
+// no host, login or account id, only what the page needs to draw a button.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -29223,6 +29468,46 @@ func (c *ClientWithResponses) FinishGitHubInstallationWithResponse(ctx context.C
 		return nil, err
 	}
 	return ParseFinishGitHubInstallationResponse(rsp)
+}
+
+// SetConnectionSignInWithBodyWithResponse Allow, or stop allowing, sign-in with a connected forge account
+//
+// The per-forge opt-in for signing in to the dashboard with the account
+// linked for that forge. Off for every new link, and reset when
+// the forge is linked again. Turning it on needs the account id recorded
+// at link time; a link from before that was recorded answers 409 and
+// needs reconnecting. A browser session only: a personal API token is
+// refused with 403.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/connections/{forge}/sign-in (the `SetConnectionSignIn` operationId).
+func (c *ClientWithResponses) SetConnectionSignInWithBodyWithResponse(ctx context.Context, forge SetConnectionSignInParamsForge, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetConnectionSignInResponse, error) {
+	rsp, err := c.SetConnectionSignInWithBody(ctx, forge, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetConnectionSignInResponse(rsp)
+}
+
+// SetConnectionSignInWithResponse Allow, or stop allowing, sign-in with a connected forge account
+//
+// The per-forge opt-in for signing in to the dashboard with the account
+// linked for that forge. Off for every new link, and reset when
+// the forge is linked again. Turning it on needs the account id recorded
+// at link time; a link from before that was recorded answers 409 and
+// needs reconnecting. A browser session only: a personal API token is
+// refused with 403.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/connections/{forge}/sign-in (the `SetConnectionSignIn` operationId).
+func (c *ClientWithResponses) SetConnectionSignInWithResponse(ctx context.Context, forge SetConnectionSignInParamsForge, body SetConnectionSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*SetConnectionSignInResponse, error) {
+	rsp, err := c.SetConnectionSignIn(ctx, forge, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetConnectionSignInResponse(rsp)
 }
 
 // GetDashboardWithResponse The aggregated view
@@ -33355,6 +33640,63 @@ func ParseFinishGitHubInstallationResponse(rsp *http.Response) (*FinishGitHubIns
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetConnectionSignInResponse parses an HTTP response from a SetConnectionSignInWithResponse call
+func ParseSetConnectionSignInResponse(rsp *http.Response) (*SetConnectionSignInResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetConnectionSignInResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
