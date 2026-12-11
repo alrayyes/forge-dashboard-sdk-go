@@ -4905,8 +4905,18 @@ type MilestoneIssueLinkRelation string
 
 // MilestoneIssues One page of one milestone's issues, with its header.
 type MilestoneIssues struct {
-	// ClosedCount Closed issues in the milestone, pull requests not counted.
-	ClosedCount int `json:"closedCount"`
+	// ClosedCount Closed issues in the milestone, pull requests not counted. Null
+	// while `complete` is false: the board holds no closed issue, so the
+	// count is not known until the forge is read.
+	ClosedCount *int `json:"closedCount"`
+
+	// Complete False for the answer to a `cached` read that nothing was kept for,
+	// built from the open issues the dashboard already holds: it lists
+	// the open issues of the first page only, `closedCount` is null and
+	// `nextCursor` is null although more may follow. A client draws it,
+	// then asks again without `cached` for the forge's read. True for
+	// every read of the forge, kept or live.
+	Complete bool `json:"complete"`
 
 	// Items This page's issues of this repository, newest first by issue
 	// number, in the `state` asked for.
@@ -9283,6 +9293,13 @@ type ClientInterface interface {
 	// or a 404, and a 429 or 502 from the forge answers 200 with the saved
 	// read and `stale` set. Without a saved read those are errors.
 	//
+	// Where `cached=true` finds nothing saved, a first-page read of `open` or
+	// `all` issues of a milestone the dashboard holds an open issue of is not
+	// a 404: it answers 200 from those open issues, newest first, with
+	// `complete` false and `closedCount` null. The client draws it and then
+	// asks again without `cached`. Closed issues, a `cursor` and a milestone
+	// with no open issue stay the 404.
+	//
 	// `state` picks which issues are listed: `open`, `closed` or `all`
 	// (the default). A dialog that shows an Open group and then a Closed
 	// group asks for each with its own `state`, and keeps one cursor for
@@ -13131,6 +13148,13 @@ func (c *Client) GetMergeStackJob(ctx context.Context, id string, reqEditors ...
 // GET /api/v1/issues/details: `cached=true` answers with the saved read
 // or a 404, and a 429 or 502 from the forge answers 200 with the saved
 // read and `stale` set. Without a saved read those are errors.
+//
+// Where `cached=true` finds nothing saved, a first-page read of `open` or
+// `all` issues of a milestone the dashboard holds an open issue of is not
+// a 404: it answers 200 from those open issues, newest first, with
+// `complete` false and `closedCount` null. The client draws it and then
+// asks again without `cached`. Closed issues, a `cursor` and a milestone
+// with no open issue stay the 404.
 //
 // `state` picks which issues are listed: `open`, `closed` or `all`
 // (the default). A dialog that shows an Open group and then a Closed
@@ -21483,6 +21507,13 @@ type ClientWithResponsesInterface interface {
 	// GET /api/v1/issues/details: `cached=true` answers with the saved read
 	// or a 404, and a 429 or 502 from the forge answers 200 with the saved
 	// read and `stale` set. Without a saved read those are errors.
+	//
+	// Where `cached=true` finds nothing saved, a first-page read of `open` or
+	// `all` issues of a milestone the dashboard holds an open issue of is not
+	// a 404: it answers 200 from those open issues, newest first, with
+	// `complete` false and `closedCount` null. The client draws it and then
+	// asks again without `cached`. Closed issues, a `cursor` and a milestone
+	// with no open issue stay the 404.
 	//
 	// `state` picks which issues are listed: `open`, `closed` or `all`
 	// (the default). A dialog that shows an Open group and then a Closed
@@ -31145,6 +31176,13 @@ func (c *ClientWithResponses) GetMergeStackJobWithResponse(ctx context.Context, 
 // GET /api/v1/issues/details: `cached=true` answers with the saved read
 // or a 404, and a 429 or 502 from the forge answers 200 with the saved
 // read and `stale` set. Without a saved read those are errors.
+//
+// Where `cached=true` finds nothing saved, a first-page read of `open` or
+// `all` issues of a milestone the dashboard holds an open issue of is not
+// a 404: it answers 200 from those open issues, newest first, with
+// `complete` false and `closedCount` null. The client draws it and then
+// asks again without `cached`. Closed issues, a `cursor` and a milestone
+// with no open issue stay the 404.
 //
 // `state` picks which issues are listed: `open`, `closed` or `all`
 // (the default). A dialog that shows an Open group and then a Closed
