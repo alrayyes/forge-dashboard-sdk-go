@@ -945,6 +945,30 @@ func (e MainBranchStatus) Valid() bool {
 	}
 }
 
+// Defines values for MergeFactsState.
+const (
+	MergeFactsStateChecking     MergeFactsState = "checking"
+	MergeFactsStateEmpty        MergeFactsState = ""
+	MergeFactsStateUnknown      MergeFactsState = "unknown"
+	MergeFactsStateWaitingForCi MergeFactsState = "waiting_for_ci"
+)
+
+// Valid indicates whether the value is a known member of the MergeFactsState enum.
+func (e MergeFactsState) Valid() bool {
+	switch e {
+	case MergeFactsStateChecking:
+		return true
+	case MergeFactsStateEmpty:
+		return true
+	case MergeFactsStateUnknown:
+		return true
+	case MergeFactsStateWaitingForCi:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MergeStackJobPhase.
 const (
 	Merging     MergeStackJobPhase = "merging"
@@ -1347,6 +1371,24 @@ func (e RunEventKind) Valid() bool {
 	case RunEventKindMainBranch:
 		return true
 	case RunEventKindPullRequest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionUserKind.
+const (
+	SessionUserKindForge   SessionUserKind = "forge"
+	SessionUserKindPasskey SessionUserKind = "passkey"
+)
+
+// Valid indicates whether the value is a known member of the SessionUserKind enum.
+func (e SessionUserKind) Valid() bool {
+	switch e {
+	case SessionUserKindForge:
+		return true
+	case SessionUserKindPasskey:
 		return true
 	default:
 		return false
@@ -2950,31 +2992,31 @@ type ConnectionSignInRequest struct {
 // nothing. Main branches aren't counted: a client counts the rows.
 type CountsByKind struct {
 	// Dependency The numbers for one group of pull requests. `running`, `failed`,
-	// `passed` and
-	// `cancelled` count the pull requests whose CI is pending, failing,
-	// succeeded and cancelled, and `noChecks` those with no checks at all.
-	// One held for workflow approval is in `total` only, so the numbers
-	// need not add up. `behind` is not a part of `total` at all: it is a note
-	// on `passed`. All seven are always present.
+	// `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
+	// each pull request is in exactly one of them, so they add up to it.
+	// `behindBase` and `inConflict` are not parts of `total`. They are facts
+	// about the same pull requests, so a client can mark the group that holds
+	// one. A draft, a hidden pull request and an empty one (behind only) are
+	// counted nowhere. All nine are always present.
 	Dependency NavPullRequestCount `json:"dependency"`
 	Issues     NavIssueCount       `json:"issues"`
 
 	// Regular The numbers for one group of pull requests. `running`, `failed`,
-	// `passed` and
-	// `cancelled` count the pull requests whose CI is pending, failing,
-	// succeeded and cancelled, and `noChecks` those with no checks at all.
-	// One held for workflow approval is in `total` only, so the numbers
-	// need not add up. `behind` is not a part of `total` at all: it is a note
-	// on `passed`. All seven are always present.
+	// `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
+	// each pull request is in exactly one of them, so they add up to it.
+	// `behindBase` and `inConflict` are not parts of `total`. They are facts
+	// about the same pull requests, so a client can mark the group that holds
+	// one. A draft, a hidden pull request and an empty one (behind only) are
+	// counted nowhere. All nine are always present.
 	Regular NavPullRequestCount `json:"regular"`
 
 	// Release The numbers for one group of pull requests. `running`, `failed`,
-	// `passed` and
-	// `cancelled` count the pull requests whose CI is pending, failing,
-	// succeeded and cancelled, and `noChecks` those with no checks at all.
-	// One held for workflow approval is in `total` only, so the numbers
-	// need not add up. `behind` is not a part of `total` at all: it is a note
-	// on `passed`. All seven are always present.
+	// `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
+	// each pull request is in exactly one of them, so they add up to it.
+	// `behindBase` and `inConflict` are not parts of `total`. They are facts
+	// about the same pull requests, so a client can mark the group that holds
+	// one. A draft, a hidden pull request and an empty one (behind only) are
+	// counted nowhere. All nine are always present.
 	Release NavPullRequestCount `json:"release"`
 }
 
@@ -3201,7 +3243,11 @@ type DetailsStale struct {
 
 // Error defines model for Error.
 type Error struct {
-	Error string `json:"error"`
+	// Code A stable name for the refusal, present where a client acts on it.
+	// `passkey_required` means the session began with a forge sign-in,
+	// which can't add a passkey or disconnect a forge.
+	Code  *string `json:"code,omitempty"`
+	Error string  `json:"error"`
 
 	// Field Present when the rejection is about one field of the request
 	// body (a settings save, for instance), named as it appears there,
@@ -4625,6 +4671,34 @@ type MentionedIssue struct {
 	Url string `json:"url"`
 }
 
+// MergeFacts defines model for MergeFacts.
+type MergeFacts struct {
+	// Explanation Why there is nothing to report. Empty when `held` is true.
+	Explanation string `json:"explanation"`
+	Forge       Forge  `json:"forge"`
+	FullName    string `json:"fullName"`
+	HeadSha     string `json:"headSha"`
+
+	// Held False when the pull request is on no wait chip. The fields below are then empty.
+	Held bool `json:"held"`
+
+	// HeldForSeconds How long the state has held.
+	HeldForSeconds int64 `json:"heldForSeconds"`
+
+	// MergeState The forge's own merge-state value, unmapped.
+	MergeState string `json:"mergeState"`
+
+	// Mergeability The forge's own mergeable value, unmapped.
+	Mergeability string `json:"mergeability"`
+	Number       int    `json:"number"`
+
+	// State The chip. Empty when `held` is false.
+	State MergeFactsState `json:"state"`
+}
+
+// MergeFactsState The chip. Empty when `held` is false.
+type MergeFactsState string
+
 // MergeStackJob A stack being merged in order.
 type MergeStackJob struct {
 	// Base The branch the bottom member targets, and the one each child is pointed at once its parent merges.
@@ -4905,31 +4979,31 @@ type MilestoneIssuesMilestoneState string
 // client counts the rows of `mainBranchPage`.
 type NavCounts struct {
 	// Bots The numbers for one group of pull requests. `running`, `failed`,
-	// `passed` and
-	// `cancelled` count the pull requests whose CI is pending, failing,
-	// succeeded and cancelled, and `noChecks` those with no checks at all.
-	// One held for workflow approval is in `total` only, so the numbers
-	// need not add up. `behind` is not a part of `total` at all: it is a note
-	// on `passed`. All seven are always present.
+	// `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
+	// each pull request is in exactly one of them, so they add up to it.
+	// `behindBase` and `inConflict` are not parts of `total`. They are facts
+	// about the same pull requests, so a client can mark the group that holds
+	// one. A draft, a hidden pull request and an empty one (behind only) are
+	// counted nowhere. All nine are always present.
 	Bots   NavPullRequestCount `json:"bots"`
 	Issues NavIssueCount       `json:"issues"`
 
 	// PullRequests The numbers for one group of pull requests. `running`, `failed`,
-	// `passed` and
-	// `cancelled` count the pull requests whose CI is pending, failing,
-	// succeeded and cancelled, and `noChecks` those with no checks at all.
-	// One held for workflow approval is in `total` only, so the numbers
-	// need not add up. `behind` is not a part of `total` at all: it is a note
-	// on `passed`. All seven are always present.
+	// `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
+	// each pull request is in exactly one of them, so they add up to it.
+	// `behindBase` and `inConflict` are not parts of `total`. They are facts
+	// about the same pull requests, so a client can mark the group that holds
+	// one. A draft, a hidden pull request and an empty one (behind only) are
+	// counted nowhere. All nine are always present.
 	PullRequests NavPullRequestCount `json:"pullRequests"`
 
 	// Releases The numbers for one group of pull requests. `running`, `failed`,
-	// `passed` and
-	// `cancelled` count the pull requests whose CI is pending, failing,
-	// succeeded and cancelled, and `noChecks` those with no checks at all.
-	// One held for workflow approval is in `total` only, so the numbers
-	// need not add up. `behind` is not a part of `total` at all: it is a note
-	// on `passed`. All seven are always present.
+	// `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
+	// each pull request is in exactly one of them, so they add up to it.
+	// `behindBase` and `inConflict` are not parts of `total`. They are facts
+	// about the same pull requests, so a client can mark the group that holds
+	// one. A draft, a hidden pull request and an empty one (behind only) are
+	// counted nowhere. All nine are always present.
 	Releases NavPullRequestCount `json:"releases"`
 }
 
@@ -4942,17 +5016,23 @@ type NavIssueCount struct {
 }
 
 // NavPullRequestCount The numbers for one group of pull requests. `running`, `failed`,
-// `passed` and
-// `cancelled` count the pull requests whose CI is pending, failing,
-// succeeded and cancelled, and `noChecks` those with no checks at all.
-// One held for workflow approval is in `total` only, so the numbers
-// need not add up. `behind` is not a part of `total` at all: it is a note
-// on `passed`. All seven are always present.
+// `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
+// each pull request is in exactly one of them, so they add up to it.
+// `behindBase` and `inConflict` are not parts of `total`. They are facts
+// about the same pull requests, so a client can mark the group that holds
+// one. A draft, a hidden pull request and an empty one (behind only) are
+// counted nowhere. All nine are always present.
 type NavPullRequestCount struct {
-	// Behind How many of the `passed` ones are behind their base branch, with
-	// something left to merge. Counted for `dependency` pull
-	// requests only, so `0` for the other kinds. Beside `passed`, not part of the sum.
-	Behind int `json:"behind"`
+	// AwaitingApproval How many of them failed only because workflow runs wait for
+	// someone to approve them (`awaitingWorkflowApproval`). Nothing
+	// failed, so they are not in `failed`.
+	AwaitingApproval int `json:"awaitingApproval"`
+
+	// BehindBase How many of them are behind their base branch with something left
+	// to merge (`outOfDate`) and have CI that is not failing. Any kind of
+	// pull request counts, on every page. Not a part of `total`: it is
+	// the sum of the pull requests' `navBehind`.
+	BehindBase int `json:"behindBase"`
 
 	// Cancelled How many of them have CI whose only non-passing runs were
 	// cancelled. Not counted as `failed`: nothing broke.
@@ -4964,6 +5044,11 @@ type NavPullRequestCount struct {
 	// as nothing failed; one with a job that really failed beside a
 	// held run still counts.
 	Failed int `json:"failed"`
+
+	// InConflict How many of them are in conflict with their base branch, whatever
+	// their CI. Not a part of `total`: it is the sum of the pull requests'
+	// `navConflict`.
+	InConflict int `json:"inConflict"`
 
 	// NoChecks How many of them have no checks (CI `none`). Not counted as
 	// running: nothing is pending, so there is nothing to wait for
@@ -5367,8 +5452,8 @@ type PullRequest struct {
 
 	// GreenBehindBase True when this is a green dependency pull request that is behind
 	// its base branch with something left to merge, and isn't a draft or
-	// hidden: what the "behind the base branch" chip lists, and what the
-	// Bots menu pill's `behind` number counts. Always present.
+	// hidden: what the "behind the base branch" chip lists. Always
+	// present.
 	GreenBehindBase bool `json:"greenBehindBase"`
 
 	// HeadBranch The branch the pull request comes from. Empty when the forge
@@ -5466,6 +5551,16 @@ type PullRequest struct {
 	// "unknown" covers both a forge that hasn't determined this yet and
 	// this service being unable to determine it.
 	MergeStatus MergeStatus `json:"mergeStatus"`
+
+	// NavBehind True when this pull request is in its page's `behindBase` nav
+	// count: behind its base branch with something left to merge, CI not
+	// failing, not a draft, not hidden. Always present.
+	NavBehind bool `json:"navBehind"`
+
+	// NavConflict True when this pull request is in its page's `inConflict` nav
+	// count: in conflict with its base branch at any CI state, not a
+	// draft, not hidden. Always present.
+	NavConflict bool `json:"navConflict"`
 
 	// NeedsReview True when a review is outstanding: the forge requires one, or a
 	// reviewer was asked and hasn't answered, and the pull request
@@ -5945,7 +6040,11 @@ type RateLimitBudgetName string
 
 // RateLimitedError A read the forge rate-limited.
 type RateLimitedError struct {
-	Error string `json:"error"`
+	// Code A stable name for the refusal, present where a client acts on it.
+	// `passkey_required` means the session began with a forge sign-in,
+	// which can't add a passkey or disconnect a forge.
+	Code  *string `json:"code,omitempty"`
+	Error string  `json:"error"`
 
 	// Field Present when the rejection is about one field of the request
 	// body (a settings save, for instance), named as it appears there,
@@ -6343,8 +6442,20 @@ type RunEventKind string
 // SessionUser defines model for SessionUser.
 type SessionUser struct {
 	DisplayName string `json:"displayName"`
-	Username    string `json:"username"`
+
+	// Kind How the session began. A `forge` session started with a connected
+	// forge account and can't add a passkey or disconnect a forge. A
+	// request with a personal API token and no cookie reports `passkey`,
+	// since a token can do both.
+	Kind     SessionUserKind `json:"kind"`
+	Username string          `json:"username"`
 }
+
+// SessionUserKind How the session began. A `forge` session started with a connected
+// forge account and can't add a passkey or disconnect a forge. A
+// request with a personal API token and no cookie reports `passkey`,
+// since a token can do both.
+type SessionUserKind string
 
 // SettingsRequest Changes the signed-in user's saved GitHub/Forgejo configuration. A
 // property left out keeps what is saved, and an empty value clears it,
@@ -7314,6 +7425,17 @@ type GetPullRequestDetailsParams struct {
 	// or issue answer may carry `current`, which says the live read can be
 	// skipped.
 	Cached *bool `form:"cached,omitempty" json:"cached,omitempty"`
+}
+
+// GetPullRequestMergeStateParams defines parameters for GetPullRequestMergeState.
+type GetPullRequestMergeStateParams struct {
+	Forge Forge `form:"forge" json:"forge"`
+
+	// FullName "owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.
+	FullName string `form:"fullName" json:"fullName"`
+
+	// Number Matching a PullRequest.number from GET /api/v1/dashboard.
+	Number int `form:"number" json:"number"`
 }
 
 // GetPullRequestRerunnableParams defines parameters for GetPullRequestRerunnable.
@@ -9701,6 +9823,27 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/pull-requests/merge (the `MergePullRequest` operationId).
 	MergePullRequest(ctx context.Context, body MergePullRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPullRequestMergeState Say why a pull request is on a wait chip
+	//
+	// The facts behind a "Status unknown", "Checking for conflicts" or
+	// "Waiting for CI" chip: the state the pull request is held in, the
+	// forge's raw mergeability and merge-state values, the head commit and
+	// how long the state has held. Answered from what the dashboard's own
+	// refreshes saw, with no forge call. The same facts go to the server log
+	// at debug level, one line per change.
+	//
+	// `mergeability` and `mergeState` are the forge's words, unmapped.
+	// GitHub reports its `mergeStateStatus` in `mergeState` and nothing in
+	// `mergeability`. Forgejo reports its mergeable flag in `mergeability`
+	// and, in `mergeState`, whether the base branch moved past the merge base
+	// (`base_moved` or `base_unmoved`).
+	//
+	// A pull request on no wait chip, or one the dashboard doesn't list,
+	// answers 200 with `held: false` and an `explanation`, not an empty body.
+	//
+	// Corresponds with GET /api/v1/pull-requests/merge-state (the `GetPullRequestMergeState` operationId).
+	GetPullRequestMergeState(ctx context.Context, params *GetPullRequestMergeStateParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostPullRequestRenovateRebaseWithBody Trigger Renovate's own rebase/retry on a pull request, on the signed-in user's behalf
 	//
@@ -13710,6 +13853,37 @@ func (c *Client) MergePullRequestWithBody(ctx context.Context, contentType strin
 // Corresponds with POST /api/v1/pull-requests/merge (the `MergePullRequest` operationId).
 func (c *Client) MergePullRequest(ctx context.Context, body MergePullRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMergePullRequestRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPullRequestMergeState Say why a pull request is on a wait chip
+//
+// The facts behind a "Status unknown", "Checking for conflicts" or
+// "Waiting for CI" chip: the state the pull request is held in, the
+// forge's raw mergeability and merge-state values, the head commit and
+// how long the state has held. Answered from what the dashboard's own
+// refreshes saw, with no forge call. The same facts go to the server log
+// at debug level, one line per change.
+//
+// `mergeability` and `mergeState` are the forge's words, unmapped.
+// GitHub reports its `mergeStateStatus` in `mergeState` and nothing in
+// `mergeability`. Forgejo reports its mergeable flag in `mergeability`
+// and, in `mergeState`, whether the base branch moved past the merge base
+// (`base_moved` or `base_unmoved`).
+//
+// A pull request on no wait chip, or one the dashboard doesn't list,
+// answers 200 with `held: false` and an `explanation`, not an empty body.
+//
+// Corresponds with GET /api/v1/pull-requests/merge-state (the `GetPullRequestMergeState` operationId).
+func (c *Client) GetPullRequestMergeState(ctx context.Context, params *GetPullRequestMergeStateParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPullRequestMergeStateRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -18122,6 +18296,72 @@ func NewMergePullRequestRequestWithBody(server string, contentType string, body 
 	return req, nil
 }
 
+// NewGetPullRequestMergeStateRequest constructs an http.Request for the GetPullRequestMergeState method
+func NewGetPullRequestMergeStateRequest(server string, params *GetPullRequestMergeStateParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/pull-requests/merge-state")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "forge", params.Forge, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fullName", params.FullName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "number", params.Number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPostPullRequestRenovateRebaseRequest calls the generic PostPullRequestRenovateRebase builder with application/json body
 func NewPostPullRequestRenovateRebaseRequest(server string, body PostPullRequestRenovateRebaseJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -21791,6 +22031,29 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/pull-requests/merge (the `MergePullRequest` operationId).
 	MergePullRequestWithResponse(ctx context.Context, body MergePullRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*MergePullRequestResponse, error)
 
+	// GetPullRequestMergeStateWithResponse Say why a pull request is on a wait chip
+	//
+	// The facts behind a "Status unknown", "Checking for conflicts" or
+	// "Waiting for CI" chip: the state the pull request is held in, the
+	// forge's raw mergeability and merge-state values, the head commit and
+	// how long the state has held. Answered from what the dashboard's own
+	// refreshes saw, with no forge call. The same facts go to the server log
+	// at debug level, one line per change.
+	//
+	// `mergeability` and `mergeState` are the forge's words, unmapped.
+	// GitHub reports its `mergeStateStatus` in `mergeState` and nothing in
+	// `mergeability`. Forgejo reports its mergeable flag in `mergeability`
+	// and, in `mergeState`, whether the base branch moved past the merge base
+	// (`base_moved` or `base_unmoved`).
+	//
+	// A pull request on no wait chip, or one the dashboard doesn't list,
+	// answers 200 with `held: false` and an `explanation`, not an empty body.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/pull-requests/merge-state (the `GetPullRequestMergeState` operationId).
+	GetPullRequestMergeStateWithResponse(ctx context.Context, params *GetPullRequestMergeStateParams, reqEditors ...RequestEditorFn) (*GetPullRequestMergeStateResponse, error)
+
 	// PostPullRequestRenovateRebaseWithBodyWithResponse Trigger Renovate's own rebase/retry on a pull request, on the signed-in user's behalf
 	//
 	// Ticks the `rebase-check` checkbox in the named pull request's
@@ -23034,6 +23297,8 @@ type BeginAddCredentialResponse struct {
 	JSON200 *WebAuthnCeremonyOptions
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -23044,6 +23309,11 @@ func (r BeginAddCredentialResponse) GetJSON200() *WebAuthnCeremonyOptions {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r BeginAddCredentialResponse) GetJSON401() *Error {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r BeginAddCredentialResponse) GetJSON403() *Error {
+	return r.JSON403
 }
 
 // GetBody returns the raw response body bytes
@@ -23084,6 +23354,8 @@ type FinishAddCredentialResponse struct {
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
@@ -23099,6 +23371,11 @@ func (r FinishAddCredentialResponse) GetJSON400() *Error {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r FinishAddCredentialResponse) GetJSON401() *Error {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r FinishAddCredentialResponse) GetJSON403() *Error {
+	return r.JSON403
 }
 
 // GetBody returns the raw response body bytes
@@ -23935,11 +24212,18 @@ type DisconnectForgejoResponse struct {
 	HTTPResponse *http.Response
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r DisconnectForgejoResponse) GetJSON401() *Error {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DisconnectForgejoResponse) GetJSON403() *Error {
+	return r.JSON403
 }
 
 // GetBody returns the raw response body bytes
@@ -24079,6 +24363,8 @@ type DisconnectGitHubResponse struct {
 	}
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -24094,6 +24380,11 @@ func (r DisconnectGitHubResponse) GetJSON200() *struct {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r DisconnectGitHubResponse) GetJSON401() *Error {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DisconnectGitHubResponse) GetJSON403() *Error {
+	return r.JSON403
 }
 
 // GetBody returns the raw response body bytes
@@ -26500,6 +26791,61 @@ func (r MergePullRequestResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r MergePullRequestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPullRequestMergeStateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MergeFacts
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPullRequestMergeStateResponse) GetJSON200() *MergeFacts {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetPullRequestMergeStateResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetPullRequestMergeStateResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPullRequestMergeStateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPullRequestMergeStateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPullRequestMergeStateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPullRequestMergeStateResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -31461,6 +31807,35 @@ func (c *ClientWithResponses) MergePullRequestWithResponse(ctx context.Context, 
 	return ParseMergePullRequestResponse(rsp)
 }
 
+// GetPullRequestMergeStateWithResponse Say why a pull request is on a wait chip
+//
+// The facts behind a "Status unknown", "Checking for conflicts" or
+// "Waiting for CI" chip: the state the pull request is held in, the
+// forge's raw mergeability and merge-state values, the head commit and
+// how long the state has held. Answered from what the dashboard's own
+// refreshes saw, with no forge call. The same facts go to the server log
+// at debug level, one line per change.
+//
+// `mergeability` and `mergeState` are the forge's words, unmapped.
+// GitHub reports its `mergeStateStatus` in `mergeState` and nothing in
+// `mergeability`. Forgejo reports its mergeable flag in `mergeability`
+// and, in `mergeState`, whether the base branch moved past the merge base
+// (`base_moved` or `base_unmoved`).
+//
+// A pull request on no wait chip, or one the dashboard doesn't list,
+// answers 200 with `held: false` and an `explanation`, not an empty body.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/pull-requests/merge-state (the `GetPullRequestMergeState` operationId).
+func (c *ClientWithResponses) GetPullRequestMergeStateWithResponse(ctx context.Context, params *GetPullRequestMergeStateParams, reqEditors ...RequestEditorFn) (*GetPullRequestMergeStateResponse, error) {
+	rsp, err := c.GetPullRequestMergeState(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPullRequestMergeStateResponse(rsp)
+}
+
 // PostPullRequestRenovateRebaseWithBodyWithResponse Trigger Renovate's own rebase/retry on a pull request, on the signed-in user's behalf
 //
 // Ticks the `rebase-check` checkbox in the named pull request's
@@ -33082,6 +33457,13 @@ func ParseBeginAddCredentialResponse(rsp *http.Response) (*BeginAddCredentialRes
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	}
 
 	return response, nil
@@ -33121,6 +33503,13 @@ func ParseFinishAddCredentialResponse(rsp *http.Response) (*FinishAddCredentialR
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	}
 
@@ -33804,6 +34193,13 @@ func ParseDisconnectForgejoResponse(rsp *http.Response) (*DisconnectForgejoRespo
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	}
 
 	return response, nil
@@ -33913,6 +34309,13 @@ func ParseDisconnectGitHubResponse(rsp *http.Response) (*DisconnectGitHubRespons
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	}
 
@@ -35844,6 +36247,46 @@ func ParseMergePullRequestResponse(rsp *http.Response) (*MergePullRequestRespons
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPullRequestMergeStateResponse parses an HTTP response from a GetPullRequestMergeStateWithResponse call
+func ParseGetPullRequestMergeStateResponse(rsp *http.Response) (*GetPullRequestMergeStateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPullRequestMergeStateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MergeFacts
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
 
 	}
 

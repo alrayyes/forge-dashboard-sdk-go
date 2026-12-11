@@ -475,6 +475,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WebAuthnCeremonyOptions"
+        "403":
+          description: |
+            The session began with a forge sign-in, which can't add a passkey. The
+            error's `code` is `passkey_required`: sign in with a passkey first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie was presented.
           content:
@@ -521,6 +529,14 @@ paths:
             `label` was blank or over 64 characters once trimmed (the error
             names `label` as its `field`), or the ceremony failed verification,
             or had already expired.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: |
+            The session began with a forge sign-in, which can't add a passkey. The
+            error's `code` is `passkey_required`: sign in with a passkey first.
           content:
             application/json:
               schema:
@@ -1010,6 +1026,14 @@ paths:
       responses:
         "204":
           description: Disconnected, or there was nothing to disconnect.
+        "403":
+          description: |
+            The session began with a forge sign-in, which can't disconnect a forge. The
+            error's `code` is `passkey_required`: sign in with a passkey first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie was presented.
           content:
@@ -1217,6 +1241,14 @@ paths:
                       A client may show it or use its own wording.
         "204":
           description: Disconnected and the grant revoked, or there was nothing to disconnect.
+        "403":
+          description: |
+            The session began with a forge sign-in, which can't disconnect a forge. The
+            error's `code` is `passkey_required`: sign in with a passkey first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: No valid session cookie was presented.
           content:
@@ -3626,6 +3658,66 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/pull-requests/merge-state:
+    get:
+      operationId: getPullRequestMergeState
+      summary: Say why a pull request is on a wait chip
+      description: |
+        The facts behind a "Status unknown", "Checking for conflicts" or
+        "Waiting for CI" chip: the state the pull request is held in, the
+        forge's raw mergeability and merge-state values, the head commit and
+        how long the state has held. Answered from what the dashboard's own
+        refreshes saw, with no forge call. The same facts go to the server log
+        at debug level, one line per change.
+
+        `mergeability` and `mergeState` are the forge's words, unmapped.
+        GitHub reports its `mergeStateStatus` in `mergeState` and nothing in
+        `mergeability`. Forgejo reports its mergeable flag in `mergeability`
+        and, in `mergeState`, whether the base branch moved past the merge base
+        (`base_moved` or `base_unmoved`).
+
+        A pull request on no wait chip, or one the dashboard doesn't list,
+        answers 200 with `held: false` and an `explanation`, not an empty body.
+      tags: [pull-requests]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: forge
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/Forge"
+        - name: fullName
+          in: query
+          required: true
+          schema:
+            type: string
+          description: '"owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.'
+        - name: number
+          in: query
+          required: true
+          schema:
+            type: integer
+          description: Matching a PullRequest.number from GET /api/v1/dashboard.
+      responses:
+        "200":
+          description: The facts behind the wait chip, or why there are none.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeFacts"
+        "400":
+          description: '`number` wasn''t an integer, `fullName` wasn''t "owner/repo", or `forge` is unknown.'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session cookie or token was presented.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/pull-requests/details:
     get:
       operationId: getPullRequestDetails
@@ -5978,6 +6070,12 @@ components:
             Present when the rejection is about one field of the request
             body (a settings save, for instance), named as it appears there,
             so a client can mark that input without parsing `error`.
+        code:
+          type: string
+          description: |
+            A stable name for the refusal, present where a client acts on it.
+            `passkey_required` means the session began with a forge sign-in,
+            which can't add a passkey or disconnect a forge.
 
     RateLimitedError:
       description: >-
@@ -6229,12 +6327,21 @@ components:
 
     SessionUser:
       type: object
-      required: [username, displayName]
+      required: [username, displayName, kind]
       properties:
         username:
           type: string
         displayName:
           type: string
+        kind:
+          type: string
+          enum: [passkey, forge]
+          x-enum-varnames: [SessionUserKindPasskey, SessionUserKindForge]
+          description: |
+            How the session began. A `forge` session started with a connected
+            forge account and can't add a passkey or disconnect a forge. A
+            request with a personal API token and no cookie reports `passkey`,
+            since a token can do both.
 
     SettingsResponse:
       type: object
@@ -8420,6 +8527,50 @@ components:
           format: date-time
           description: When the read these checks come from began. Always set by this endpoint.
 
+    MergeFacts:
+      type: object
+      required:
+        [
+          forge,
+          fullName,
+          number,
+          held,
+          explanation,
+          state,
+          mergeability,
+          mergeState,
+          headSha,
+          heldForSeconds,
+        ]
+      properties:
+        forge:
+          $ref: "#/components/schemas/Forge"
+        fullName:
+          type: string
+        number:
+          type: integer
+        held:
+          type: boolean
+          description: False when the pull request is on no wait chip. The fields below are then empty.
+        explanation:
+          type: string
+          description: Why there is nothing to report. Empty when `held` is true.
+        state:
+          type: string
+          description: The chip. Empty when `held` is false.
+          enum: ["", unknown, checking, waiting_for_ci]
+        mergeability:
+          type: string
+          description: The forge's own mergeable value, unmapped.
+        mergeState:
+          type: string
+          description: The forge's own merge-state value, unmapped.
+        headSha:
+          type: string
+        heldForSeconds:
+          type: integer
+          format: int64
+          description: How long the state has held.
     PullRequestDetails:
       type: object
       required:
@@ -9743,6 +9894,8 @@ components:
           failingCi,
           outOfDate,
           greenBehindBase,
+          navBehind,
+          navConflict,
           needsReview,
           autoUpdate,
         ]
@@ -10285,8 +10438,20 @@ components:
           description: |
             True when this is a green dependency pull request that is behind
             its base branch with something left to merge, and isn't a draft or
-            hidden: what the "behind the base branch" chip lists, and what the
-            Bots menu pill's `behind` number counts. Always present.
+            hidden: what the "behind the base branch" chip lists. Always
+            present.
+        navBehind:
+          type: boolean
+          description: |
+            True when this pull request is in its page's `behindBase` nav
+            count: behind its base branch with something left to merge, CI not
+            failing, not a draft, not hidden. Always present.
+        navConflict:
+          type: boolean
+          description: |
+            True when this pull request is in its page's `inConflict` nav
+            count: in conflict with its base branch at any CI state, not a
+            draft, not hidden. Always present.
         needsReview:
           type: boolean
           description: |
@@ -11067,15 +11232,26 @@ components:
 
     NavPullRequestCount:
       type: object
-      required: [total, running, failed, passed, cancelled, noChecks, behind]
+      required:
+        [
+          total,
+          running,
+          failed,
+          passed,
+          cancelled,
+          noChecks,
+          awaitingApproval,
+          behindBase,
+          inConflict,
+        ]
       description: |
         The numbers for one group of pull requests. `running`, `failed`,
-        `passed` and
-        `cancelled` count the pull requests whose CI is pending, failing,
-        succeeded and cancelled, and `noChecks` those with no checks at all.
-        One held for workflow approval is in `total` only, so the numbers
-        need not add up. `behind` is not a part of `total` at all: it is a note
-        on `passed`. All seven are always present.
+        `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
+        each pull request is in exactly one of them, so they add up to it.
+        `behindBase` and `inConflict` are not parts of `total`. They are facts
+        about the same pull requests, so a client can mark the group that holds
+        one. A draft, a hidden pull request and an empty one (behind only) are
+        counted nowhere. All nine are always present.
       properties:
         total:
           type: integer
@@ -11111,13 +11287,28 @@ components:
             How many of them have no checks (CI `none`). Not counted as
             running: nothing is pending, so there is nothing to wait for
             that the pull request itself can show.
-        behind:
+        awaitingApproval:
           type: integer
           minimum: 0
           description: |
-            How many of the `passed` ones are behind their base branch, with
-            something left to merge. Counted for `dependency` pull
-            requests only, so `0` for the other kinds. Beside `passed`, not part of the sum.
+            How many of them failed only because workflow runs wait for
+            someone to approve them (`awaitingWorkflowApproval`). Nothing
+            failed, so they are not in `failed`.
+        behindBase:
+          type: integer
+          minimum: 0
+          description: |
+            How many of them are behind their base branch with something left
+            to merge (`outOfDate`) and have CI that is not failing. Any kind of
+            pull request counts, on every page. Not a part of `total`: it is
+            the sum of the pull requests' `navBehind`.
+        inConflict:
+          type: integer
+          minimum: 0
+          description: |
+            How many of them are in conflict with their base branch, whatever
+            their CI. Not a part of `total`: it is the sum of the pull requests'
+            `navConflict`.
 
     NavIssueCount:
       type: object
