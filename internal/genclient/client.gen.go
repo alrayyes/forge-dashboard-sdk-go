@@ -3655,6 +3655,14 @@ type GitHubApp struct {
 	// Fallback What removing a saved app leaves. Null for a server app, or when the server has none.
 	Fallback *GitHubAppFallback `json:"fallback"`
 
+	// Installations Each saved installation with the permissions it has not accepted.
+	// GitHub holds a permission the app gained later until an owner of
+	// the installation accepts it, so `missingPermissions` can be empty
+	// while one organization still lacks a permission. Empty for a
+	// server app, and in the answer to a save, which does not read
+	// installations.
+	Installations []GitHubAppInstallation `json:"installations"`
+
 	// MissingPermissions Null means they could not be checked; an empty list means nothing is missing.
 	MissingPermissions *[]GitHubAppPermission `json:"missingPermissions"`
 
@@ -3742,6 +3750,16 @@ type GitHubAppInput struct {
 	// sent and the app reports `webhook: not_set`. The app's "Active"
 	// switch is not part of that API: the person ticks it on GitHub.
 	Webhook *bool `json:"webhook,omitempty"`
+}
+
+// GitHubAppInstallation defines model for GitHubAppInstallation.
+type GitHubAppInstallation struct {
+	// AccountLogin The account or organization; empty when never recorded.
+	AccountLogin string `json:"accountLogin"`
+	Id           int64  `json:"id"`
+
+	// MissingPermissions Null means they could not be checked; an empty list means nothing is missing.
+	MissingPermissions *[]GitHubAppPermission `json:"missingPermissions"`
 }
 
 // GitHubAppManifestRequest defines model for GitHubAppManifestRequest.
