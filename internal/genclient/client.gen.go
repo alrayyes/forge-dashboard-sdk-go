@@ -512,6 +512,7 @@ const (
 	ForgeErrorKindConflict      ForgeErrorKind = "conflict"
 	ForgeErrorKindNotFound      ForgeErrorKind = "not_found"
 	ForgeErrorKindRateLimited   ForgeErrorKind = "rate_limited"
+	ForgeErrorKindSigninExpired ForgeErrorKind = "signin_expired"
 	ForgeErrorKindUnauthorized  ForgeErrorKind = "unauthorized"
 	ForgeErrorKindUnknown       ForgeErrorKind = "unknown"
 	ForgeErrorKindUnreachable   ForgeErrorKind = "unreachable"
@@ -526,6 +527,8 @@ func (e ForgeErrorKind) Valid() bool {
 	case ForgeErrorKindNotFound:
 		return true
 	case ForgeErrorKindRateLimited:
+		return true
+	case ForgeErrorKindSigninExpired:
 		return true
 	case ForgeErrorKindUnauthorized:
 		return true
@@ -3271,8 +3274,11 @@ type FailedInstallation struct {
 	// status is in ForgeHealth.upstreamStatus. "unauthorized" covers both a
 	// bad token and a forbidden request; "not_found" usually means a wrong
 	// instance URL. "conflict" is only ever returned from a pull-request
-	// write — the forge reports the PR itself isn't currently mergeable. "unknown" covers a signal this
-	// service doesn't recognize, rather than a guessed-at specific cause.
+	// write — the forge reports the PR itself isn't currently mergeable.
+	// "signin_expired" is a read that needed the connected user's sign-in
+	// and had no usable token, so the person has to sign in again.
+	// "unknown" covers a signal this service doesn't recognize, rather than
+	// a guessed-at specific cause.
 	ErrorKind ForgeErrorKind `json:"errorKind"`
 
 	// InstallationId GitHub's ID for the installation.
@@ -3389,8 +3395,11 @@ type ForgeCapabilitiesBadgeTone string
 // status is in ForgeHealth.upstreamStatus. "unauthorized" covers both a
 // bad token and a forbidden request; "not_found" usually means a wrong
 // instance URL. "conflict" is only ever returned from a pull-request
-// write — the forge reports the PR itself isn't currently mergeable. "unknown" covers a signal this
-// service doesn't recognize, rather than a guessed-at specific cause.
+// write — the forge reports the PR itself isn't currently mergeable.
+// "signin_expired" is a read that needed the connected user's sign-in
+// and had no usable token, so the person has to sign in again.
+// "unknown" covers a signal this service doesn't recognize, rather than
+// a guessed-at specific cause.
 type ForgeErrorKind string
 
 // ForgeFailure The facts about a forge's last failed or missed refresh. What kind of error it was is ForgeHealth.errorKind, once the forge is shown as down.
@@ -3519,8 +3528,11 @@ type ForgeHealth struct {
 	// status is in ForgeHealth.upstreamStatus. "unauthorized" covers both a
 	// bad token and a forbidden request; "not_found" usually means a wrong
 	// instance URL. "conflict" is only ever returned from a pull-request
-	// write — the forge reports the PR itself isn't currently mergeable. "unknown" covers a signal this
-	// service doesn't recognize, rather than a guessed-at specific cause.
+	// write — the forge reports the PR itself isn't currently mergeable.
+	// "signin_expired" is a read that needed the connected user's sign-in
+	// and had no usable token, so the person has to sign in again.
+	// "unknown" covers a signal this service doesn't recognize, rather than
+	// a guessed-at specific cause.
 	ErrorKind *ForgeErrorKind `json:"errorKind,omitempty"`
 
 	// FailedInstallations The GitHub App installations that did not answer this refresh while the forge itself did (reachable is true). Each one's pull requests and issues keep the last rows read, and the other installations load as usual. Set only for GitHub, and only when more than one installation is read. Omitted when every installation answered.
