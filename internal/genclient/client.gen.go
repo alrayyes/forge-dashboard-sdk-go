@@ -1185,6 +1185,24 @@ func (e PullRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for PullRequestBotRebaseRequestAction.
+const (
+	PullRequestBotRebaseRequestActionRebase   PullRequestBotRebaseRequestAction = "rebase"
+	PullRequestBotRebaseRequestActionRecreate PullRequestBotRebaseRequestAction = "recreate"
+)
+
+// Valid indicates whether the value is a known member of the PullRequestBotRebaseRequestAction enum.
+func (e PullRequestBotRebaseRequestAction) Valid() bool {
+	switch e {
+	case PullRequestBotRebaseRequestActionRebase:
+		return true
+	case PullRequestBotRebaseRequestActionRecreate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PullRequestDependabotActionRequestAction.
 const (
 	PullRequestDependabotActionRequestActionRebase   PullRequestDependabotActionRequestAction = "rebase"
@@ -1769,6 +1787,10 @@ type ActionError struct {
 	// request's real state. `already_merged` and `already_closed`
 	// mean the dashboard's row was stale: the pull request has
 	// nothing left to merge.
+	//
+	// `unsupported` belongs to the dependency-bot actions: the bot has
+	// no such action (Renovate has no recreate) or doesn't run on that
+	// forge (Dependabot on Forgejo). Nothing was sent to the forge.
 	//
 	// `not_reopenable` belongs to Reopen: the pull request is still
 	// closed and the forge won't reopen it, usually because its
@@ -5832,6 +5854,33 @@ type PullRequestAutoUpdateRequest struct {
 	Number int `json:"number"`
 }
 
+// PullRequestBotCancelRequest Which pull request to take a requested rebase back from.
+type PullRequestBotCancelRequest struct {
+	Forge Forge `json:"forge"`
+
+	// FullName "owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.
+	FullName string `json:"fullName"`
+
+	// Number Matching a PullRequest.number from GET /api/v1/dashboard.
+	Number int `json:"number"`
+}
+
+// PullRequestBotRebaseRequest Which pull request to act on, and what to ask its dependency bot. The server picks the bot from the pull request's author.
+type PullRequestBotRebaseRequest struct {
+	// Action What to ask the bot for. `recreate` is Dependabot's alone; Renovate answers `unsupported`.
+	Action PullRequestBotRebaseRequestAction `json:"action"`
+	Forge  Forge                             `json:"forge"`
+
+	// FullName "owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.
+	FullName string `json:"fullName"`
+
+	// Number Matching a PullRequest.number from GET /api/v1/dashboard.
+	Number int `json:"number"`
+}
+
+// PullRequestBotRebaseRequestAction What to ask the bot for. `recreate` is Dependabot's alone; Renovate answers `unsupported`.
+type PullRequestBotRebaseRequestAction string
+
 // PullRequestChecks defines model for PullRequestChecks.
 type PullRequestChecks struct {
 	Checks []Check `json:"checks"`
@@ -7577,6 +7626,12 @@ type CancelPullRequestAutoMergeJSONRequestBody = PullRequestActionRequest
 
 // SetPullRequestAutoUpdateJSONRequestBody defines body for SetPullRequestAutoUpdate for application/json ContentType.
 type SetPullRequestAutoUpdateJSONRequestBody = PullRequestAutoUpdateRequest
+
+// PostPullRequestBotRebaseJSONRequestBody defines body for PostPullRequestBotRebase for application/json ContentType.
+type PostPullRequestBotRebaseJSONRequestBody = PullRequestBotRebaseRequest
+
+// CancelPullRequestBotRebaseJSONRequestBody defines body for CancelPullRequestBotRebase for application/json ContentType.
+type CancelPullRequestBotRebaseJSONRequestBody = PullRequestBotCancelRequest
 
 // ClosePullRequestJSONRequestBody defines body for ClosePullRequest for application/json ContentType.
 type ClosePullRequestJSONRequestBody = PullRequestActionRequest
@@ -9592,6 +9647,90 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/pull-requests/auto-update (the `SetPullRequestAutoUpdate` operationId).
 	SetPullRequestAutoUpdate(ctx context.Context, body SetPullRequestAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostPullRequestBotRebaseWithBody Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
+	//
+	// One action for every dependency bot. The server reads the pull
+	// request's author and picks the bot's own mechanism, so a caller
+	// never names the bot: `@dependabot rebase` or `@dependabot recreate`
+	// as a comment for a Dependabot pull request on GitHub, and for a
+	// Renovate pull request the `rebase-check` checkbox in the body (or
+	// the signed-in user's own rebase label when the body has none).
+	// `action` is validated server-side and nothing else is ever sent.
+	//
+	// `rebase` works for both bots. `recreate` is Dependabot's own
+	// command and Renovate has no equivalent, so it is refused with
+	// `unsupported`. Dependabot doesn't run on Forgejo, so every action
+	// on a Forgejo Dependabot pull request is `unsupported` too. A
+	// refusal made for `unsupported` never reaches the forge.
+	//
+	// When the forge refuses, the server re-reads the pull request and
+	// answers an `ActionError` (see Merge): `already_merged` or
+	// `already_closed` when the row was stale, otherwise a `code` and a
+	// plain-words `message` safe to show a person.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/pull-requests/bot-rebase (the `PostPullRequestBotRebase` operationId).
+	PostPullRequestBotRebaseWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostPullRequestBotRebase Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
+	//
+	// One action for every dependency bot. The server reads the pull
+	// request's author and picks the bot's own mechanism, so a caller
+	// never names the bot: `@dependabot rebase` or `@dependabot recreate`
+	// as a comment for a Dependabot pull request on GitHub, and for a
+	// Renovate pull request the `rebase-check` checkbox in the body (or
+	// the signed-in user's own rebase label when the body has none).
+	// `action` is validated server-side and nothing else is ever sent.
+	//
+	// `rebase` works for both bots. `recreate` is Dependabot's own
+	// command and Renovate has no equivalent, so it is refused with
+	// `unsupported`. Dependabot doesn't run on Forgejo, so every action
+	// on a Forgejo Dependabot pull request is `unsupported` too. A
+	// refusal made for `unsupported` never reaches the forge.
+	//
+	// When the forge refuses, the server re-reads the pull request and
+	// answers an `ActionError` (see Merge): `already_merged` or
+	// `already_closed` when the row was stale, otherwise a `code` and a
+	// plain-words `message` safe to show a person.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/pull-requests/bot-rebase (the `PostPullRequestBotRebase` operationId).
+	PostPullRequestBotRebase(ctx context.Context, body PostPullRequestBotRebaseJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelPullRequestBotRebaseWithBody Withdraw a rebase asked of a dependency bot, on the signed-in user's behalf
+	//
+	// Takes back a rebase that `POST /api/v1/pull-requests/bot-rebase`
+	// asked for, where the bot's mechanism can be taken back. Today that
+	// is a Renovate pull request whose `rebase-check` box is ticked:
+	// the box is unticked and nothing else in the body changes. Renovate
+	// looks at the box on its next run, so a rebase it has already
+	// started is not stopped. A Dependabot comment can't be unsent, and
+	// a request made with the rebase label has no checkbox, so neither
+	// has a cancel.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/pull-requests/bot-rebase/cancel (the `CancelPullRequestBotRebase` operationId).
+	CancelPullRequestBotRebaseWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelPullRequestBotRebase Withdraw a rebase asked of a dependency bot, on the signed-in user's behalf
+	//
+	// Takes back a rebase that `POST /api/v1/pull-requests/bot-rebase`
+	// asked for, where the bot's mechanism can be taken back. Today that
+	// is a Renovate pull request whose `rebase-check` box is ticked:
+	// the box is unticked and nothing else in the body changes. Renovate
+	// looks at the box on its next run, so a rebase it has already
+	// started is not stopped. A Dependabot comment can't be unsent, and
+	// a request made with the rebase label has no checkbox, so neither
+	// has a cancel.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/pull-requests/bot-rebase/cancel (the `CancelPullRequestBotRebase` operationId).
+	CancelPullRequestBotRebase(ctx context.Context, body CancelPullRequestBotRebaseJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPullRequestChecks Read a pull request's checks, or the copy the server kept of the last read
 	//
@@ -13530,6 +13669,130 @@ func (c *Client) SetPullRequestAutoUpdateWithBody(ctx context.Context, contentTy
 // Corresponds with POST /api/v1/pull-requests/auto-update (the `SetPullRequestAutoUpdate` operationId).
 func (c *Client) SetPullRequestAutoUpdate(ctx context.Context, body SetPullRequestAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetPullRequestAutoUpdateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostPullRequestBotRebaseWithBody Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
+//
+// One action for every dependency bot. The server reads the pull
+// request's author and picks the bot's own mechanism, so a caller
+// never names the bot: `@dependabot rebase` or `@dependabot recreate`
+// as a comment for a Dependabot pull request on GitHub, and for a
+// Renovate pull request the `rebase-check` checkbox in the body (or
+// the signed-in user's own rebase label when the body has none).
+// `action` is validated server-side and nothing else is ever sent.
+//
+// `rebase` works for both bots. `recreate` is Dependabot's own
+// command and Renovate has no equivalent, so it is refused with
+// `unsupported`. Dependabot doesn't run on Forgejo, so every action
+// on a Forgejo Dependabot pull request is `unsupported` too. A
+// refusal made for `unsupported` never reaches the forge.
+//
+// When the forge refuses, the server re-reads the pull request and
+// answers an `ActionError` (see Merge): `already_merged` or
+// `already_closed` when the row was stale, otherwise a `code` and a
+// plain-words `message` safe to show a person.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/pull-requests/bot-rebase (the `PostPullRequestBotRebase` operationId).
+func (c *Client) PostPullRequestBotRebaseWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostPullRequestBotRebaseRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostPullRequestBotRebase Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
+//
+// One action for every dependency bot. The server reads the pull
+// request's author and picks the bot's own mechanism, so a caller
+// never names the bot: `@dependabot rebase` or `@dependabot recreate`
+// as a comment for a Dependabot pull request on GitHub, and for a
+// Renovate pull request the `rebase-check` checkbox in the body (or
+// the signed-in user's own rebase label when the body has none).
+// `action` is validated server-side and nothing else is ever sent.
+//
+// `rebase` works for both bots. `recreate` is Dependabot's own
+// command and Renovate has no equivalent, so it is refused with
+// `unsupported`. Dependabot doesn't run on Forgejo, so every action
+// on a Forgejo Dependabot pull request is `unsupported` too. A
+// refusal made for `unsupported` never reaches the forge.
+//
+// When the forge refuses, the server re-reads the pull request and
+// answers an `ActionError` (see Merge): `already_merged` or
+// `already_closed` when the row was stale, otherwise a `code` and a
+// plain-words `message` safe to show a person.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/pull-requests/bot-rebase (the `PostPullRequestBotRebase` operationId).
+func (c *Client) PostPullRequestBotRebase(ctx context.Context, body PostPullRequestBotRebaseJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostPullRequestBotRebaseRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelPullRequestBotRebaseWithBody Withdraw a rebase asked of a dependency bot, on the signed-in user's behalf
+//
+// Takes back a rebase that `POST /api/v1/pull-requests/bot-rebase`
+// asked for, where the bot's mechanism can be taken back. Today that
+// is a Renovate pull request whose `rebase-check` box is ticked:
+// the box is unticked and nothing else in the body changes. Renovate
+// looks at the box on its next run, so a rebase it has already
+// started is not stopped. A Dependabot comment can't be unsent, and
+// a request made with the rebase label has no checkbox, so neither
+// has a cancel.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/pull-requests/bot-rebase/cancel (the `CancelPullRequestBotRebase` operationId).
+func (c *Client) CancelPullRequestBotRebaseWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelPullRequestBotRebaseRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelPullRequestBotRebase Withdraw a rebase asked of a dependency bot, on the signed-in user's behalf
+//
+// Takes back a rebase that `POST /api/v1/pull-requests/bot-rebase`
+// asked for, where the bot's mechanism can be taken back. Today that
+// is a Renovate pull request whose `rebase-check` box is ticked:
+// the box is unticked and nothing else in the body changes. Renovate
+// looks at the box on its next run, so a rebase it has already
+// started is not stopped. A Dependabot comment can't be unsent, and
+// a request made with the rebase label has no checkbox, so neither
+// has a cancel.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/pull-requests/bot-rebase/cancel (the `CancelPullRequestBotRebase` operationId).
+func (c *Client) CancelPullRequestBotRebase(ctx context.Context, body CancelPullRequestBotRebaseJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelPullRequestBotRebaseRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -18040,6 +18303,86 @@ func NewSetPullRequestAutoUpdateRequestWithBody(server string, contentType strin
 	return req, nil
 }
 
+// NewPostPullRequestBotRebaseRequest calls the generic PostPullRequestBotRebase builder with application/json body
+func NewPostPullRequestBotRebaseRequest(server string, body PostPullRequestBotRebaseJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostPullRequestBotRebaseRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostPullRequestBotRebaseRequestWithBody constructs an http.Request for the PostPullRequestBotRebase method, with any body, and a specified content type
+func NewPostPullRequestBotRebaseRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/pull-requests/bot-rebase")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCancelPullRequestBotRebaseRequest calls the generic CancelPullRequestBotRebase builder with application/json body
+func NewCancelPullRequestBotRebaseRequest(server string, body CancelPullRequestBotRebaseJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCancelPullRequestBotRebaseRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCancelPullRequestBotRebaseRequestWithBody constructs an http.Request for the CancelPullRequestBotRebase method, with any body, and a specified content type
+func NewCancelPullRequestBotRebaseRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/pull-requests/bot-rebase/cancel")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetPullRequestChecksRequest constructs an http.Request for the GetPullRequestChecks method
 func NewGetPullRequestChecksRequest(server string, params *GetPullRequestChecksParams) (*http.Request, error) {
 	var err error
@@ -21811,6 +22154,90 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/pull-requests/auto-update (the `SetPullRequestAutoUpdate` operationId).
 	SetPullRequestAutoUpdateWithResponse(ctx context.Context, body SetPullRequestAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*SetPullRequestAutoUpdateResponse, error)
+
+	// PostPullRequestBotRebaseWithBodyWithResponse Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
+	//
+	// One action for every dependency bot. The server reads the pull
+	// request's author and picks the bot's own mechanism, so a caller
+	// never names the bot: `@dependabot rebase` or `@dependabot recreate`
+	// as a comment for a Dependabot pull request on GitHub, and for a
+	// Renovate pull request the `rebase-check` checkbox in the body (or
+	// the signed-in user's own rebase label when the body has none).
+	// `action` is validated server-side and nothing else is ever sent.
+	//
+	// `rebase` works for both bots. `recreate` is Dependabot's own
+	// command and Renovate has no equivalent, so it is refused with
+	// `unsupported`. Dependabot doesn't run on Forgejo, so every action
+	// on a Forgejo Dependabot pull request is `unsupported` too. A
+	// refusal made for `unsupported` never reaches the forge.
+	//
+	// When the forge refuses, the server re-reads the pull request and
+	// answers an `ActionError` (see Merge): `already_merged` or
+	// `already_closed` when the row was stale, otherwise a `code` and a
+	// plain-words `message` safe to show a person.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/pull-requests/bot-rebase (the `PostPullRequestBotRebase` operationId).
+	PostPullRequestBotRebaseWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostPullRequestBotRebaseResponse, error)
+
+	// PostPullRequestBotRebaseWithResponse Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
+	//
+	// One action for every dependency bot. The server reads the pull
+	// request's author and picks the bot's own mechanism, so a caller
+	// never names the bot: `@dependabot rebase` or `@dependabot recreate`
+	// as a comment for a Dependabot pull request on GitHub, and for a
+	// Renovate pull request the `rebase-check` checkbox in the body (or
+	// the signed-in user's own rebase label when the body has none).
+	// `action` is validated server-side and nothing else is ever sent.
+	//
+	// `rebase` works for both bots. `recreate` is Dependabot's own
+	// command and Renovate has no equivalent, so it is refused with
+	// `unsupported`. Dependabot doesn't run on Forgejo, so every action
+	// on a Forgejo Dependabot pull request is `unsupported` too. A
+	// refusal made for `unsupported` never reaches the forge.
+	//
+	// When the forge refuses, the server re-reads the pull request and
+	// answers an `ActionError` (see Merge): `already_merged` or
+	// `already_closed` when the row was stale, otherwise a `code` and a
+	// plain-words `message` safe to show a person.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/pull-requests/bot-rebase (the `PostPullRequestBotRebase` operationId).
+	PostPullRequestBotRebaseWithResponse(ctx context.Context, body PostPullRequestBotRebaseJSONRequestBody, reqEditors ...RequestEditorFn) (*PostPullRequestBotRebaseResponse, error)
+
+	// CancelPullRequestBotRebaseWithBodyWithResponse Withdraw a rebase asked of a dependency bot, on the signed-in user's behalf
+	//
+	// Takes back a rebase that `POST /api/v1/pull-requests/bot-rebase`
+	// asked for, where the bot's mechanism can be taken back. Today that
+	// is a Renovate pull request whose `rebase-check` box is ticked:
+	// the box is unticked and nothing else in the body changes. Renovate
+	// looks at the box on its next run, so a rebase it has already
+	// started is not stopped. A Dependabot comment can't be unsent, and
+	// a request made with the rebase label has no checkbox, so neither
+	// has a cancel.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/pull-requests/bot-rebase/cancel (the `CancelPullRequestBotRebase` operationId).
+	CancelPullRequestBotRebaseWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelPullRequestBotRebaseResponse, error)
+
+	// CancelPullRequestBotRebaseWithResponse Withdraw a rebase asked of a dependency bot, on the signed-in user's behalf
+	//
+	// Takes back a rebase that `POST /api/v1/pull-requests/bot-rebase`
+	// asked for, where the bot's mechanism can be taken back. Today that
+	// is a Renovate pull request whose `rebase-check` box is ticked:
+	// the box is unticked and nothing else in the body changes. Renovate
+	// looks at the box on its next run, so a rebase it has already
+	// started is not stopped. A Dependabot comment can't be unsent, and
+	// a request made with the rebase label has no checkbox, so neither
+	// has a cancel.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/pull-requests/bot-rebase/cancel (the `CancelPullRequestBotRebase` operationId).
+	CancelPullRequestBotRebaseWithResponse(ctx context.Context, body CancelPullRequestBotRebaseJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelPullRequestBotRebaseResponse, error)
 
 	// GetPullRequestChecksWithResponse Read a pull request's checks, or the copy the server kept of the last read
 	//
@@ -26365,6 +26792,186 @@ func (r SetPullRequestAutoUpdateResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetPullRequestAutoUpdateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostPullRequestBotRebaseResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ActionError
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ActionError
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ActionError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *ActionError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ActionError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostPullRequestBotRebaseResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostPullRequestBotRebaseResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PostPullRequestBotRebaseResponse) GetJSON403() *ActionError {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostPullRequestBotRebaseResponse) GetJSON404() *ActionError {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostPullRequestBotRebaseResponse) GetJSON409() *ActionError {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r PostPullRequestBotRebaseResponse) GetJSON429() *ActionError {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostPullRequestBotRebaseResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r PostPullRequestBotRebaseResponse) GetJSON502() *ActionError {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r PostPullRequestBotRebaseResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostPullRequestBotRebaseResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostPullRequestBotRebaseResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostPullRequestBotRebaseResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelPullRequestBotRebaseResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ActionError
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ActionError
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ActionError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *ActionError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ActionError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CancelPullRequestBotRebaseResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CancelPullRequestBotRebaseResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CancelPullRequestBotRebaseResponse) GetJSON403() *ActionError {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CancelPullRequestBotRebaseResponse) GetJSON404() *ActionError {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CancelPullRequestBotRebaseResponse) GetJSON409() *ActionError {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CancelPullRequestBotRebaseResponse) GetJSON429() *ActionError {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CancelPullRequestBotRebaseResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r CancelPullRequestBotRebaseResponse) GetJSON502() *ActionError {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelPullRequestBotRebaseResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelPullRequestBotRebaseResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelPullRequestBotRebaseResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelPullRequestBotRebaseResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -31540,6 +32147,114 @@ func (c *ClientWithResponses) SetPullRequestAutoUpdateWithResponse(ctx context.C
 	return ParseSetPullRequestAutoUpdateResponse(rsp)
 }
 
+// PostPullRequestBotRebaseWithBodyWithResponse Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
+//
+// One action for every dependency bot. The server reads the pull
+// request's author and picks the bot's own mechanism, so a caller
+// never names the bot: `@dependabot rebase` or `@dependabot recreate`
+// as a comment for a Dependabot pull request on GitHub, and for a
+// Renovate pull request the `rebase-check` checkbox in the body (or
+// the signed-in user's own rebase label when the body has none).
+// `action` is validated server-side and nothing else is ever sent.
+//
+// `rebase` works for both bots. `recreate` is Dependabot's own
+// command and Renovate has no equivalent, so it is refused with
+// `unsupported`. Dependabot doesn't run on Forgejo, so every action
+// on a Forgejo Dependabot pull request is `unsupported` too. A
+// refusal made for `unsupported` never reaches the forge.
+//
+// When the forge refuses, the server re-reads the pull request and
+// answers an `ActionError` (see Merge): `already_merged` or
+// `already_closed` when the row was stale, otherwise a `code` and a
+// plain-words `message` safe to show a person.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/pull-requests/bot-rebase (the `PostPullRequestBotRebase` operationId).
+func (c *ClientWithResponses) PostPullRequestBotRebaseWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostPullRequestBotRebaseResponse, error) {
+	rsp, err := c.PostPullRequestBotRebaseWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostPullRequestBotRebaseResponse(rsp)
+}
+
+// PostPullRequestBotRebaseWithResponse Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
+//
+// One action for every dependency bot. The server reads the pull
+// request's author and picks the bot's own mechanism, so a caller
+// never names the bot: `@dependabot rebase` or `@dependabot recreate`
+// as a comment for a Dependabot pull request on GitHub, and for a
+// Renovate pull request the `rebase-check` checkbox in the body (or
+// the signed-in user's own rebase label when the body has none).
+// `action` is validated server-side and nothing else is ever sent.
+//
+// `rebase` works for both bots. `recreate` is Dependabot's own
+// command and Renovate has no equivalent, so it is refused with
+// `unsupported`. Dependabot doesn't run on Forgejo, so every action
+// on a Forgejo Dependabot pull request is `unsupported` too. A
+// refusal made for `unsupported` never reaches the forge.
+//
+// When the forge refuses, the server re-reads the pull request and
+// answers an `ActionError` (see Merge): `already_merged` or
+// `already_closed` when the row was stale, otherwise a `code` and a
+// plain-words `message` safe to show a person.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/pull-requests/bot-rebase (the `PostPullRequestBotRebase` operationId).
+func (c *ClientWithResponses) PostPullRequestBotRebaseWithResponse(ctx context.Context, body PostPullRequestBotRebaseJSONRequestBody, reqEditors ...RequestEditorFn) (*PostPullRequestBotRebaseResponse, error) {
+	rsp, err := c.PostPullRequestBotRebase(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostPullRequestBotRebaseResponse(rsp)
+}
+
+// CancelPullRequestBotRebaseWithBodyWithResponse Withdraw a rebase asked of a dependency bot, on the signed-in user's behalf
+//
+// Takes back a rebase that `POST /api/v1/pull-requests/bot-rebase`
+// asked for, where the bot's mechanism can be taken back. Today that
+// is a Renovate pull request whose `rebase-check` box is ticked:
+// the box is unticked and nothing else in the body changes. Renovate
+// looks at the box on its next run, so a rebase it has already
+// started is not stopped. A Dependabot comment can't be unsent, and
+// a request made with the rebase label has no checkbox, so neither
+// has a cancel.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/pull-requests/bot-rebase/cancel (the `CancelPullRequestBotRebase` operationId).
+func (c *ClientWithResponses) CancelPullRequestBotRebaseWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelPullRequestBotRebaseResponse, error) {
+	rsp, err := c.CancelPullRequestBotRebaseWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelPullRequestBotRebaseResponse(rsp)
+}
+
+// CancelPullRequestBotRebaseWithResponse Withdraw a rebase asked of a dependency bot, on the signed-in user's behalf
+//
+// Takes back a rebase that `POST /api/v1/pull-requests/bot-rebase`
+// asked for, where the bot's mechanism can be taken back. Today that
+// is a Renovate pull request whose `rebase-check` box is ticked:
+// the box is unticked and nothing else in the body changes. Renovate
+// looks at the box on its next run, so a rebase it has already
+// started is not stopped. A Dependabot comment can't be unsent, and
+// a request made with the rebase label has no checkbox, so neither
+// has a cancel.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/pull-requests/bot-rebase/cancel (the `CancelPullRequestBotRebase` operationId).
+func (c *ClientWithResponses) CancelPullRequestBotRebaseWithResponse(ctx context.Context, body CancelPullRequestBotRebaseJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelPullRequestBotRebaseResponse, error) {
+	rsp, err := c.CancelPullRequestBotRebase(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelPullRequestBotRebaseResponse(rsp)
+}
+
 // GetPullRequestChecksWithResponse Read a pull request's checks, or the copy the server kept of the last read
 //
 // Every job of the pull request's head commit, as the pipeline dialog
@@ -35935,6 +36650,162 @@ func ParseSetPullRequestAutoUpdateResponse(rsp *http.Response) (*SetPullRequestA
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostPullRequestBotRebaseResponse parses an HTTP response from a PostPullRequestBotRebaseWithResponse call
+func ParsePostPullRequestBotRebaseResponse(rsp *http.Response) (*PostPullRequestBotRebaseResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostPullRequestBotRebaseResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelPullRequestBotRebaseResponse parses an HTTP response from a CancelPullRequestBotRebaseWithResponse call
+func ParseCancelPullRequestBotRebaseResponse(rsp *http.Response) (*CancelPullRequestBotRebaseResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelPullRequestBotRebaseResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 
