@@ -10763,13 +10763,14 @@ type ClientInterface interface {
 	// empty without a linked account.
 	// Such a read can store installations before answering:
 	//
-	// - A listed installation that no earlier listing had, and that was
-	//   never removed here, is saved as listed, a suspended one as
-	//   suspended, and the dashboard's sources are rebuilt. This is how one
-	//   an organization owner approved after the sign-in gets here. One
-	//   removed here stays removed, and the first listing a database ever
-	//   records saves nothing, since it can't tell a new installation from
-	//   one removed earlier.
+	// - A listed installation that is not saved and was not removed here
+	//   is saved as listed, a suspended one as suspended, and the
+	//   dashboard's sources are rebuilt. This is how one an organization
+	//   owner approved after the sign-in gets here, and how every account
+	//   the app is installed on shows up, not only the first. One removed
+	//   here stays removed. A database an earlier release left can't say
+	//   which of its known installations were removed, so those stay
+	//   unsaved.
 	// - After a sign-in that ended in `installations_unavailable`, the first
 	//   read that lists them saves them all, as the sign-in would have.
 	// - A saved installation takes the suspension GitHub lists for it.
@@ -15270,13 +15271,14 @@ func (c *Client) SetTimezone(ctx context.Context, body SetTimezoneJSONRequestBod
 // empty without a linked account.
 // Such a read can store installations before answering:
 //
-//   - A listed installation that no earlier listing had, and that was
-//     never removed here, is saved as listed, a suspended one as
-//     suspended, and the dashboard's sources are rebuilt. This is how one
-//     an organization owner approved after the sign-in gets here. One
-//     removed here stays removed, and the first listing a database ever
-//     records saves nothing, since it can't tell a new installation from
-//     one removed earlier.
+//   - A listed installation that is not saved and was not removed here
+//     is saved as listed, a suspended one as suspended, and the
+//     dashboard's sources are rebuilt. This is how one an organization
+//     owner approved after the sign-in gets here, and how every account
+//     the app is installed on shows up, not only the first. One removed
+//     here stays removed. A database an earlier release left can't say
+//     which of its known installations were removed, so those stay
+//     unsaved.
 //   - After a sign-in that ended in `installations_unavailable`, the first
 //     read that lists them saves them all, as the sign-in would have.
 //   - A saved installation takes the suspension GitHub lists for it.
@@ -23006,13 +23008,14 @@ type ClientWithResponsesInterface interface {
 	// empty without a linked account.
 	// Such a read can store installations before answering:
 	//
-	// - A listed installation that no earlier listing had, and that was
-	//   never removed here, is saved as listed, a suspended one as
-	//   suspended, and the dashboard's sources are rebuilt. This is how one
-	//   an organization owner approved after the sign-in gets here. One
-	//   removed here stays removed, and the first listing a database ever
-	//   records saves nothing, since it can't tell a new installation from
-	//   one removed earlier.
+	// - A listed installation that is not saved and was not removed here
+	//   is saved as listed, a suspended one as suspended, and the
+	//   dashboard's sources are rebuilt. This is how one an organization
+	//   owner approved after the sign-in gets here, and how every account
+	//   the app is installed on shows up, not only the first. One removed
+	//   here stays removed. A database an earlier release left can't say
+	//   which of its known installations were removed, so those stay
+	//   unsaved.
 	// - After a sign-in that ended in `installations_unavailable`, the first
 	//   read that lists them saves them all, as the sign-in would have.
 	// - A saved installation takes the suspension GitHub lists for it.
@@ -33066,13 +33069,14 @@ func (c *ClientWithResponses) SetTimezoneWithResponse(ctx context.Context, body 
 // empty without a linked account.
 // Such a read can store installations before answering:
 //
-//   - A listed installation that no earlier listing had, and that was
-//     never removed here, is saved as listed, a suspended one as
-//     suspended, and the dashboard's sources are rebuilt. This is how one
-//     an organization owner approved after the sign-in gets here. One
-//     removed here stays removed, and the first listing a database ever
-//     records saves nothing, since it can't tell a new installation from
-//     one removed earlier.
+//   - A listed installation that is not saved and was not removed here
+//     is saved as listed, a suspended one as suspended, and the
+//     dashboard's sources are rebuilt. This is how one an organization
+//     owner approved after the sign-in gets here, and how every account
+//     the app is installed on shows up, not only the first. One removed
+//     here stays removed. A database an earlier release left can't say
+//     which of its known installations were removed, so those stay
+//     unsaved.
 //   - After a sign-in that ended in `installations_unavailable`, the first
 //     read that lists them saves them all, as the sign-in would have.
 //   - A saved installation takes the suspension GitHub lists for it.
