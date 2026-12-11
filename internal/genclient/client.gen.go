@@ -9188,8 +9188,7 @@ type ClientInterface interface {
 	// out. A Forgejo advisory leaves out what OSV does not state: `epss`,
 	// `relationship`, `scope` and `vulnerableVersions`.
 	//
-	// The same answer is the `get_repository_advisories` tool, over MCP and
-	// WebMCP.
+	// The same answer is the `get_repository_advisories` tool, over MCP.
 	//
 	// Corresponds with GET /api/v1/main-branches/advisories (the `ListAdvisories` operationId).
 	ListAdvisories(ctx context.Context, params *ListAdvisoriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12986,8 +12985,7 @@ func (c *Client) GetMainBranches(ctx context.Context, reqEditors ...RequestEdito
 // out. A Forgejo advisory leaves out what OSV does not state: `epss`,
 // `relationship`, `scope` and `vulnerableVersions`.
 //
-// The same answer is the `get_repository_advisories` tool, over MCP and
-// WebMCP.
+// The same answer is the `get_repository_advisories` tool, over MCP.
 //
 // Corresponds with GET /api/v1/main-branches/advisories (the `ListAdvisories` operationId).
 func (c *Client) ListAdvisories(ctx context.Context, params *ListAdvisoriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21403,8 +21401,7 @@ type ClientWithResponsesInterface interface {
 	// out. A Forgejo advisory leaves out what OSV does not state: `epss`,
 	// `relationship`, `scope` and `vulnerableVersions`.
 	//
-	// The same answer is the `get_repository_advisories` tool, over MCP and
-	// WebMCP.
+	// The same answer is the `get_repository_advisories` tool, over MCP.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -31042,8 +31039,7 @@ func (c *ClientWithResponses) GetMainBranchesWithResponse(ctx context.Context, r
 // out. A Forgejo advisory leaves out what OSV does not state: `epss`,
 // `relationship`, `scope` and `vulnerableVersions`.
 //
-// The same answer is the `get_repository_advisories` tool, over MCP and
-// WebMCP.
+// The same answer is the `get_repository_advisories` tool, over MCP.
 //
 // Returns a wrapper object for the known response body format(s).
 //
