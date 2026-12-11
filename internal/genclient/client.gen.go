@@ -4978,6 +4978,20 @@ type MilestoneIssues struct {
 
 	// Milestone The milestone's header.
 	Milestone struct {
+		// ClosedAt When the forge closed the milestone. Absent while it is open
+		// or where the dashboard has not read it from the forge.
+		ClosedAt *time.Time `json:"closedAt,omitempty"`
+
+		// CreatedAt When the forge created the milestone. Absent where the
+		// dashboard has not read it from the forge.
+		CreatedAt *time.Time `json:"createdAt,omitempty"`
+
+		// Description The milestone's description as its forge holds it, empty or
+		// absent when it has none, and absent on the answer to a `cached`
+		// read that nothing was kept for. Untrusted text: a client shows
+		// it as plain text, never as markup.
+		Description *string `json:"description,omitempty"`
+
 		// DueOn As `Milestone.dueOn`.
 		DueOn  *openapi_types.Date           `json:"dueOn"`
 		Number int                           `json:"number"`
