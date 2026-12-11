@@ -371,19 +371,19 @@ func (e CheckWaitingFor) Valid() bool {
 
 // Defines values for CheckLogAvailability.
 const (
-	CheckLogAvailabilityNo      CheckLogAvailability = "no"
-	CheckLogAvailabilityUnknown CheckLogAvailability = "unknown"
-	CheckLogAvailabilityYes     CheckLogAvailability = "yes"
+	CheckLogAvailabilityAvailable   CheckLogAvailability = "available"
+	CheckLogAvailabilityUnavailable CheckLogAvailability = "unavailable"
+	CheckLogAvailabilityUnknown     CheckLogAvailability = "unknown"
 )
 
 // Valid indicates whether the value is a known member of the CheckLogAvailability enum.
 func (e CheckLogAvailability) Valid() bool {
 	switch e {
-	case CheckLogAvailabilityNo:
+	case CheckLogAvailabilityAvailable:
+		return true
+	case CheckLogAvailabilityUnavailable:
 		return true
 	case CheckLogAvailabilityUnknown:
-		return true
-	case CheckLogAvailabilityYes:
 		return true
 	default:
 		return false
@@ -2625,12 +2625,13 @@ type Check struct {
 	// approval, which have no output to read.
 	JobId *int `json:"jobId,omitempty"`
 
-	// LogAvailable Whether a check's log can be read now. "yes" is a log the forge serves
-	// for it. "no" is one it doesn't: the check has no job to read (a legacy
-	// commit status, a workflow held for approval), hasn't started, was
-	// skipped, or runs on a forge that serves a log only once the job
-	// finishes. "unknown" is the server not knowing, and must never be shown
-	// as "no". A newer field, so a client treats a missing one as "unknown".
+	// LogAvailable Whether a check's log can be read now. "available" is a log the forge
+	// serves for it. "unavailable" is one it doesn't: the check has no job to
+	// read (a legacy commit status, a workflow held for approval), hasn't
+	// started, was skipped, or runs on a forge that serves a log only once
+	// the job finishes. "unknown" is the server not knowing, and must never
+	// be shown as "unavailable". A newer field, so a client treats a missing
+	// one as "unknown".
 	LogAvailable *CheckLogAvailability `json:"logAvailable,omitempty"`
 	Name         string                `json:"name"`
 
@@ -2894,12 +2895,13 @@ type CheckLog struct {
 	Truncated bool `json:"truncated"`
 }
 
-// CheckLogAvailability Whether a check's log can be read now. "yes" is a log the forge serves
-// for it. "no" is one it doesn't: the check has no job to read (a legacy
-// commit status, a workflow held for approval), hasn't started, was
-// skipped, or runs on a forge that serves a log only once the job
-// finishes. "unknown" is the server not knowing, and must never be shown
-// as "no". A newer field, so a client treats a missing one as "unknown".
+// CheckLogAvailability Whether a check's log can be read now. "available" is a log the forge
+// serves for it. "unavailable" is one it doesn't: the check has no job to
+// read (a legacy commit status, a workflow held for approval), hasn't
+// started, was skipped, or runs on a forge that serves a log only once
+// the job finishes. "unknown" is the server not knowing, and must never
+// be shown as "unavailable". A newer field, so a client treats a missing
+// one as "unknown".
 type CheckLogAvailability string
 
 // CheckStatus How far one job has got, as a fact. The page works out what to show
