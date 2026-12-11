@@ -3288,11 +3288,11 @@ type FailedInstallation struct {
 // FilterState The dashboard/Insights filter bar's own saved shape (and the
 // Branches page's status, forge, advisories and search, in a `branches` group) —
 // whatever the frontend's `$lib/filters` `loadState`/`saveState` already produce
-// client-side (shared forge/repo/label/author/title/created/
+// client-side (shared forge/repo/label/author/milestone/title/created/
 // updated/groupBy, plus the two board-owned extras with no
 // equivalent on the other entity type). `shared.label`,
 // `shared.repo` (forge-qualified, `forge:owner/name`) and
-// `shared.author` are each one lowercase value, or several separated
+// `shared.author` and `shared.milestone` are each one lowercase value, or several separated
 // by a newline: the filter matches an item with any of them, and a
 // single value saved before they took several still reads as a list
 // of one. At most 20 values and 1000 characters in each, with no
