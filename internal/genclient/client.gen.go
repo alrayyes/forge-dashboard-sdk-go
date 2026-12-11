@@ -23591,6 +23591,7 @@ func (r RenameCredentialResponse) ContentType() string {
 // BeginLoginResponse429Headers the declared response headers of an HTTP 429 response for BeginLogin
 type BeginLoginResponse429Headers struct {
 	RetryAfter *int
+	XRequestId *string
 }
 
 type BeginLoginResponse struct {
@@ -23653,6 +23654,7 @@ func (r BeginLoginResponse) ContentType() string {
 // FinishLoginResponse429Headers the declared response headers of an HTTP 429 response for FinishLogin
 type FinishLoginResponse429Headers struct {
 	RetryAfter *int
+	XRequestId *string
 }
 
 type FinishLoginResponse struct {
@@ -23888,6 +23890,7 @@ func (r BeginAuthOAuthResponse) ContentType() string {
 // BeginRegistrationResponse429Headers the declared response headers of an HTTP 429 response for BeginRegistration
 type BeginRegistrationResponse429Headers struct {
 	RetryAfter *int
+	XRequestId *string
 }
 
 type BeginRegistrationResponse struct {
@@ -23950,6 +23953,7 @@ func (r BeginRegistrationResponse) ContentType() string {
 // FinishRegistrationResponse429Headers the declared response headers of an HTTP 429 response for FinishRegistration
 type FinishRegistrationResponse429Headers struct {
 	RetryAfter *int
+	XRequestId *string
 }
 
 type FinishRegistrationResponse struct {
@@ -33726,6 +33730,13 @@ func ParseBeginLoginResponse(rsp *http.Response) (*BeginLoginResponse, error) {
 			}
 			headers.RetryAfter = &value
 		}
+		if values := rsp.Header.Values("X-Request-Id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRequestId = &value
+		}
 		response.Headers429 = &headers
 	}
 
@@ -33778,6 +33789,13 @@ func ParseFinishLoginResponse(rsp *http.Response) (*FinishLoginResponse, error) 
 				return nil, err
 			}
 			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-Request-Id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRequestId = &value
 		}
 		response.Headers429 = &headers
 	}
@@ -33978,6 +33996,13 @@ func ParseBeginRegistrationResponse(rsp *http.Response) (*BeginRegistrationRespo
 			}
 			headers.RetryAfter = &value
 		}
+		if values := rsp.Header.Values("X-Request-Id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRequestId = &value
+		}
 		response.Headers429 = &headers
 	}
 
@@ -34037,6 +34062,13 @@ func ParseFinishRegistrationResponse(rsp *http.Response) (*FinishRegistrationRes
 				return nil, err
 			}
 			headers.RetryAfter = &value
+		}
+		if values := rsp.Header.Values("X-Request-Id"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRequestId = &value
 		}
 		response.Headers429 = &headers
 	}
