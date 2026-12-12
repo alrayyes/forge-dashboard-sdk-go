@@ -6728,7 +6728,7 @@ type ServerEvent struct {
 	Severity   ServerEventSeverity `json:"severity"`
 	Status     *int                `json:"status,omitempty"`
 
-	// Subject What the event was about: a route pattern, or for a forge call one of ForgeCallSubject.
+	// Subject What the event was about: a route pattern, for a forge call one of ForgeCallSubject, or for an MCP call the tool's name.
 	Subject *string         `json:"subject,omitempty"`
 	Type    ServerEventType `json:"type"`
 }
@@ -10914,10 +10914,13 @@ type ClientInterface interface {
 
 	// ListServerEvents What the server did, newest page first
 	//
-	// The events the server keeps about itself: requests it answered and calls
-	// it made to a forge. Live streams and calls agents made over MCP show as
-	// requests; the `stream` and `mcp_call` types match nothing yet. A private
-	// host is left out of `attrs`. A page holds the newest events that match, oldest first. Pass its
+	// The events the server keeps about itself: requests it answered, calls it
+	// made to a forge and tools agents called over MCP. Live streams show as
+	// requests; the `stream` type matches nothing yet. An `mcp_call` event
+	// names the tool as its `subject` (`unknown` for a name the server
+	// doesn't serve), says `done`, `failed` or `refused` (no valid
+	// credential) as its `code`, and never holds an argument or a result. A
+	// private host is left out of `attrs`. A page holds the newest events that match, oldest first. Pass its
 	// `nextBefore` as `before` for the page before it. Events are kept for a
 	// limited time and number, so `cut` is true when the answer is not all
 	// of what was asked for, and `earliest` is the oldest event still kept.
@@ -15416,10 +15419,13 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 
 // ListServerEvents What the server did, newest page first
 //
-// The events the server keeps about itself: requests it answered and calls
-// it made to a forge. Live streams and calls agents made over MCP show as
-// requests; the `stream` and `mcp_call` types match nothing yet. A private
-// host is left out of `attrs`. A page holds the newest events that match, oldest first. Pass its
+// The events the server keeps about itself: requests it answered, calls it
+// made to a forge and tools agents called over MCP. Live streams show as
+// requests; the `stream` type matches nothing yet. An `mcp_call` event
+// names the tool as its `subject` (`unknown` for a name the server
+// doesn't serve), says `done`, `failed` or `refused` (no valid
+// credential) as its `code`, and never holds an argument or a result. A
+// private host is left out of `attrs`. A page holds the newest events that match, oldest first. Pass its
 // `nextBefore` as `before` for the page before it. Events are kept for a
 // limited time and number, so `cut` is true when the answer is not all
 // of what was asked for, and `earliest` is the oldest event still kept.
@@ -23613,10 +23619,13 @@ type ClientWithResponsesInterface interface {
 
 	// ListServerEventsWithResponse What the server did, newest page first
 	//
-	// The events the server keeps about itself: requests it answered and calls
-	// it made to a forge. Live streams and calls agents made over MCP show as
-	// requests; the `stream` and `mcp_call` types match nothing yet. A private
-	// host is left out of `attrs`. A page holds the newest events that match, oldest first. Pass its
+	// The events the server keeps about itself: requests it answered, calls it
+	// made to a forge and tools agents called over MCP. Live streams show as
+	// requests; the `stream` type matches nothing yet. An `mcp_call` event
+	// names the tool as its `subject` (`unknown` for a name the server
+	// doesn't serve), says `done`, `failed` or `refused` (no valid
+	// credential) as its `code`, and never holds an argument or a result. A
+	// private host is left out of `attrs`. A page holds the newest events that match, oldest first. Pass its
 	// `nextBefore` as `before` for the page before it. Events are kept for a
 	// limited time and number, so `cut` is true when the answer is not all
 	// of what was asked for, and `earliest` is the oldest event still kept.
@@ -33953,10 +33962,13 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 
 // ListServerEventsWithResponse What the server did, newest page first
 //
-// The events the server keeps about itself: requests it answered and calls
-// it made to a forge. Live streams and calls agents made over MCP show as
-// requests; the `stream` and `mcp_call` types match nothing yet. A private
-// host is left out of `attrs`. A page holds the newest events that match, oldest first. Pass its
+// The events the server keeps about itself: requests it answered, calls it
+// made to a forge and tools agents called over MCP. Live streams show as
+// requests; the `stream` type matches nothing yet. An `mcp_call` event
+// names the tool as its `subject` (`unknown` for a name the server
+// doesn't serve), says `done`, `failed` or `refused` (no valid
+// credential) as its `code`, and never holds an argument or a result. A
+// private host is left out of `attrs`. A page holds the newest events that match, oldest first. Pass its
 // `nextBefore` as `before` for the page before it. Events are kept for a
 // limited time and number, so `cut` is true when the answer is not all
 // of what was asked for, and `earliest` is the oldest event still kept.
