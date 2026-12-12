@@ -8628,7 +8628,9 @@ type ClientInterface interface {
 	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
 	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-	// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+	// `account_unreadable`, `forge_unreachable`, `rate_limited` or
+	// `internal`. `forge_unreachable` means the forge didn't answer, or
+	// answered with a server error. A sign-in's
 	// callback counts against the address's sign-in allowance
 	// (`AuthRateLimited`); past it the attempt is dropped and the redirect
 	// says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -9049,7 +9051,9 @@ type ClientInterface interface {
 	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
 	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-	// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+	// `account_unreadable`, `forge_unreachable`, `rate_limited` or
+	// `internal`. `forge_unreachable` means the forge didn't answer, or
+	// answered with a server error. A sign-in's
 	// callback counts against the address's sign-in allowance
 	// (`AuthRateLimited`); past it the attempt is dropped and the redirect
 	// says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -12299,7 +12303,9 @@ func (c *Client) StartForgejoConnection(ctx context.Context, body StartForgejoCo
 // chosen at begin, else `/`. Anything else redirects to `/login.html` with
 // `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 // `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+// `account_unreadable`, `forge_unreachable`, `rate_limited` or
+// `internal`. `forge_unreachable` means the forge didn't answer, or
+// answered with a server error. A sign-in's
 // callback counts against the address's sign-in allowance
 // (`AuthRateLimited`); past it the attempt is dropped and the redirect
 // says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -12830,7 +12836,9 @@ func (c *Client) StartGitHubAppManifest(ctx context.Context, body StartGitHubApp
 // chosen at begin, else `/`. Anything else redirects to `/login.html` with
 // `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 // `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+// `account_unreadable`, `forge_unreachable`, `rate_limited` or
+// `internal`. `forge_unreachable` means the forge didn't answer, or
+// answered with a server error. A sign-in's
 // callback counts against the address's sign-in allowance
 // (`AuthRateLimited`); past it the attempt is dropped and the redirect
 // says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -21422,7 +21430,9 @@ type ClientWithResponsesInterface interface {
 	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
 	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-	// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+	// `account_unreadable`, `forge_unreachable`, `rate_limited` or
+	// `internal`. `forge_unreachable` means the forge didn't answer, or
+	// answered with a server error. A sign-in's
 	// callback counts against the address's sign-in allowance
 	// (`AuthRateLimited`); past it the attempt is dropped and the redirect
 	// says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -21853,7 +21863,9 @@ type ClientWithResponsesInterface interface {
 	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
 	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-	// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+	// `account_unreadable`, `forge_unreachable`, `rate_limited` or
+	// `internal`. `forge_unreachable` means the forge didn't answer, or
+	// answered with a server error. A sign-in's
 	// callback counts against the address's sign-in allowance
 	// (`AuthRateLimited`); past it the attempt is dropped and the redirect
 	// says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -31292,7 +31304,9 @@ func (c *ClientWithResponses) StartForgejoConnectionWithResponse(ctx context.Con
 // chosen at begin, else `/`. Anything else redirects to `/login.html` with
 // `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 // `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+// `account_unreadable`, `forge_unreachable`, `rate_limited` or
+// `internal`. `forge_unreachable` means the forge didn't answer, or
+// answered with a server error. A sign-in's
 // callback counts against the address's sign-in allowance
 // (`AuthRateLimited`); past it the attempt is dropped and the redirect
 // says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -31789,7 +31803,9 @@ func (c *ClientWithResponses) StartGitHubAppManifestWithResponse(ctx context.Con
 // chosen at begin, else `/`. Anything else redirects to `/login.html` with
 // `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 // `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+// `account_unreadable`, `forge_unreachable`, `rate_limited` or
+// `internal`. `forge_unreachable` means the forge didn't answer, or
+// answered with a server error. A sign-in's
 // callback counts against the address's sign-in allowance
 // (`AuthRateLimited`); past it the attempt is dropped and the redirect
 // says `rate_limited`, not 429. A connection's callback isn't counted.
