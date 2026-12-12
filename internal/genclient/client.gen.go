@@ -204,6 +204,42 @@ func (e AutoUpdateSource) Valid() bool {
 	}
 }
 
+// Defines values for AutoUpdateFailureCode.
+const (
+	AutoUpdateFailureCodeConflict      AutoUpdateFailureCode = "conflict"
+	AutoUpdateFailureCodeNotFound      AutoUpdateFailureCode = "not_found"
+	AutoUpdateFailureCodeRateLimited   AutoUpdateFailureCode = "rate_limited"
+	AutoUpdateFailureCodeSigninExpired AutoUpdateFailureCode = "signin_expired"
+	AutoUpdateFailureCodeUnauthorized  AutoUpdateFailureCode = "unauthorized"
+	AutoUpdateFailureCodeUnknown       AutoUpdateFailureCode = "unknown"
+	AutoUpdateFailureCodeUnreachable   AutoUpdateFailureCode = "unreachable"
+	AutoUpdateFailureCodeUpstreamError AutoUpdateFailureCode = "upstream_error"
+)
+
+// Valid indicates whether the value is a known member of the AutoUpdateFailureCode enum.
+func (e AutoUpdateFailureCode) Valid() bool {
+	switch e {
+	case AutoUpdateFailureCodeConflict:
+		return true
+	case AutoUpdateFailureCodeNotFound:
+		return true
+	case AutoUpdateFailureCodeRateLimited:
+		return true
+	case AutoUpdateFailureCodeSigninExpired:
+		return true
+	case AutoUpdateFailureCodeUnauthorized:
+		return true
+	case AutoUpdateFailureCodeUnknown:
+		return true
+	case AutoUpdateFailureCodeUnreachable:
+		return true
+	case AutoUpdateFailureCodeUpstreamError:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AutoUpdateUnavailableCode.
 const (
 	Draft         AutoUpdateUnavailableCode = "draft"
@@ -2385,6 +2421,11 @@ type AutoUpdate struct {
 	// false when `unavailable` is set.
 	Enabled bool `json:"enabled"`
 
+	// Failure Why the branch is still behind: the last automatic update was
+	// refused or failed. Absent when none did, or when nothing is going
+	// to try again.
+	Failure *AutoUpdateFailure `json:"failure,omitempty"`
+
 	// Source `repo` when the pull request follows its repo's setting,
 	// `pullRequest` when the user chose for this one, `autoMerge` when
 	// nothing else turned it on but auto-merge is waiting for the branch
@@ -2402,6 +2443,22 @@ type AutoUpdate struct {
 // nothing else turned it on but auto-merge is waiting for the branch
 // to be up to date.
 type AutoUpdateSource string
+
+// AutoUpdateFailure defines model for AutoUpdateFailure.
+type AutoUpdateFailure struct {
+	Code     AutoUpdateFailureCode `json:"code"`
+	FailedAt time.Time             `json:"failedAt"`
+
+	// Reason A sentence a client can show as it is.
+	Reason string `json:"reason"`
+
+	// RetryAt The earliest the update is tried again, sooner if the pull request
+	// moves, or its base branch does after a conflict.
+	RetryAt time.Time `json:"retryAt"`
+}
+
+// AutoUpdateFailureCode defines model for AutoUpdateFailure.Code.
+type AutoUpdateFailureCode string
 
 // AutoUpdateUnavailable defines model for AutoUpdateUnavailable.
 type AutoUpdateUnavailable struct {
