@@ -1401,6 +1401,51 @@ func (e RunEventKind) Valid() bool {
 	}
 }
 
+// Defines values for ServerEventSeverity.
+const (
+	ServerEventSeverityError ServerEventSeverity = "error"
+	ServerEventSeverityInfo  ServerEventSeverity = "info"
+	ServerEventSeverityWarn  ServerEventSeverity = "warn"
+)
+
+// Valid indicates whether the value is a known member of the ServerEventSeverity enum.
+func (e ServerEventSeverity) Valid() bool {
+	switch e {
+	case ServerEventSeverityError:
+		return true
+	case ServerEventSeverityInfo:
+		return true
+	case ServerEventSeverityWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ServerEventType.
+const (
+	ServerEventTypeForgeCall ServerEventType = "forge_call"
+	ServerEventTypeMcpCall   ServerEventType = "mcp_call"
+	ServerEventTypeRequest   ServerEventType = "request"
+	ServerEventTypeStream    ServerEventType = "stream"
+)
+
+// Valid indicates whether the value is a known member of the ServerEventType enum.
+func (e ServerEventType) Valid() bool {
+	switch e {
+	case ServerEventTypeForgeCall:
+		return true
+	case ServerEventTypeMcpCall:
+		return true
+	case ServerEventTypeRequest:
+		return true
+	case ServerEventTypeStream:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SessionUserKind.
 const (
 	SessionUserKindForge   SessionUserKind = "forge"
@@ -1728,6 +1773,51 @@ func (e GetMilestoneIssuesParamsState) Valid() bool {
 	case GetMilestoneIssuesParamsStateClosed:
 		return true
 	case GetMilestoneIssuesParamsStateOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListServerEventsParamsType.
+const (
+	ListServerEventsParamsTypeForgeCall ListServerEventsParamsType = "forge_call"
+	ListServerEventsParamsTypeMcpCall   ListServerEventsParamsType = "mcp_call"
+	ListServerEventsParamsTypeRequest   ListServerEventsParamsType = "request"
+	ListServerEventsParamsTypeStream    ListServerEventsParamsType = "stream"
+)
+
+// Valid indicates whether the value is a known member of the ListServerEventsParamsType enum.
+func (e ListServerEventsParamsType) Valid() bool {
+	switch e {
+	case ListServerEventsParamsTypeForgeCall:
+		return true
+	case ListServerEventsParamsTypeMcpCall:
+		return true
+	case ListServerEventsParamsTypeRequest:
+		return true
+	case ListServerEventsParamsTypeStream:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListServerEventsParamsMinSeverity.
+const (
+	ListServerEventsParamsMinSeverityError ListServerEventsParamsMinSeverity = "error"
+	ListServerEventsParamsMinSeverityInfo  ListServerEventsParamsMinSeverity = "info"
+	ListServerEventsParamsMinSeverityWarn  ListServerEventsParamsMinSeverity = "warn"
+)
+
+// Valid indicates whether the value is a known member of the ListServerEventsParamsMinSeverity enum.
+func (e ListServerEventsParamsMinSeverity) Valid() bool {
+	switch e {
+	case ListServerEventsParamsMinSeverityError:
+		return true
+	case ListServerEventsParamsMinSeverityInfo:
+		return true
+	case ListServerEventsParamsMinSeverityWarn:
 		return true
 	default:
 		return false
@@ -6556,6 +6646,45 @@ type RunEvent struct {
 // RunEventKind defines model for RunEvent.Kind.
 type RunEventKind string
 
+// ServerEvent One thing the server did. A field with nothing to say is left out.
+type ServerEvent struct {
+	Actor *string `json:"actor,omitempty"`
+
+	// At UTC, to the millisecond.
+	At    time.Time          `json:"at"`
+	Attrs *map[string]string `json:"attrs,omitempty"`
+
+	// Code A stable code for the outcome.
+	Code       *string             `json:"code,omitempty"`
+	DurationMs *int64              `json:"durationMs,omitempty"`
+	Id         int64               `json:"id"`
+	Method     *string             `json:"method,omitempty"`
+	Severity   ServerEventSeverity `json:"severity"`
+	Status     *int                `json:"status,omitempty"`
+
+	// Subject What the event was about: a route pattern, or for a forge call one of ForgeCallSubject.
+	Subject *string         `json:"subject,omitempty"`
+	Type    ServerEventType `json:"type"`
+}
+
+// ServerEventSeverity defines model for ServerEvent.Severity.
+type ServerEventSeverity string
+
+// ServerEventType defines model for ServerEvent.Type.
+type ServerEventType string
+
+// ServerEventPage defines model for ServerEventPage.
+type ServerEventPage struct {
+	Cut      bool       `json:"cut"`
+	Earliest *time.Time `json:"earliest,omitempty"`
+
+	// Events Oldest first.
+	Events []ServerEvent `json:"events"`
+
+	// NextBefore Absent on the last page.
+	NextBefore *string `json:"nextBefore,omitempty"`
+}
+
 // SessionUser defines model for SessionUser.
 type SessionUser struct {
 	DisplayName string `json:"displayName"`
@@ -7581,6 +7710,31 @@ type GetReleaseDetailsParams struct {
 	// moment a dialog opens, before the live read answers.
 	Cached *bool `form:"cached,omitempty" json:"cached,omitempty"`
 }
+
+// ListServerEventsParams defines parameters for ListServerEvents.
+type ListServerEventsParams struct {
+	Type *ListServerEventsParamsType `form:"type,omitempty" json:"type,omitempty"`
+
+	// Subject Repeatable. An event about any of them matches.
+	Subject *[]string `form:"subject,omitempty" json:"subject,omitempty"`
+
+	// MinSeverity This severity or worse.
+	MinSeverity *ListServerEventsParamsMinSeverity `form:"minSeverity,omitempty" json:"minSeverity,omitempty"`
+	Since       *time.Time                         `form:"since,omitempty" json:"since,omitempty"`
+	Until       *time.Time                         `form:"until,omitempty" json:"until,omitempty"`
+
+	// Limit How many events a page holds. More than the server's cap is cut to it.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Before The `nextBefore` of an earlier page. Opaque.
+	Before *string `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// ListServerEventsParamsType defines parameters for ListServerEvents.
+type ListServerEventsParamsType string
+
+// ListServerEventsParamsMinSeverity defines parameters for ListServerEvents.
+type ListServerEventsParamsMinSeverity string
 
 // ReceiveForgejoWebhookJSONBody defines parameters for ReceiveForgejoWebhook.
 type ReceiveForgejoWebhookJSONBody = map[string]interface{}
@@ -10663,6 +10817,21 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/repos/unignore (the `UnignoreRepo` operationId).
 	UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListServerEvents What the server did, newest page first
+	//
+	// The events the server keeps about itself: requests it answered and calls
+	// it made to a forge. Live streams and calls agents made over MCP show as
+	// requests; the `stream` and `mcp_call` types match nothing yet. A private
+	// host is left out of `attrs`. A page holds the newest events that match, oldest first. Pass its
+	// `nextBefore` as `before` for the page before it. Events are kept for a
+	// limited time and number, so `cut` is true when the answer is not all
+	// of what was asked for, and `earliest` is the oldest event still kept.
+	//
+	// A successful read of this route is not itself recorded.
+	//
+	// Corresponds with GET /api/v1/server-events (the `ListServerEvents` operationId).
+	ListServerEvents(ctx context.Context, params *ListServerEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSettings The signed-in user's own forge configuration
 	//
@@ -15151,6 +15320,31 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 	return c.Client.Do(req)
 }
 
+// ListServerEvents What the server did, newest page first
+//
+// The events the server keeps about itself: requests it answered and calls
+// it made to a forge. Live streams and calls agents made over MCP show as
+// requests; the `stream` and `mcp_call` types match nothing yet. A private
+// host is left out of `attrs`. A page holds the newest events that match, oldest first. Pass its
+// `nextBefore` as `before` for the page before it. Events are kept for a
+// limited time and number, so `cut` is true when the answer is not all
+// of what was asked for, and `earliest` is the oldest event still kept.
+//
+// A successful read of this route is not itself recorded.
+//
+// Corresponds with GET /api/v1/server-events (the `ListServerEvents` operationId).
+func (c *Client) ListServerEvents(ctx context.Context, params *ListServerEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListServerEventsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetSettings The signed-in user's own forge configuration
 //
 // Forge tokens are never returned, only whether one is set. Nor are the
@@ -19526,6 +19720,132 @@ func NewUnignoreRepoRequestWithBody(server string, contentType string, body io.R
 	return req, nil
 }
 
+// NewListServerEventsRequest constructs an http.Request for the ListServerEvents method
+func NewListServerEventsRequest(server string, params *ListServerEventsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/server-events")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Type != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "type", *params.Type, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Subject != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "subject", *params.Subject, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MinSeverity != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "minSeverity", *params.MinSeverity, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Since != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "since", *params.Since, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Until != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "until", *params.Until, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetSettingsRequest constructs an http.Request for the GetSettings method
 func NewGetSettingsRequest(server string) (*http.Request, error) {
 	var err error
@@ -23196,6 +23516,23 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/repos/unignore (the `UnignoreRepo` operationId).
 	UnignoreRepoWithResponse(ctx context.Context, body UnignoreRepoJSONRequestBody, reqEditors ...RequestEditorFn) (*UnignoreRepoResponse, error)
+
+	// ListServerEventsWithResponse What the server did, newest page first
+	//
+	// The events the server keeps about itself: requests it answered and calls
+	// it made to a forge. Live streams and calls agents made over MCP show as
+	// requests; the `stream` and `mcp_call` types match nothing yet. A private
+	// host is left out of `attrs`. A page holds the newest events that match, oldest first. Pass its
+	// `nextBefore` as `before` for the page before it. Events are kept for a
+	// limited time and number, so `cut` is true when the answer is not all
+	// of what was asked for, and `earliest` is the oldest event still kept.
+	//
+	// A successful read of this route is not itself recorded.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/server-events (the `ListServerEvents` operationId).
+	ListServerEventsWithResponse(ctx context.Context, params *ListServerEventsParams, reqEditors ...RequestEditorFn) (*ListServerEventsResponse, error)
 
 	// GetSettingsWithResponse The signed-in user's own forge configuration
 	//
@@ -28740,6 +29077,61 @@ func (r UnignoreRepoResponse) ContentType() string {
 	return ""
 }
 
+type ListServerEventsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ServerEventPage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListServerEventsResponse) GetJSON200() *ServerEventPage {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListServerEventsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListServerEventsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListServerEventsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListServerEventsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListServerEventsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListServerEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetSettingsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -33463,6 +33855,29 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 		return nil, err
 	}
 	return ParseUnignoreRepoResponse(rsp)
+}
+
+// ListServerEventsWithResponse What the server did, newest page first
+//
+// The events the server keeps about itself: requests it answered and calls
+// it made to a forge. Live streams and calls agents made over MCP show as
+// requests; the `stream` and `mcp_call` types match nothing yet. A private
+// host is left out of `attrs`. A page holds the newest events that match, oldest first. Pass its
+// `nextBefore` as `before` for the page before it. Events are kept for a
+// limited time and number, so `cut` is true when the answer is not all
+// of what was asked for, and `earliest` is the oldest event still kept.
+//
+// A successful read of this route is not itself recorded.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/server-events (the `ListServerEvents` operationId).
+func (c *ClientWithResponses) ListServerEventsWithResponse(ctx context.Context, params *ListServerEventsParams, reqEditors ...RequestEditorFn) (*ListServerEventsResponse, error) {
+	rsp, err := c.ListServerEvents(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListServerEventsResponse(rsp)
 }
 
 // GetSettingsWithResponse The signed-in user's own forge configuration
@@ -38250,6 +38665,46 @@ func ParseUnignoreRepoResponse(rsp *http.Response) (*UnignoreRepoResponse, error
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListServerEventsResponse parses an HTTP response from a ListServerEventsWithResponse call
+func ParseListServerEventsResponse(rsp *http.Response) (*ListServerEventsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListServerEventsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ServerEventPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest Error
