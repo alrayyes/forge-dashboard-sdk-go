@@ -6786,7 +6786,21 @@ type SessionUserKind string
 // SettingsResponse.githubAppConfigured). Theme isn't settable
 // here at all — see PUT /api/v1/settings/theme.
 type SettingsRequest struct {
-	ForgejoToken *string `json:"forgejoToken,omitempty"`
+	// BotAuthors SettingsResponse.botAuthors. It replaces the same list as
+	// renovateAuthors, with the same trimming. Of two different lists,
+	// compared once trimmed, the one that differs from what is saved
+	// wins. A 400 naming `botAuthors`, with nothing saved, only when both
+	// differ from what is saved and from each other.
+	BotAuthors *[]string `json:"botAuthors,omitempty"`
+
+	// BotRebaseLabel SettingsResponse.botRebaseLabel. It saves the same value as
+	// renovateRebaseLabel, so a client can send back the whole object it
+	// read with either one changed: of two different values, the one that
+	// differs from what is saved wins. A 400 naming `botRebaseLabel`,
+	// with nothing saved, only when both differ from what is saved and
+	// from each other.
+	BotRebaseLabel *string `json:"botRebaseLabel,omitempty"`
+	ForgejoToken   *string `json:"forgejoToken,omitempty"`
 
 	// ForgejoUrl Required, once the save is merged with what is already stored,
 	// whenever a Forgejo token or username is set. That depends on
@@ -6845,6 +6859,16 @@ type SettingsRequest struct {
 // server too: the receivers read them from the store, and the browser
 // never needs them.
 type SettingsResponse struct {
+	// BotAuthors The logins that are a dependency bot on the user's forges beyond
+	// the ones recognised without being listed. A pull request by one of
+	// these gets the bot's own rebase. Matched case-insensitively.
+	BotAuthors []string `json:"botAuthors"`
+
+	// BotRebaseLabel The label a repository's bot listens for to rebase or retry one of
+	// its pull requests. Today that bot is Renovate (its `rebaseLabel`
+	// option); empty means its default, `rebase`.
+	BotRebaseLabel string `json:"botRebaseLabel"`
+
 	// ForgejoOAuthConfigured Whether this server has a Forgejo OAuth client (`FORGEJO_OAUTH_CLIENT_ID`
 	// and `FORGEJO_OAUTH_CLIENT_SECRET`), so `POST /api/v1/connections/forgejo`
 	// can work at all.
@@ -6958,13 +6982,15 @@ type SettingsResponse struct {
 	// Renovate's own rebase, with Update branch listed beside it, and is a
 	// `dependency`.
 	// Matched case-insensitively. Empty means only the GitHub slugs.
+	// The same list as botAuthors, which new clients use.
 	RenovateAuthors []string `json:"renovateAuthors"`
 
 	// RenovateRebaseLabel The label Renovate's own rebase/retry trigger listens for on
 	// a repo (Renovate's own `rebaseLabel` config option — genuinely
 	// per-repo configurable, so this is a user-set override rather
 	// than a hardcoded constant). Empty means Renovate's own
-	// documented default, `rebase`.
+	// documented default, `rebase`. The same value as botRebaseLabel,
+	// which new clients use.
 	RenovateRebaseLabel string `json:"renovateRebaseLabel"`
 
 	// Theme The signed-in user's own theme preference. Empty
@@ -6994,9 +7020,11 @@ type SettingsResponseTheme string
 // only whether one is set. Field meanings are those of the same-named
 // SettingsResponse properties.
 type SettingsSummary struct {
-	ForgejoOAuthConfigured  bool  `json:"forgejoOAuthConfigured"`
-	ForgejoOAuthConnected   bool  `json:"forgejoOAuthConnected"`
-	ForgejoOAuthNeedsSignIn *bool `json:"forgejoOAuthNeedsSignIn,omitempty"`
+	BotAuthors              []string `json:"botAuthors"`
+	BotRebaseLabel          string   `json:"botRebaseLabel"`
+	ForgejoOAuthConfigured  bool     `json:"forgejoOAuthConfigured"`
+	ForgejoOAuthConnected   bool     `json:"forgejoOAuthConnected"`
+	ForgejoOAuthNeedsSignIn *bool    `json:"forgejoOAuthNeedsSignIn,omitempty"`
 
 	// ForgejoSkippedAvatarHosts Other hosts a Forgejo avatar was refused for lately: the image
 	// proxy fetches from the saved instance and from Gravatar and
