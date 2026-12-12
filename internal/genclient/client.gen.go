@@ -7602,6 +7602,14 @@ type GetDashboardParams struct {
 	XBackgroundRead *HeaderBackgroundRead `json:"X-Background-Read,omitempty"`
 }
 
+// RefreshDashboardJSONBody defines parameters for RefreshDashboard.
+type RefreshDashboardJSONBody struct {
+	// Reread Read cached advisories and branch rules from the forge
+	// again. It costs extra calls, so send it only for a person's
+	// own request.
+	Reread *bool `json:"reread,omitempty"`
+}
+
 // RefreshDashboardParams defines parameters for RefreshDashboard.
 type RefreshDashboardParams struct {
 	// IncludeDrafts Whether draft pull requests are in `pullRequests`. Defaults to
@@ -7899,6 +7907,9 @@ type StartGitHubAppManifestJSONRequestBody = GitHubAppManifestRequest
 
 // SetConnectionSignInJSONRequestBody defines body for SetConnectionSignIn for application/json ContentType.
 type SetConnectionSignInJSONRequestBody = ConnectionSignInRequest
+
+// RefreshDashboardJSONRequestBody defines body for RefreshDashboard for application/json ContentType.
+type RefreshDashboardJSONRequestBody RefreshDashboardJSONBody
 
 // WatchDashboardStreamChecksJSONRequestBody defines body for WatchDashboardStreamChecks for application/json ContentType.
 type WatchDashboardStreamChecksJSONRequestBody = StreamWatchRequest
@@ -8287,7 +8298,8 @@ type ClientInterface interface {
 	// `not_available`: not opted in, not linked, no client on this server, or
 	// no account holds a passkey yet. The same list is on
 	// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
-	// the answer is 429 `rate_limited` with `Retry-After`.
+	// the answer is 429 `rate_limited` with `Retry-After`. One client address
+	// holds at most 20 of them: its next one replaces its own oldest.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8316,7 +8328,8 @@ type ClientInterface interface {
 	// `not_available`: not opted in, not linked, no client on this server, or
 	// no account holds a passkey yet. The same list is on
 	// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
-	// the answer is 429 `rate_limited` with `Retry-After`.
+	// the answer is 429 `rate_limited` with `Retry-After`. One client address
+	// holds at most 20 of them: its next one replaces its own oldest.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8606,7 +8619,10 @@ type ClientInterface interface {
 	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
 	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-	// `account_unreadable` or `internal`.
+	// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+	// callback counts against the address's sign-in allowance
+	// (`AuthRateLimited`); past it the attempt is dropped and the redirect
+	// says `rate_limited`, not 429. A connection's callback isn't counted.
 	//
 	// Corresponds with GET /api/v1/connections/forgejo/callback (the `FinishForgejoConnection` operationId).
 	FinishForgejoConnection(ctx context.Context, params *FinishForgejoConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9024,7 +9040,10 @@ type ClientInterface interface {
 	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
 	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-	// `account_unreadable` or `internal`.
+	// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+	// callback counts against the address's sign-in allowance
+	// (`AuthRateLimited`); past it the attempt is dropped and the redirect
+	// says `rate_limited`, not 429. A connection's callback isn't counted.
 	//
 	// Corresponds with GET /api/v1/connections/github/callback (the `FinishGitHubConnection` operationId).
 	FinishGitHubConnection(ctx context.Context, params *FinishGitHubConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9094,13 +9113,18 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/dashboard (the `GetDashboard` operationId).
 	GetDashboard(ctx context.Context, params *GetDashboardParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RefreshDashboard Trigger an immediate refresh of the signed-in user's own dashboard
+	// RefreshDashboardWithBody Trigger an immediate refresh of the signed-in user's own dashboard
 	//
 	// Blocks until an immediate, out-of-band refresh of the signed-in
 	// user's own dashboard completes, then returns the resulting
 	// snapshot — for retrying right away after a forge was only
 	// briefly unreachable, instead of waiting for the next scheduled
 	// background refresh.
+	//
+	// A call that fetches and sends `reread: true`, as "Refresh now" does,
+	// also reads advisories and branch rules again instead of using the
+	// cached answers. On Forgejo it waits up to 20 seconds for the advisory
+	// reads; later answers show on the next refresh.
 	//
 	// The server holds a five-second cooldown, so this can't
 	// be used to hammer a forge's API budget. A call inside that
@@ -9116,8 +9140,42 @@ type ClientInterface interface {
 	// current snapshot and `Retry-After`, instead of waiting for that
 	// refresh to finish.
 	//
+	// Takes any type of body and a specified content type.
+	//
 	// Corresponds with POST /api/v1/dashboard/refresh (the `RefreshDashboard` operationId).
-	RefreshDashboard(ctx context.Context, params *RefreshDashboardParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RefreshDashboardWithBody(ctx context.Context, params *RefreshDashboardParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RefreshDashboard Trigger an immediate refresh of the signed-in user's own dashboard
+	//
+	// Blocks until an immediate, out-of-band refresh of the signed-in
+	// user's own dashboard completes, then returns the resulting
+	// snapshot — for retrying right away after a forge was only
+	// briefly unreachable, instead of waiting for the next scheduled
+	// background refresh.
+	//
+	// A call that fetches and sends `reread: true`, as "Refresh now" does,
+	// also reads advisories and branch rules again instead of using the
+	// cached answers. On Forgejo it waits up to 20 seconds for the advisory
+	// reads; later answers show on the next refresh.
+	//
+	// The server holds a five-second cooldown, so this can't
+	// be used to hammer a forge's API budget. A call inside that
+	// window does not fetch: it answers 200 with the current snapshot
+	// and a `Retry-After` header carrying the seconds left. Never a
+	// 429, because the page calls this straight after a merge, close
+	// or branch update to show the result, and a refusal there would
+	// leave the row stale. Only a call that actually fetched answers
+	// without the header.
+	//
+	// The same goes for a call made while the first refresh since the
+	// server started is still running: it answers at once with the
+	// current snapshot and `Retry-After`, instead of waiting for that
+	// refresh to finish.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/dashboard/refresh (the `RefreshDashboard` operationId).
+	RefreshDashboard(ctx context.Context, params *RefreshDashboardParams, body RefreshDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StreamDashboard Server-Sent Events stream of the signed-in user's own dashboard
 	//
@@ -11777,7 +11835,8 @@ func (c *Client) GetAuthMethods(ctx context.Context, reqEditors ...RequestEditor
 // `not_available`: not opted in, not linked, no client on this server, or
 // no account holds a passkey yet. The same list is on
 // `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
-// the answer is 429 `rate_limited` with `Retry-After`.
+// the answer is 429 `rate_limited` with `Retry-After`. One client address
+// holds at most 20 of them: its next one replaces its own oldest.
 //
 // Takes any type of body and a specified content type.
 //
@@ -11816,7 +11875,8 @@ func (c *Client) BeginAuthOAuthWithBody(ctx context.Context, forge BeginAuthOAut
 // `not_available`: not opted in, not linked, no client on this server, or
 // no account holds a passkey yet. The same list is on
 // `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
-// the answer is 429 `rate_limited` with `Retry-After`.
+// the answer is 429 `rate_limited` with `Retry-After`. One client address
+// holds at most 20 of them: its next one replaces its own oldest.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12226,7 +12286,10 @@ func (c *Client) StartForgejoConnection(ctx context.Context, body StartForgejoCo
 // chosen at begin, else `/`. Anything else redirects to `/login.html` with
 // `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 // `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-// `account_unreadable` or `internal`.
+// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+// callback counts against the address's sign-in allowance
+// (`AuthRateLimited`); past it the attempt is dropped and the redirect
+// says `rate_limited`, not 429. A connection's callback isn't counted.
 //
 // Corresponds with GET /api/v1/connections/forgejo/callback (the `FinishForgejoConnection` operationId).
 func (c *Client) FinishForgejoConnection(ctx context.Context, params *FinishForgejoConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12754,7 +12817,10 @@ func (c *Client) StartGitHubAppManifest(ctx context.Context, body StartGitHubApp
 // chosen at begin, else `/`. Anything else redirects to `/login.html` with
 // `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 // `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-// `account_unreadable` or `internal`.
+// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+// callback counts against the address's sign-in allowance
+// (`AuthRateLimited`); past it the attempt is dropped and the redirect
+// says `rate_limited`, not 429. A connection's callback isn't counted.
 //
 // Corresponds with GET /api/v1/connections/github/callback (the `FinishGitHubConnection` operationId).
 func (c *Client) FinishGitHubConnection(ctx context.Context, params *FinishGitHubConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12874,13 +12940,18 @@ func (c *Client) GetDashboard(ctx context.Context, params *GetDashboardParams, r
 	return c.Client.Do(req)
 }
 
-// RefreshDashboard Trigger an immediate refresh of the signed-in user's own dashboard
+// RefreshDashboardWithBody Trigger an immediate refresh of the signed-in user's own dashboard
 //
 // Blocks until an immediate, out-of-band refresh of the signed-in
 // user's own dashboard completes, then returns the resulting
 // snapshot — for retrying right away after a forge was only
 // briefly unreachable, instead of waiting for the next scheduled
 // background refresh.
+//
+// A call that fetches and sends `reread: true`, as "Refresh now" does,
+// also reads advisories and branch rules again instead of using the
+// cached answers. On Forgejo it waits up to 20 seconds for the advisory
+// reads; later answers show on the next refresh.
 //
 // The server holds a five-second cooldown, so this can't
 // be used to hammer a forge's API budget. A call inside that
@@ -12896,9 +12967,53 @@ func (c *Client) GetDashboard(ctx context.Context, params *GetDashboardParams, r
 // current snapshot and `Retry-After`, instead of waiting for that
 // refresh to finish.
 //
+// Takes any type of body and a specified content type.
+//
 // Corresponds with POST /api/v1/dashboard/refresh (the `RefreshDashboard` operationId).
-func (c *Client) RefreshDashboard(ctx context.Context, params *RefreshDashboardParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRefreshDashboardRequest(c.Server, params)
+func (c *Client) RefreshDashboardWithBody(ctx context.Context, params *RefreshDashboardParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefreshDashboardRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RefreshDashboard Trigger an immediate refresh of the signed-in user's own dashboard
+//
+// Blocks until an immediate, out-of-band refresh of the signed-in
+// user's own dashboard completes, then returns the resulting
+// snapshot — for retrying right away after a forge was only
+// briefly unreachable, instead of waiting for the next scheduled
+// background refresh.
+//
+// A call that fetches and sends `reread: true`, as "Refresh now" does,
+// also reads advisories and branch rules again instead of using the
+// cached answers. On Forgejo it waits up to 20 seconds for the advisory
+// reads; later answers show on the next refresh.
+//
+// The server holds a five-second cooldown, so this can't
+// be used to hammer a forge's API budget. A call inside that
+// window does not fetch: it answers 200 with the current snapshot
+// and a `Retry-After` header carrying the seconds left. Never a
+// 429, because the page calls this straight after a merge, close
+// or branch update to show the result, and a refusal there would
+// leave the row stale. Only a call that actually fetched answers
+// without the header.
+//
+// The same goes for a call made while the first refresh since the
+// server started is still running: it answers at once with the
+// current snapshot and `Retry-After`, instead of waiting for that
+// refresh to finish.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/dashboard/refresh (the `RefreshDashboard` operationId).
+func (c *Client) RefreshDashboard(ctx context.Context, params *RefreshDashboardParams, body RefreshDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefreshDashboardRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -17673,8 +17788,19 @@ func NewGetDashboardRequest(server string, params *GetDashboardParams) (*http.Re
 	return req, nil
 }
 
-// NewRefreshDashboardRequest constructs an http.Request for the RefreshDashboard method
-func NewRefreshDashboardRequest(server string, params *RefreshDashboardParams) (*http.Request, error) {
+// NewRefreshDashboardRequest calls the generic RefreshDashboard builder with application/json body
+func NewRefreshDashboardRequest(server string, params *RefreshDashboardParams, body RefreshDashboardJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRefreshDashboardRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewRefreshDashboardRequestWithBody constructs an http.Request for the RefreshDashboard method, with any body, and a specified content type
+func NewRefreshDashboardRequestWithBody(server string, params *RefreshDashboardParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -17731,10 +17857,12 @@ func NewRefreshDashboardRequest(server string, params *RefreshDashboardParams) (
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -20946,7 +21074,8 @@ type ClientWithResponsesInterface interface {
 	// `not_available`: not opted in, not linked, no client on this server, or
 	// no account holds a passkey yet. The same list is on
 	// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
-	// the answer is 429 `rate_limited` with `Retry-After`.
+	// the answer is 429 `rate_limited` with `Retry-After`. One client address
+	// holds at most 20 of them: its next one replaces its own oldest.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -20975,7 +21104,8 @@ type ClientWithResponsesInterface interface {
 	// `not_available`: not opted in, not linked, no client on this server, or
 	// no account holds a passkey yet. The same list is on
 	// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
-	// the answer is 429 `rate_limited` with `Retry-After`.
+	// the answer is 429 `rate_limited` with `Retry-After`. One client address
+	// holds at most 20 of them: its next one replaces its own oldest.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -21275,7 +21405,10 @@ type ClientWithResponsesInterface interface {
 	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
 	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-	// `account_unreadable` or `internal`.
+	// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+	// callback counts against the address's sign-in allowance
+	// (`AuthRateLimited`); past it the attempt is dropped and the redirect
+	// says `rate_limited`, not 429. A connection's callback isn't counted.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -21703,7 +21836,10 @@ type ClientWithResponsesInterface interface {
 	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
 	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-	// `account_unreadable` or `internal`.
+	// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+	// callback counts against the address's sign-in allowance
+	// (`AuthRateLimited`); past it the attempt is dropped and the redirect
+	// says `rate_limited`, not 429. A connection's callback isn't counted.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -21779,13 +21915,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/dashboard (the `GetDashboard` operationId).
 	GetDashboardWithResponse(ctx context.Context, params *GetDashboardParams, reqEditors ...RequestEditorFn) (*GetDashboardResponse, error)
 
-	// RefreshDashboardWithResponse Trigger an immediate refresh of the signed-in user's own dashboard
+	// RefreshDashboardWithBodyWithResponse Trigger an immediate refresh of the signed-in user's own dashboard
 	//
 	// Blocks until an immediate, out-of-band refresh of the signed-in
 	// user's own dashboard completes, then returns the resulting
 	// snapshot — for retrying right away after a forge was only
 	// briefly unreachable, instead of waiting for the next scheduled
 	// background refresh.
+	//
+	// A call that fetches and sends `reread: true`, as "Refresh now" does,
+	// also reads advisories and branch rules again instead of using the
+	// cached answers. On Forgejo it waits up to 20 seconds for the advisory
+	// reads; later answers show on the next refresh.
 	//
 	// The server holds a five-second cooldown, so this can't
 	// be used to hammer a forge's API budget. A call inside that
@@ -21801,10 +21942,42 @@ type ClientWithResponsesInterface interface {
 	// current snapshot and `Retry-After`, instead of waiting for that
 	// refresh to finish.
 	//
-	// Returns a wrapper object for the known response body format(s).
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/dashboard/refresh (the `RefreshDashboard` operationId).
-	RefreshDashboardWithResponse(ctx context.Context, params *RefreshDashboardParams, reqEditors ...RequestEditorFn) (*RefreshDashboardResponse, error)
+	RefreshDashboardWithBodyWithResponse(ctx context.Context, params *RefreshDashboardParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RefreshDashboardResponse, error)
+
+	// RefreshDashboardWithResponse Trigger an immediate refresh of the signed-in user's own dashboard
+	//
+	// Blocks until an immediate, out-of-band refresh of the signed-in
+	// user's own dashboard completes, then returns the resulting
+	// snapshot — for retrying right away after a forge was only
+	// briefly unreachable, instead of waiting for the next scheduled
+	// background refresh.
+	//
+	// A call that fetches and sends `reread: true`, as "Refresh now" does,
+	// also reads advisories and branch rules again instead of using the
+	// cached answers. On Forgejo it waits up to 20 seconds for the advisory
+	// reads; later answers show on the next refresh.
+	//
+	// The server holds a five-second cooldown, so this can't
+	// be used to hammer a forge's API budget. A call inside that
+	// window does not fetch: it answers 200 with the current snapshot
+	// and a `Retry-After` header carrying the seconds left. Never a
+	// 429, because the page calls this straight after a merge, close
+	// or branch update to show the result, and a refusal there would
+	// leave the row stale. Only a call that actually fetched answers
+	// without the header.
+	//
+	// The same goes for a call made while the first refresh since the
+	// server started is still running: it answers at once with the
+	// current snapshot and `Retry-After`, instead of waiting for that
+	// refresh to finish.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/dashboard/refresh (the `RefreshDashboard` operationId).
+	RefreshDashboardWithResponse(ctx context.Context, params *RefreshDashboardParams, body RefreshDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*RefreshDashboardResponse, error)
 
 	// StreamDashboardWithResponse Server-Sent Events stream of the signed-in user's own dashboard
 	//
@@ -26038,6 +26211,8 @@ type RefreshDashboardResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Dashboard
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
 	// JSON404 the response for an HTTP 404 `application/json` response
@@ -26049,6 +26224,11 @@ type RefreshDashboardResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r RefreshDashboardResponse) GetJSON200() *Dashboard {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RefreshDashboardResponse) GetJSON400() *Error {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -30682,7 +30862,8 @@ func (c *ClientWithResponses) GetAuthMethodsWithResponse(ctx context.Context, re
 // `not_available`: not opted in, not linked, no client on this server, or
 // no account holds a passkey yet. The same list is on
 // `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
-// the answer is 429 `rate_limited` with `Retry-After`.
+// the answer is 429 `rate_limited` with `Retry-After`. One client address
+// holds at most 20 of them: its next one replaces its own oldest.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -30717,7 +30898,8 @@ func (c *ClientWithResponses) BeginAuthOAuthWithBodyWithResponse(ctx context.Con
 // `not_available`: not opted in, not linked, no client on this server, or
 // no account holds a passkey yet. The same list is on
 // `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
-// the answer is 429 `rate_limited` with `Retry-After`.
+// the answer is 429 `rate_limited` with `Retry-After`. One client address
+// holds at most 20 of them: its next one replaces its own oldest.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -31089,7 +31271,10 @@ func (c *ClientWithResponses) StartForgejoConnectionWithResponse(ctx context.Con
 // chosen at begin, else `/`. Anything else redirects to `/login.html` with
 // `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 // `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-// `account_unreadable` or `internal`.
+// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+// callback counts against the address's sign-in allowance
+// (`AuthRateLimited`); past it the attempt is dropped and the redirect
+// says `rate_limited`, not 429. A connection's callback isn't counted.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -31583,7 +31768,10 @@ func (c *ClientWithResponses) StartGitHubAppManifestWithResponse(ctx context.Con
 // chosen at begin, else `/`. Anything else redirects to `/login.html` with
 // `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 // `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-// `account_unreadable` or `internal`.
+// `account_unreadable`, `rate_limited` or `internal`. A sign-in's
+// callback counts against the address's sign-in allowance
+// (`AuthRateLimited`); past it the attempt is dropped and the redirect
+// says `rate_limited`, not 429. A connection's callback isn't counted.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -31689,13 +31877,18 @@ func (c *ClientWithResponses) GetDashboardWithResponse(ctx context.Context, para
 	return ParseGetDashboardResponse(rsp)
 }
 
-// RefreshDashboardWithResponse Trigger an immediate refresh of the signed-in user's own dashboard
+// RefreshDashboardWithBodyWithResponse Trigger an immediate refresh of the signed-in user's own dashboard
 //
 // Blocks until an immediate, out-of-band refresh of the signed-in
 // user's own dashboard completes, then returns the resulting
 // snapshot — for retrying right away after a forge was only
 // briefly unreachable, instead of waiting for the next scheduled
 // background refresh.
+//
+// A call that fetches and sends `reread: true`, as "Refresh now" does,
+// also reads advisories and branch rules again instead of using the
+// cached answers. On Forgejo it waits up to 20 seconds for the advisory
+// reads; later answers show on the next refresh.
 //
 // The server holds a five-second cooldown, so this can't
 // be used to hammer a forge's API budget. A call inside that
@@ -31711,11 +31904,49 @@ func (c *ClientWithResponses) GetDashboardWithResponse(ctx context.Context, para
 // current snapshot and `Retry-After`, instead of waiting for that
 // refresh to finish.
 //
-// Returns a wrapper object for the known response body format(s).
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/v1/dashboard/refresh (the `RefreshDashboard` operationId).
-func (c *ClientWithResponses) RefreshDashboardWithResponse(ctx context.Context, params *RefreshDashboardParams, reqEditors ...RequestEditorFn) (*RefreshDashboardResponse, error) {
-	rsp, err := c.RefreshDashboard(ctx, params, reqEditors...)
+func (c *ClientWithResponses) RefreshDashboardWithBodyWithResponse(ctx context.Context, params *RefreshDashboardParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RefreshDashboardResponse, error) {
+	rsp, err := c.RefreshDashboardWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefreshDashboardResponse(rsp)
+}
+
+// RefreshDashboardWithResponse Trigger an immediate refresh of the signed-in user's own dashboard
+//
+// Blocks until an immediate, out-of-band refresh of the signed-in
+// user's own dashboard completes, then returns the resulting
+// snapshot — for retrying right away after a forge was only
+// briefly unreachable, instead of waiting for the next scheduled
+// background refresh.
+//
+// A call that fetches and sends `reread: true`, as "Refresh now" does,
+// also reads advisories and branch rules again instead of using the
+// cached answers. On Forgejo it waits up to 20 seconds for the advisory
+// reads; later answers show on the next refresh.
+//
+// The server holds a five-second cooldown, so this can't
+// be used to hammer a forge's API budget. A call inside that
+// window does not fetch: it answers 200 with the current snapshot
+// and a `Retry-After` header carrying the seconds left. Never a
+// 429, because the page calls this straight after a merge, close
+// or branch update to show the result, and a refusal there would
+// leave the row stale. Only a call that actually fetched answers
+// without the header.
+//
+// The same goes for a call made while the first refresh since the
+// server started is still running: it answers at once with the
+// current snapshot and `Retry-After`, instead of waiting for that
+// refresh to finish.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/dashboard/refresh (the `RefreshDashboard` operationId).
+func (c *ClientWithResponses) RefreshDashboardWithResponse(ctx context.Context, params *RefreshDashboardParams, body RefreshDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*RefreshDashboardResponse, error) {
+	rsp, err := c.RefreshDashboard(ctx, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -36232,6 +36463,13 @@ func ParseRefreshDashboardResponse(rsp *http.Response) (*RefreshDashboardRespons
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error
