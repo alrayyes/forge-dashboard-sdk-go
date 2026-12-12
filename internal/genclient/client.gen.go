@@ -185,6 +185,7 @@ func (e AutoMergeStatusState) Valid() bool {
 
 // Defines values for AutoUpdateSource.
 const (
+	AutoUpdateSourceAutoMerge   AutoUpdateSource = "autoMerge"
 	AutoUpdateSourcePullRequest AutoUpdateSource = "pullRequest"
 	AutoUpdateSourceRepo        AutoUpdateSource = "repo"
 )
@@ -192,6 +193,8 @@ const (
 // Valid indicates whether the value is a known member of the AutoUpdateSource enum.
 func (e AutoUpdateSource) Valid() bool {
 	switch e {
+	case AutoUpdateSourceAutoMerge:
+		return true
 	case AutoUpdateSourcePullRequest:
 		return true
 	case AutoUpdateSourceRepo:
@@ -2375,14 +2378,17 @@ type AutoMergedPullRequest struct {
 // AutoUpdate Whether the dashboard brings this pull request's branch up to date by
 // itself: the pull request's own choice when it has one
 // (`POST /api/v1/pull-requests/auto-update`), else its repo's
-// auto-update setting. Always present.
+// auto-update setting. Auto-merge waiting on a behind branch also turns
+// it on. Always present.
 type AutoUpdate struct {
 	// Enabled What the background pass does with this pull request. Always
 	// false when `unavailable` is set.
 	Enabled bool `json:"enabled"`
 
 	// Source `repo` when the pull request follows its repo's setting,
-	// `pullRequest` when the user chose for this one.
+	// `pullRequest` when the user chose for this one, `autoMerge` when
+	// nothing else turned it on but auto-merge is waiting for the branch
+	// to be up to date.
 	Source AutoUpdateSource `json:"source"`
 
 	// Unavailable Set when the pass skips this pull request however it is switched,
@@ -2392,7 +2398,9 @@ type AutoUpdate struct {
 }
 
 // AutoUpdateSource `repo` when the pull request follows its repo's setting,
-// `pullRequest` when the user chose for this one.
+// `pullRequest` when the user chose for this one, `autoMerge` when
+// nothing else turned it on but auto-merge is waiting for the branch
+// to be up to date.
 type AutoUpdateSource string
 
 // AutoUpdateUnavailable defines model for AutoUpdateUnavailable.
@@ -5391,7 +5399,8 @@ type PullRequest struct {
 	// AutoUpdate Whether the dashboard brings this pull request's branch up to date by
 	// itself: the pull request's own choice when it has one
 	// (`POST /api/v1/pull-requests/auto-update`), else its repo's
-	// auto-update setting. Always present.
+	// auto-update setting. Auto-merge waiting on a behind branch also turns
+	// it on. Always present.
 	AutoUpdate AutoUpdate `json:"autoUpdate"`
 
 	// AwaitingWorkflowApproval True when GitHub is holding a workflow run on the head commit
