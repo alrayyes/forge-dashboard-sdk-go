@@ -1467,6 +1467,7 @@ const (
 	ServerEventTypeMcpCall   ServerEventType = "mcp_call"
 	ServerEventTypeRequest   ServerEventType = "request"
 	ServerEventTypeStream    ServerEventType = "stream"
+	ServerEventTypeWebhook   ServerEventType = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the ServerEventType enum.
@@ -1479,6 +1480,8 @@ func (e ServerEventType) Valid() bool {
 	case ServerEventTypeRequest:
 		return true
 	case ServerEventTypeStream:
+		return true
+	case ServerEventTypeWebhook:
 		return true
 	default:
 		return false
@@ -1824,6 +1827,7 @@ const (
 	ListServerEventsParamsTypeMcpCall   ListServerEventsParamsType = "mcp_call"
 	ListServerEventsParamsTypeRequest   ListServerEventsParamsType = "request"
 	ListServerEventsParamsTypeStream    ListServerEventsParamsType = "stream"
+	ListServerEventsParamsTypeWebhook   ListServerEventsParamsType = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the ListServerEventsParamsType enum.
@@ -1836,6 +1840,8 @@ func (e ListServerEventsParamsType) Valid() bool {
 	case ListServerEventsParamsTypeRequest:
 		return true
 	case ListServerEventsParamsTypeStream:
+		return true
+	case ListServerEventsParamsTypeWebhook:
 		return true
 	default:
 		return false
@@ -6758,7 +6764,7 @@ type ServerEvent struct {
 	Severity   ServerEventSeverity `json:"severity"`
 	Status     *int                `json:"status,omitempty"`
 
-	// Subject What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, or `stream` for a live stream.
+	// Subject What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, or `delivery` for a webhook delivery.
 	Subject *string         `json:"subject,omitempty"`
 	Type    ServerEventType `json:"type"`
 }
@@ -11035,6 +11041,18 @@ type ClientInterface interface {
 	// `nextBefore` as `before` for the page before it. Events are kept for a
 	// limited time and number, so `cut` is true when the answer is not all
 	// of what was asked for, and `earliest` is the oldest event still kept.
+	//
+	// A `webhook` event is one delivery a forge sent, with `delivery` as its
+	// `subject` and as its `code` what became of it: `accepted`,
+	// `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
+	// `lookup_failed`, `unreadable`, `refused_signature` or `failed`. `attrs`
+	// names the forge, the event, the delivery id, the repository of a kept
+	// delivery and the request id. The repository is left out when the delivery
+	// is for a GitHub App installation the account doesn't have. It holds no
+	// payload, secret or signature. `method` and `status` say how the delivery
+	// was answered, refused or not: it has no `request` event of its own. A
+	// delivery that failed before it was recorded has a `request` event
+	// instead.
 	//
 	// A successful read of this route is not itself recorded.
 	//
@@ -15610,6 +15628,18 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // `nextBefore` as `before` for the page before it. Events are kept for a
 // limited time and number, so `cut` is true when the answer is not all
 // of what was asked for, and `earliest` is the oldest event still kept.
+//
+// A `webhook` event is one delivery a forge sent, with `delivery` as its
+// `subject` and as its `code` what became of it: `accepted`,
+// `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
+// `lookup_failed`, `unreadable`, `refused_signature` or `failed`. `attrs`
+// names the forge, the event, the delivery id, the repository of a kept
+// delivery and the request id. The repository is left out when the delivery
+// is for a GitHub App installation the account doesn't have. It holds no
+// payload, secret or signature. `method` and `status` say how the delivery
+// was answered, refused or not: it has no `request` event of its own. A
+// delivery that failed before it was recorded has a `request` event
+// instead.
 //
 // A successful read of this route is not itself recorded.
 //
@@ -23881,6 +23911,18 @@ type ClientWithResponsesInterface interface {
 	// `nextBefore` as `before` for the page before it. Events are kept for a
 	// limited time and number, so `cut` is true when the answer is not all
 	// of what was asked for, and `earliest` is the oldest event still kept.
+	//
+	// A `webhook` event is one delivery a forge sent, with `delivery` as its
+	// `subject` and as its `code` what became of it: `accepted`,
+	// `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
+	// `lookup_failed`, `unreadable`, `refused_signature` or `failed`. `attrs`
+	// names the forge, the event, the delivery id, the repository of a kept
+	// delivery and the request id. The repository is left out when the delivery
+	// is for a GitHub App installation the account doesn't have. It holds no
+	// payload, secret or signature. `method` and `status` say how the delivery
+	// was answered, refused or not: it has no `request` event of its own. A
+	// delivery that failed before it was recorded has a `request` event
+	// instead.
 	//
 	// A successful read of this route is not itself recorded.
 	//
@@ -34295,6 +34337,18 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // `nextBefore` as `before` for the page before it. Events are kept for a
 // limited time and number, so `cut` is true when the answer is not all
 // of what was asked for, and `earliest` is the oldest event still kept.
+//
+// A `webhook` event is one delivery a forge sent, with `delivery` as its
+// `subject` and as its `code` what became of it: `accepted`,
+// `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
+// `lookup_failed`, `unreadable`, `refused_signature` or `failed`. `attrs`
+// names the forge, the event, the delivery id, the repository of a kept
+// delivery and the request id. The repository is left out when the delivery
+// is for a GitHub App installation the account doesn't have. It holds no
+// payload, secret or signature. `method` and `status` say how the delivery
+// was answered, refused or not: it has no `request` event of its own. A
+// delivery that failed before it was recorded has a `request` event
+// instead.
 //
 // A successful read of this route is not itself recorded.
 //
