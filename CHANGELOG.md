@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.5.1](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v5.5.0...v5.5.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* bump the go-minor-patch group with 2 updates ([#819](https://github.com/alrayyes/forge-dashboard-sdk-go/issues/819)) ([f305fb1](https://github.com/alrayyes/forge-dashboard-sdk-go/commit/f305fb112b339c4934244cf669257ecab4be20ed))
+
 ## [5.5.0](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v5.4.0...v5.5.0) (2026-12-11)
 
 
