@@ -3433,6 +3433,11 @@ type Error struct {
 	// Code A stable name for the refusal, present where a client acts on it.
 	// `passkey_required` means the session began with a forge sign-in,
 	// which can't add a passkey or disconnect a forge.
+	// `installation_permission` is a read a GitHub App installation
+	// answered Not Found, because it has not accepted a permission the
+	// board needs, or its permissions could not be read. `error` names
+	// the account and, where known, each permission with what it needs
+	// and has.
 	Code  *string `json:"code,omitempty"`
 	Error string  `json:"error"`
 
@@ -3853,8 +3858,8 @@ type GitHubApp struct {
 	// GitHub holds a permission the app gained later until an owner of
 	// the installation accepts it, so `missingPermissions` can be empty
 	// while one organization still lacks a permission. Empty for a
-	// server app, and in the answer to a save, which does not read
-	// installations.
+	// server app without its key, and in the answer to a save, which
+	// does not read installations.
 	Installations []GitHubAppInstallation `json:"installations"`
 
 	// MissingPermissions Null means they could not be checked; an empty list means nothing is missing.
@@ -4169,11 +4174,14 @@ type IssueDetails struct {
 
 	// Current Set only on a `cached=true` answer, when the server can vouch that
 	// nothing shown has changed since the read: no comment, review, label,
-	// edit or state delivery named this item since the read began, the
-	// read is under a minute old (a reaction sends no event) and the forge
-	// sends those events as webhooks. A client may then skip the live
-	// read. Absent means read live. Always absent on Forgejo and after a
-	// restart.
+	// edit or state delivery named this item since the read began or in
+	// the few seconds before it, the read is under a minute old (a
+	// reaction sends no event) and the repository's webhook sends those
+	// events: the last refresh found it, switched on and subscribed to
+	// them, when the read began and since. A hook since seen broken, or
+	// created or repaired by the dashboard, withdraws earlier reads. A
+	// client may then skip the live read. Absent means read live. Always
+	// absent on Forgejo and after a restart.
 	Current *bool `json:"current,omitempty"`
 
 	// Description A pull request's description, or the release notes of a release pull request.
@@ -5129,6 +5137,17 @@ type MilestoneIssues struct {
 	// then asks again without `cached` for the forge's read. True for
 	// every read of the forge, kept or live.
 	Complete bool `json:"complete"`
+
+	// Current Set only on a `cached=true` answer, when the server can vouch that
+	// nothing has changed since the read: the repository's webhook was
+	// working when the read began and has been since, and no delivery
+	// about its issues, pull requests or milestones arrived since the read
+	// began or in the few seconds before it. It has no age limit. A
+	// renamed, recoloured or deleted label sends nothing about an issue,
+	// so it shows at the next live read. A client may then skip the live
+	// read. Absent means read live. Always absent on Forgejo and after a
+	// restart.
+	Current *bool `json:"current,omitempty"`
 
 	// Items This page's issues of this repository, newest first by issue
 	// number, in the `state` asked for.
@@ -6092,11 +6111,14 @@ type PullRequestDetails struct {
 
 	// Current Set only on a `cached=true` answer, when the server can vouch that
 	// nothing shown has changed since the read: no comment, review, label,
-	// edit or state delivery named this item since the read began, the
-	// read is under a minute old (a reaction sends no event) and the forge
-	// sends those events as webhooks. A client may then skip the live
-	// read. Absent means read live. Always absent on Forgejo and after a
-	// restart.
+	// edit or state delivery named this item since the read began or in
+	// the few seconds before it, the read is under a minute old (a
+	// reaction sends no event) and the repository's webhook sends those
+	// events: the last refresh found it, switched on and subscribed to
+	// them, when the read began and since. A hook since seen broken, or
+	// created or repaired by the dashboard, withdraws earlier reads. A
+	// client may then skip the live read. Absent means read live. Always
+	// absent on Forgejo and after a restart.
 	Current *bool `json:"current,omitempty"`
 
 	// Description A pull request's description, or the release notes of a release pull request.
@@ -6316,6 +6338,11 @@ type RateLimitedError struct {
 	// Code A stable name for the refusal, present where a client acts on it.
 	// `passkey_required` means the session began with a forge sign-in,
 	// which can't add a passkey or disconnect a forge.
+	// `installation_permission` is a read a GitHub App installation
+	// answered Not Found, because it has not accepted a permission the
+	// board needs, or its permissions could not be read. `error` names
+	// the account and, where known, each permission with what it needs
+	// and has.
 	Code  *string `json:"code,omitempty"`
 	Error string  `json:"error"`
 
@@ -6653,6 +6680,10 @@ type ReviewStateDecision string
 type RunEvent struct {
 	// Checks Absent when `gone` or `error` is set.
 	Checks *[]Check `json:"checks,omitempty"`
+
+	// Code Goes with `error`, with the values `Error.code` has. Absent
+	// for most failures.
+	Code *string `json:"code,omitempty"`
 
 	// CompletedAt When the forge says the run attempt finished. Absent until it
 	// has. GitHub gives no finish time for a run, so it is always
@@ -8712,10 +8743,13 @@ type ClientInterface interface {
 	// unknown as a no.
 	// `missingPermissions` lists each permission a saved app has less of
 	// than the board asks for, with the level it has (`none` or `read`).
+	// The server's app is checked too when the server has its key. Its list
+	// is read with its name, so it is kept as long as the name is.
 	// Optional ones (`workflows`, `vulnerability_alerts`) are listed with
 	// `optional: true`, and a client doesn't warn about them. An empty list
 	// means nothing is missing. It is `null` when permissions could not be
-	// checked: for the server's own app, or when GitHub could not be asked.
+	// checked: the server has no key for its app, or GitHub could not be
+	// asked.
 	// `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
 	//
 	// A signed-in browser session only: a personal API token is refused
@@ -9650,7 +9684,9 @@ type ClientInterface interface {
 	// The answer is saved with the other details. Reading follows
 	// GET /api/v1/issues/details: `cached=true` answers with the saved read
 	// or a 404, and a 429 or 502 from the forge answers 200 with the saved
-	// read and `stale` set. Without a saved read those are errors.
+	// read and `stale` set. Without a saved read those are errors. A
+	// `cached=true` answer may carry `current`, which says the live read can
+	// be skipped (see `MilestoneIssues.current`).
 	//
 	// Where `cached=true` finds nothing saved, a first-page read of `open` or
 	// `all` issues of a milestone the dashboard holds an open issue of is not
@@ -12377,10 +12413,13 @@ func (c *Client) RemoveGitHubApp(ctx context.Context, reqEditors ...RequestEdito
 // unknown as a no.
 // `missingPermissions` lists each permission a saved app has less of
 // than the board asks for, with the level it has (`none` or `read`).
+// The server's app is checked too when the server has its key. Its list
+// is read with its name, so it is kept as long as the name is.
 // Optional ones (`workflows`, `vulnerability_alerts`) are listed with
 // `optional: true`, and a client doesn't warn about them. An empty list
 // means nothing is missing. It is `null` when permissions could not be
-// checked: for the server's own app, or when GitHub could not be asked.
+// checked: the server has no key for its app, or GitHub could not be
+// asked.
 // `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
 //
 // A signed-in browser session only: a personal API token is refused
@@ -13615,7 +13654,9 @@ func (c *Client) GetMergeStackJob(ctx context.Context, id string, reqEditors ...
 // The answer is saved with the other details. Reading follows
 // GET /api/v1/issues/details: `cached=true` answers with the saved read
 // or a 404, and a 429 or 502 from the forge answers 200 with the saved
-// read and `stale` set. Without a saved read those are errors.
+// read and `stale` set. Without a saved read those are errors. A
+// `cached=true` answer may carry `current`, which says the live read can
+// be skipped (see `MilestoneIssues.current`).
 //
 // Where `cached=true` finds nothing saved, a first-page read of `open` or
 // `all` issues of a milestone the dashboard holds an open issue of is not
@@ -21377,10 +21418,13 @@ type ClientWithResponsesInterface interface {
 	// unknown as a no.
 	// `missingPermissions` lists each permission a saved app has less of
 	// than the board asks for, with the level it has (`none` or `read`).
+	// The server's app is checked too when the server has its key. Its list
+	// is read with its name, so it is kept as long as the name is.
 	// Optional ones (`workflows`, `vulnerability_alerts`) are listed with
 	// `optional: true`, and a client doesn't warn about them. An empty list
 	// means nothing is missing. It is `null` when permissions could not be
-	// checked: for the server's own app, or when GitHub could not be asked.
+	// checked: the server has no key for its app, or GitHub could not be
+	// asked.
 	// `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
 	//
 	// A signed-in browser session only: a personal API token is refused
@@ -22339,7 +22383,9 @@ type ClientWithResponsesInterface interface {
 	// The answer is saved with the other details. Reading follows
 	// GET /api/v1/issues/details: `cached=true` answers with the saved read
 	// or a 404, and a 429 or 502 from the forge answers 200 with the saved
-	// read and `stale` set. Without a saved read those are errors.
+	// read and `stale` set. Without a saved read those are errors. A
+	// `cached=true` answer may carry `current`, which says the live read can
+	// be skipped (see `MilestoneIssues.current`).
 	//
 	// Where `cached=true` finds nothing saved, a first-page read of `open` or
 	// `all` issues of a milestone the dashboard holds an open issue of is not
@@ -31216,10 +31262,13 @@ func (c *ClientWithResponses) RemoveGitHubAppWithResponse(ctx context.Context, r
 // unknown as a no.
 // `missingPermissions` lists each permission a saved app has less of
 // than the board asks for, with the level it has (`none` or `read`).
+// The server's app is checked too when the server has its key. Its list
+// is read with its name, so it is kept as long as the name is.
 // Optional ones (`workflows`, `vulnerability_alerts`) are listed with
 // `optional: true`, and a client doesn't warn about them. An empty list
 // means nothing is missing. It is `null` when permissions could not be
-// checked: for the server's own app, or when GitHub could not be asked.
+// checked: the server has no key for its app, or GitHub could not be
+// asked.
 // `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
 //
 // A signed-in browser session only: a personal API token is refused
@@ -32358,7 +32407,9 @@ func (c *ClientWithResponses) GetMergeStackJobWithResponse(ctx context.Context, 
 // The answer is saved with the other details. Reading follows
 // GET /api/v1/issues/details: `cached=true` answers with the saved read
 // or a 404, and a 429 or 502 from the forge answers 200 with the saved
-// read and `stale` set. Without a saved read those are errors.
+// read and `stale` set. Without a saved read those are errors. A
+// `cached=true` answer may carry `current`, which says the live read can
+// be skipped (see `MilestoneIssues.current`).
 //
 // Where `cached=true` finds nothing saved, a first-page read of `open` or
 // `all` issues of a milestone the dashboard holds an open issue of is not
