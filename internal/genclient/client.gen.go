@@ -6764,7 +6764,7 @@ type ServerEvent struct {
 	Severity   ServerEventSeverity `json:"severity"`
 	Status     *int                `json:"status,omitempty"`
 
-	// Subject What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, or `hook` for a webhook the server couldn't create or update.
+	// Subject What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, or `hook` for a webhook the server couldn't check or maintain.
 	Subject *string         `json:"subject,omitempty"`
 	Type    ServerEventType `json:"type"`
 }
@@ -11055,14 +11055,18 @@ type ClientInterface interface {
 	// instead.
 	//
 	// A `webhook` event with `hook` as its `subject` is a repository's webhook
-	// the server couldn't create or bring up to date on its own. Its `code`
-	// is `unavailable` (the forge was rate limited, unreachable or failing,
-	// so the server tries again), `refused` or `failed`. `attrs` names the
-	// forge, the repository, the `operation` (`create`, `upgrade` or
-	// `rewrite_secret`) and, when the forge gave one, the `errorKind`.
-	// `status` is set when the forge itself failed. The error's own text is
-	// left out. The same failure, with the same `code` and `errorKind`, is
-	// recorded once an hour at most.
+	// the server couldn't check during a refresh, or create or bring up to
+	// date on its own. Its `code` is `unavailable` (the forge was rate
+	// limited, unreachable or failing, so the server tries again), `refused`
+	// or `failed`. `attrs` names the forge, the repository, the `operation`
+	// (`check`, `create`, `upgrade` or `rewrite_secret`) and, when the forge
+	// gave one, the `errorKind`. `status` is set when the forge itself
+	// failed. It is also the server failing to use its own storage while
+	// maintaining the hooks: then `code` is `failed`, `operation` is
+	// `load_credentials`, `read_secret_record` or `save_secret_record`, and
+	// no forge or repository is named. The error's own text is left out. The
+	// same failure, with the same `code` and `errorKind`, is recorded once an
+	// hour at most.
 	//
 	// A successful read of this route is not itself recorded.
 	//
@@ -15652,14 +15656,18 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // instead.
 //
 // A `webhook` event with `hook` as its `subject` is a repository's webhook
-// the server couldn't create or bring up to date on its own. Its `code`
-// is `unavailable` (the forge was rate limited, unreachable or failing,
-// so the server tries again), `refused` or `failed`. `attrs` names the
-// forge, the repository, the `operation` (`create`, `upgrade` or
-// `rewrite_secret`) and, when the forge gave one, the `errorKind`.
-// `status` is set when the forge itself failed. The error's own text is
-// left out. The same failure, with the same `code` and `errorKind`, is
-// recorded once an hour at most.
+// the server couldn't check during a refresh, or create or bring up to
+// date on its own. Its `code` is `unavailable` (the forge was rate
+// limited, unreachable or failing, so the server tries again), `refused`
+// or `failed`. `attrs` names the forge, the repository, the `operation`
+// (`check`, `create`, `upgrade` or `rewrite_secret`) and, when the forge
+// gave one, the `errorKind`. `status` is set when the forge itself
+// failed. It is also the server failing to use its own storage while
+// maintaining the hooks: then `code` is `failed`, `operation` is
+// `load_credentials`, `read_secret_record` or `save_secret_record`, and
+// no forge or repository is named. The error's own text is left out. The
+// same failure, with the same `code` and `errorKind`, is recorded once an
+// hour at most.
 //
 // A successful read of this route is not itself recorded.
 //
@@ -23945,14 +23953,18 @@ type ClientWithResponsesInterface interface {
 	// instead.
 	//
 	// A `webhook` event with `hook` as its `subject` is a repository's webhook
-	// the server couldn't create or bring up to date on its own. Its `code`
-	// is `unavailable` (the forge was rate limited, unreachable or failing,
-	// so the server tries again), `refused` or `failed`. `attrs` names the
-	// forge, the repository, the `operation` (`create`, `upgrade` or
-	// `rewrite_secret`) and, when the forge gave one, the `errorKind`.
-	// `status` is set when the forge itself failed. The error's own text is
-	// left out. The same failure, with the same `code` and `errorKind`, is
-	// recorded once an hour at most.
+	// the server couldn't check during a refresh, or create or bring up to
+	// date on its own. Its `code` is `unavailable` (the forge was rate
+	// limited, unreachable or failing, so the server tries again), `refused`
+	// or `failed`. `attrs` names the forge, the repository, the `operation`
+	// (`check`, `create`, `upgrade` or `rewrite_secret`) and, when the forge
+	// gave one, the `errorKind`. `status` is set when the forge itself
+	// failed. It is also the server failing to use its own storage while
+	// maintaining the hooks: then `code` is `failed`, `operation` is
+	// `load_credentials`, `read_secret_record` or `save_secret_record`, and
+	// no forge or repository is named. The error's own text is left out. The
+	// same failure, with the same `code` and `errorKind`, is recorded once an
+	// hour at most.
 	//
 	// A successful read of this route is not itself recorded.
 	//
@@ -34381,14 +34393,18 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // instead.
 //
 // A `webhook` event with `hook` as its `subject` is a repository's webhook
-// the server couldn't create or bring up to date on its own. Its `code`
-// is `unavailable` (the forge was rate limited, unreachable or failing,
-// so the server tries again), `refused` or `failed`. `attrs` names the
-// forge, the repository, the `operation` (`create`, `upgrade` or
-// `rewrite_secret`) and, when the forge gave one, the `errorKind`.
-// `status` is set when the forge itself failed. The error's own text is
-// left out. The same failure, with the same `code` and `errorKind`, is
-// recorded once an hour at most.
+// the server couldn't check during a refresh, or create or bring up to
+// date on its own. Its `code` is `unavailable` (the forge was rate
+// limited, unreachable or failing, so the server tries again), `refused`
+// or `failed`. `attrs` names the forge, the repository, the `operation`
+// (`check`, `create`, `upgrade` or `rewrite_secret`) and, when the forge
+// gave one, the `errorKind`. `status` is set when the forge itself
+// failed. It is also the server failing to use its own storage while
+// maintaining the hooks: then `code` is `failed`, `operation` is
+// `load_credentials`, `read_secret_record` or `save_secret_record`, and
+// no forge or repository is named. The error's own text is left out. The
+// same failure, with the same `code` and `errorKind`, is recorded once an
+// hour at most.
 //
 // A successful read of this route is not itself recorded.
 //
