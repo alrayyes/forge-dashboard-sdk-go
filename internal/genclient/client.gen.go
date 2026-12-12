@@ -1268,6 +1268,7 @@ func (e QueuedActionStatus) Valid() bool {
 
 // Defines values for QueuedActionRequestAction.
 const (
+	QueuedActionRequestActionBotRebase        QueuedActionRequestAction = "bot_rebase"
 	QueuedActionRequestActionDependabotRebase QueuedActionRequestAction = "dependabot_rebase"
 	QueuedActionRequestActionRenovateRebase   QueuedActionRequestAction = "renovate_rebase"
 	QueuedActionRequestActionUpdateBranch     QueuedActionRequestAction = "update_branch"
@@ -1276,6 +1277,8 @@ const (
 // Valid indicates whether the value is a known member of the QueuedActionRequestAction enum.
 func (e QueuedActionRequestAction) Valid() bool {
 	switch e {
+	case QueuedActionRequestActionBotRebase:
+		return true
 	case QueuedActionRequestActionDependabotRebase:
 		return true
 	case QueuedActionRequestActionRenovateRebase:
@@ -6105,8 +6108,11 @@ type QueuedActionStatus string
 
 // QueuedActionRequest Which safe action to queue, on which pull request.
 type QueuedActionRequest struct {
-	// Action The `AllowedAction.action` to run at the reset. Only these
-	// three are queueable; Merge, Close and the rest answer 400.
+	// Action What to run at the reset. `bot_rebase` asks whichever bot opened
+	// the pull request to rebase it, so the caller doesn't have to know
+	// which one that is: the queued item carries that bot's own
+	// `dependabot_rebase` or `renovate_rebase`. Merge, Close and the
+	// rest answer 400.
 	Action QueuedActionRequestAction `json:"action"`
 	Forge  Forge                     `json:"forge"`
 
@@ -6117,8 +6123,11 @@ type QueuedActionRequest struct {
 	Number int `json:"number"`
 }
 
-// QueuedActionRequestAction The `AllowedAction.action` to run at the reset. Only these
-// three are queueable; Merge, Close and the rest answer 400.
+// QueuedActionRequestAction What to run at the reset. `bot_rebase` asks whichever bot opened
+// the pull request to rebase it, so the caller doesn't have to know
+// which one that is: the queued item carries that bot's own
+// `dependabot_rebase` or `renovate_rebase`. Merge, Close and the
+// rest answer 400.
 type QueuedActionRequestAction string
 
 // RateLimitBudget One named request budget of a forge. The name is an identifier the page words, not display text.
@@ -10408,8 +10417,11 @@ type ClientInterface interface {
 	// if it still applies; otherwise it records why it did nothing. It
 	// survives a page reload and a server restart.
 	//
-	// Only safe, idempotent actions can be queued: `update_branch`,
-	// `dependabot_rebase` and `renovate_rebase`. Merge and Close are not
+	// Only safe, idempotent actions can be queued: `update_branch` and a
+	// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
+	// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+	// bot opened answers 409 `not_mergeable`, and on a bot the forge
+	// doesn't run 409 `unsupported`. Merge and Close are not
 	// queueable and answer 400: they would act unattended on a pull
 	// request whose checks or commits may have changed. To merge once
 	// the limit lifts, use the forge's own auto-merge.
@@ -10437,8 +10449,11 @@ type ClientInterface interface {
 	// if it still applies; otherwise it records why it did nothing. It
 	// survives a page reload and a server restart.
 	//
-	// Only safe, idempotent actions can be queued: `update_branch`,
-	// `dependabot_rebase` and `renovate_rebase`. Merge and Close are not
+	// Only safe, idempotent actions can be queued: `update_branch` and a
+	// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
+	// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+	// bot opened answers 409 `not_mergeable`, and on a bot the forge
+	// doesn't run 409 `unsupported`. Merge and Close are not
 	// queueable and answer 400: they would act unattended on a pull
 	// request whose checks or commits may have changed. To merge once
 	// the limit lifts, use the forge's own auto-merge.
@@ -14729,8 +14744,11 @@ func (c *Client) ListQueuedActions(ctx context.Context, reqEditors ...RequestEdi
 // if it still applies; otherwise it records why it did nothing. It
 // survives a page reload and a server restart.
 //
-// Only safe, idempotent actions can be queued: `update_branch`,
-// `dependabot_rebase` and `renovate_rebase`. Merge and Close are not
+// Only safe, idempotent actions can be queued: `update_branch` and a
+// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
+// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+// bot opened answers 409 `not_mergeable`, and on a bot the forge
+// doesn't run 409 `unsupported`. Merge and Close are not
 // queueable and answer 400: they would act unattended on a pull
 // request whose checks or commits may have changed. To merge once
 // the limit lifts, use the forge's own auto-merge.
@@ -14768,8 +14786,11 @@ func (c *Client) QueueActionWithBody(ctx context.Context, contentType string, bo
 // if it still applies; otherwise it records why it did nothing. It
 // survives a page reload and a server restart.
 //
-// Only safe, idempotent actions can be queued: `update_branch`,
-// `dependabot_rebase` and `renovate_rebase`. Merge and Close are not
+// Only safe, idempotent actions can be queued: `update_branch` and a
+// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
+// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+// bot opened answers 409 `not_mergeable`, and on a bot the forge
+// doesn't run 409 `unsupported`. Merge and Close are not
 // queueable and answer 400: they would act unattended on a pull
 // request whose checks or commits may have changed. To merge once
 // the limit lifts, use the forge's own auto-merge.
@@ -22925,8 +22946,11 @@ type ClientWithResponsesInterface interface {
 	// if it still applies; otherwise it records why it did nothing. It
 	// survives a page reload and a server restart.
 	//
-	// Only safe, idempotent actions can be queued: `update_branch`,
-	// `dependabot_rebase` and `renovate_rebase`. Merge and Close are not
+	// Only safe, idempotent actions can be queued: `update_branch` and a
+	// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
+	// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+	// bot opened answers 409 `not_mergeable`, and on a bot the forge
+	// doesn't run 409 `unsupported`. Merge and Close are not
 	// queueable and answer 400: they would act unattended on a pull
 	// request whose checks or commits may have changed. To merge once
 	// the limit lifts, use the forge's own auto-merge.
@@ -22954,8 +22978,11 @@ type ClientWithResponsesInterface interface {
 	// if it still applies; otherwise it records why it did nothing. It
 	// survives a page reload and a server restart.
 	//
-	// Only safe, idempotent actions can be queued: `update_branch`,
-	// `dependabot_rebase` and `renovate_rebase`. Merge and Close are not
+	// Only safe, idempotent actions can be queued: `update_branch` and a
+	// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
+	// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+	// bot opened answers 409 `not_mergeable`, and on a bot the forge
+	// doesn't run 409 `unsupported`. Merge and Close are not
 	// queueable and answer 400: they would act unattended on a pull
 	// request whose checks or commits may have changed. To merge once
 	// the limit lifts, use the forge's own auto-merge.
@@ -33091,8 +33118,11 @@ func (c *ClientWithResponses) ListQueuedActionsWithResponse(ctx context.Context,
 // if it still applies; otherwise it records why it did nothing. It
 // survives a page reload and a server restart.
 //
-// Only safe, idempotent actions can be queued: `update_branch`,
-// `dependabot_rebase` and `renovate_rebase`. Merge and Close are not
+// Only safe, idempotent actions can be queued: `update_branch` and a
+// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
+// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+// bot opened answers 409 `not_mergeable`, and on a bot the forge
+// doesn't run 409 `unsupported`. Merge and Close are not
 // queueable and answer 400: they would act unattended on a pull
 // request whose checks or commits may have changed. To merge once
 // the limit lifts, use the forge's own auto-merge.
@@ -33126,8 +33156,11 @@ func (c *ClientWithResponses) QueueActionWithBodyWithResponse(ctx context.Contex
 // if it still applies; otherwise it records why it did nothing. It
 // survives a page reload and a server restart.
 //
-// Only safe, idempotent actions can be queued: `update_branch`,
-// `dependabot_rebase` and `renovate_rebase`. Merge and Close are not
+// Only safe, idempotent actions can be queued: `update_branch` and a
+// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
+// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+// bot opened answers 409 `not_mergeable`, and on a bot the forge
+// doesn't run 409 `unsupported`. Merge and Close are not
 // queueable and answer 400: they would act unattended on a pull
 // request whose checks or commits may have changed. To merge once
 // the limit lifts, use the forge's own auto-merge.
