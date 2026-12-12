@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.6.0](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v6.5.1...v6.6.0) (2026-12-12)
+
+
+### Features
+
+* **spec:** regenerate client from forge-dashboard openapi.yaml ([#848](https://github.com/alrayyes/forge-dashboard-sdk-go/issues/848)) ([a8bfd7f](https://github.com/alrayyes/forge-dashboard-sdk-go/commit/a8bfd7fb6f2ec246fcd6ee9634c4aa48f7a11ea5))
+* **spec:** regenerate client from forge-dashboard openapi.yaml ([#851](https://github.com/alrayyes/forge-dashboard-sdk-go/issues/851)) ([6fef618](https://github.com/alrayyes/forge-dashboard-sdk-go/commit/6fef618607e5dc7a6f46520c294c6b40178cadc8))
+
+
+### Bug Fixes
+
+* **spec:** regenerate client from forge-dashboard openapi.yaml ([#849](https://github.com/alrayyes/forge-dashboard-sdk-go/issues/849)) ([7d7c04f](https://github.com/alrayyes/forge-dashboard-sdk-go/commit/7d7c04f8bab5e6f0073531bed47df42f7f83783a))
+
 ## [6.5.1](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v6.5.0...v6.5.1) (2026-12-12)
 
 
