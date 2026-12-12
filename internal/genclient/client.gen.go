@@ -1463,16 +1463,19 @@ func (e ServerEventSeverity) Valid() bool {
 
 // Defines values for ServerEventType.
 const (
-	ServerEventTypeForgeCall ServerEventType = "forge_call"
-	ServerEventTypeMcpCall   ServerEventType = "mcp_call"
-	ServerEventTypeRequest   ServerEventType = "request"
-	ServerEventTypeStream    ServerEventType = "stream"
-	ServerEventTypeWebhook   ServerEventType = "webhook"
+	ServerEventTypeAutomation ServerEventType = "automation"
+	ServerEventTypeForgeCall  ServerEventType = "forge_call"
+	ServerEventTypeMcpCall    ServerEventType = "mcp_call"
+	ServerEventTypeRequest    ServerEventType = "request"
+	ServerEventTypeStream     ServerEventType = "stream"
+	ServerEventTypeWebhook    ServerEventType = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the ServerEventType enum.
 func (e ServerEventType) Valid() bool {
 	switch e {
+	case ServerEventTypeAutomation:
+		return true
 	case ServerEventTypeForgeCall:
 		return true
 	case ServerEventTypeMcpCall:
@@ -1823,16 +1826,19 @@ func (e GetMilestoneIssuesParamsState) Valid() bool {
 
 // Defines values for ListServerEventsParamsType.
 const (
-	ListServerEventsParamsTypeForgeCall ListServerEventsParamsType = "forge_call"
-	ListServerEventsParamsTypeMcpCall   ListServerEventsParamsType = "mcp_call"
-	ListServerEventsParamsTypeRequest   ListServerEventsParamsType = "request"
-	ListServerEventsParamsTypeStream    ListServerEventsParamsType = "stream"
-	ListServerEventsParamsTypeWebhook   ListServerEventsParamsType = "webhook"
+	ListServerEventsParamsTypeAutomation ListServerEventsParamsType = "automation"
+	ListServerEventsParamsTypeForgeCall  ListServerEventsParamsType = "forge_call"
+	ListServerEventsParamsTypeMcpCall    ListServerEventsParamsType = "mcp_call"
+	ListServerEventsParamsTypeRequest    ListServerEventsParamsType = "request"
+	ListServerEventsParamsTypeStream     ListServerEventsParamsType = "stream"
+	ListServerEventsParamsTypeWebhook    ListServerEventsParamsType = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the ListServerEventsParamsType enum.
 func (e ListServerEventsParamsType) Valid() bool {
 	switch e {
+	case ListServerEventsParamsTypeAutomation:
+		return true
 	case ListServerEventsParamsTypeForgeCall:
 		return true
 	case ListServerEventsParamsTypeMcpCall:
@@ -6764,7 +6770,7 @@ type ServerEvent struct {
 	Severity   ServerEventSeverity `json:"severity"`
 	Status     *int                `json:"status,omitempty"`
 
-	// Subject What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, or `hook` for a webhook the server couldn't check or maintain.
+	// Subject What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, `hook` for a webhook the server couldn't check or maintain, or, for an automation event, `auto_merge`, `queued_action` or `merge_stack`.
 	Subject *string         `json:"subject,omitempty"`
 	Type    ServerEventType `json:"type"`
 }
@@ -11067,6 +11073,20 @@ type ClientInterface interface {
 	// no forge or repository is named. The error's own text is left out. The
 	// same failure, with the same `code` and `errorKind`, is recorded once an
 	// hour at most.
+	//
+	// An `automation` event is what was decided about an automation, by the
+	// server or when you armed, cancelled or queued something, short of a
+	// write to a forge (those are `forge_call` events). Its `subject` is
+	// `auto_merge`, `queued_action` or `merge_stack` and its `code` what was
+	// decided: `armed` or `cleared` (the auto-merge this app holds),
+	// `skipped`, `postponed`, `waiting`, `failed` or `refused`, or what the
+	// server couldn't save or do: `not_armed`, `not_cleared`, `not_queued`,
+	// `not_rescheduled`, `not_recorded`, `not_advanced` or `not_ended`.
+	// `attrs` names the forge, the repository, the pull request, a fixed
+	// `reason` word and, where there is one, the queued `action` or the
+	// merge-stack `job`. No error text is kept. A wait or failure that goes on
+	// is recorded once an hour, and one that comes back after clearing up at
+	// once.
 	//
 	// A successful read of this route is not itself recorded.
 	//
@@ -15668,6 +15688,20 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // no forge or repository is named. The error's own text is left out. The
 // same failure, with the same `code` and `errorKind`, is recorded once an
 // hour at most.
+//
+// An `automation` event is what was decided about an automation, by the
+// server or when you armed, cancelled or queued something, short of a
+// write to a forge (those are `forge_call` events). Its `subject` is
+// `auto_merge`, `queued_action` or `merge_stack` and its `code` what was
+// decided: `armed` or `cleared` (the auto-merge this app holds),
+// `skipped`, `postponed`, `waiting`, `failed` or `refused`, or what the
+// server couldn't save or do: `not_armed`, `not_cleared`, `not_queued`,
+// `not_rescheduled`, `not_recorded`, `not_advanced` or `not_ended`.
+// `attrs` names the forge, the repository, the pull request, a fixed
+// `reason` word and, where there is one, the queued `action` or the
+// merge-stack `job`. No error text is kept. A wait or failure that goes on
+// is recorded once an hour, and one that comes back after clearing up at
+// once.
 //
 // A successful read of this route is not itself recorded.
 //
@@ -23965,6 +23999,20 @@ type ClientWithResponsesInterface interface {
 	// no forge or repository is named. The error's own text is left out. The
 	// same failure, with the same `code` and `errorKind`, is recorded once an
 	// hour at most.
+	//
+	// An `automation` event is what was decided about an automation, by the
+	// server or when you armed, cancelled or queued something, short of a
+	// write to a forge (those are `forge_call` events). Its `subject` is
+	// `auto_merge`, `queued_action` or `merge_stack` and its `code` what was
+	// decided: `armed` or `cleared` (the auto-merge this app holds),
+	// `skipped`, `postponed`, `waiting`, `failed` or `refused`, or what the
+	// server couldn't save or do: `not_armed`, `not_cleared`, `not_queued`,
+	// `not_rescheduled`, `not_recorded`, `not_advanced` or `not_ended`.
+	// `attrs` names the forge, the repository, the pull request, a fixed
+	// `reason` word and, where there is one, the queued `action` or the
+	// merge-stack `job`. No error text is kept. A wait or failure that goes on
+	// is recorded once an hour, and one that comes back after clearing up at
+	// once.
 	//
 	// A successful read of this route is not itself recorded.
 	//
@@ -34405,6 +34453,20 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // no forge or repository is named. The error's own text is left out. The
 // same failure, with the same `code` and `errorKind`, is recorded once an
 // hour at most.
+//
+// An `automation` event is what was decided about an automation, by the
+// server or when you armed, cancelled or queued something, short of a
+// write to a forge (those are `forge_call` events). Its `subject` is
+// `auto_merge`, `queued_action` or `merge_stack` and its `code` what was
+// decided: `armed` or `cleared` (the auto-merge this app holds),
+// `skipped`, `postponed`, `waiting`, `failed` or `refused`, or what the
+// server couldn't save or do: `not_armed`, `not_cleared`, `not_queued`,
+// `not_rescheduled`, `not_recorded`, `not_advanced` or `not_ended`.
+// `attrs` names the forge, the repository, the pull request, a fixed
+// `reason` word and, where there is one, the queued `action` or the
+// merge-stack `job`. No error text is kept. A wait or failure that goes on
+// is recorded once an hour, and one that comes back after clearing up at
+// once.
 //
 // A successful read of this route is not itself recorded.
 //
