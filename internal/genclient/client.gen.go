@@ -6917,6 +6917,11 @@ type SettingsResponse struct {
 	// or a disconnect.
 	ForgejoOAuthNeedsSignIn *bool `json:"forgejoOAuthNeedsSignIn,omitempty"`
 
+	// ForgejoSignInEnabled True when the owner allowed the linked Forgejo account to sign in to
+	// the dashboard (`PUT /api/v1/connections/{forge}/sign-in`). Absent
+	// otherwise: off is the default for every new link.
+	ForgejoSignInEnabled *bool `json:"forgejoSignInEnabled,omitempty"`
+
 	// ForgejoSkippedAvatarHosts Other hosts a Forgejo avatar was refused for lately: the image
 	// proxy fetches from the saved instance and from Gravatar and
 	// Libravatar's own hosts, so an avatar on any other host is skipped
@@ -6969,6 +6974,9 @@ type SettingsResponse struct {
 
 	// GithubOAuthNeedsSignIn `forgejoOAuthNeedsSignIn` for the linked GitHub account.
 	GithubOAuthNeedsSignIn *bool `json:"githubOAuthNeedsSignIn,omitempty"`
+
+	// GithubSignInEnabled `forgejoSignInEnabled` for the linked GitHub account.
+	GithubSignInEnabled *bool `json:"githubSignInEnabled,omitempty"`
 
 	// GithubTokenSet Whether a GitHub token is currently saved.
 	GithubTokenSet bool `json:"githubTokenSet"`
@@ -7055,6 +7063,7 @@ type SettingsSummary struct {
 	ForgejoOAuthConfigured  bool     `json:"forgejoOAuthConfigured"`
 	ForgejoOAuthConnected   bool     `json:"forgejoOAuthConnected"`
 	ForgejoOAuthNeedsSignIn *bool    `json:"forgejoOAuthNeedsSignIn,omitempty"`
+	ForgejoSignInEnabled    *bool    `json:"forgejoSignInEnabled,omitempty"`
 
 	// ForgejoSkippedAvatarHosts Other hosts a Forgejo avatar was refused for lately: the image
 	// proxy fetches from the saved instance and from Gravatar and
@@ -7074,6 +7083,7 @@ type SettingsSummary struct {
 	GithubOAuthConfigured     bool                 `json:"githubOAuthConfigured"`
 	GithubOAuthConnected      bool                 `json:"githubOAuthConnected"`
 	GithubOAuthNeedsSignIn    *bool                `json:"githubOAuthNeedsSignIn,omitempty"`
+	GithubSignInEnabled       *bool                `json:"githubSignInEnabled,omitempty"`
 	GithubTokenSet            bool                 `json:"githubTokenSet"`
 	GithubUsername            string               `json:"githubUsername"`
 	HideDependencyDashboard   bool                 `json:"hideDependencyDashboard"`
