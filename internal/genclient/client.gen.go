@@ -7907,6 +7907,12 @@ type ListServerEventsParams struct {
 	// Subject Repeatable. An event about any of them matches.
 	Subject *[]string `form:"subject,omitempty" json:"subject,omitempty"`
 
+	// Repo Keep the events naming this repository, as `owner/repo`.
+	Repo *string `form:"repo,omitempty" json:"repo,omitempty"`
+
+	// Number Of `repo`'s events, keep those naming this pull request or issue. Refused without `repo`.
+	Number *int `form:"number,omitempty" json:"number,omitempty"`
+
 	// MinSeverity This severity or worse.
 	MinSeverity *ListServerEventsParamsMinSeverity `form:"minSeverity,omitempty" json:"minSeverity,omitempty"`
 	Since       *time.Time                         `form:"since,omitempty" json:"since,omitempty"`
@@ -11114,7 +11120,8 @@ type ClientInterface interface {
 	// `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
 	// `lookup_failed`, `unreadable`, `refused_signature` or `failed`. `attrs`
 	// names the forge, the event, the delivery id, the repository of a kept
-	// delivery and the request id. The repository is left out when the delivery
+	// delivery, its pull request when it has one, and the request id. The
+	// repository and pull request are left out when the delivery
 	// is for a GitHub App installation the account doesn't have. It holds no
 	// payload, secret or signature. `method` and `status` say how the delivery
 	// was answered, refused or not: it has no `request` event of its own. A
@@ -11162,6 +11169,20 @@ type ClientInterface interface {
 	// merge-stack `job`. No error text is kept. A wait or failure that goes on
 	// is recorded once an hour, and one that comes back after clearing up at
 	// once.
+	//
+	// A `request` event is one request the server answered, with the route
+	// pattern as its `subject`, never the path or query. When somebody signed
+	// in asked about a repository, `attrs.repo` names it, with `attrs.forge`
+	// and, on a pull request or issue route, `attrs.number`. An MCP call's
+	// arguments are never read into an event.
+	//
+	// `repo` keeps the events whose `attrs.repo` is that repository: webhook
+	// deliveries and hook failures, forge calls, requests, automations and
+	// scheduled merges. It has to be the whole `owner/repo`; part of a name
+	// matches nothing. ASCII case is ignored, as both forges ignore it in
+	// names. A repository of the same name on both forges matches both, and
+	// `attrs.forge` tells them apart. `number` narrows that to the events
+	// naming one pull request or issue, so it leaves out those that name none.
 	//
 	// A successful read of this route is not itself recorded.
 	//
@@ -15769,7 +15790,8 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
 // `lookup_failed`, `unreadable`, `refused_signature` or `failed`. `attrs`
 // names the forge, the event, the delivery id, the repository of a kept
-// delivery and the request id. The repository is left out when the delivery
+// delivery, its pull request when it has one, and the request id. The
+// repository and pull request are left out when the delivery
 // is for a GitHub App installation the account doesn't have. It holds no
 // payload, secret or signature. `method` and `status` say how the delivery
 // was answered, refused or not: it has no `request` event of its own. A
@@ -15817,6 +15839,20 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // merge-stack `job`. No error text is kept. A wait or failure that goes on
 // is recorded once an hour, and one that comes back after clearing up at
 // once.
+//
+// A `request` event is one request the server answered, with the route
+// pattern as its `subject`, never the path or query. When somebody signed
+// in asked about a repository, `attrs.repo` names it, with `attrs.forge`
+// and, on a pull request or issue route, `attrs.number`. An MCP call's
+// arguments are never read into an event.
+//
+// `repo` keeps the events whose `attrs.repo` is that repository: webhook
+// deliveries and hook failures, forge calls, requests, automations and
+// scheduled merges. It has to be the whole `owner/repo`; part of a name
+// matches nothing. ASCII case is ignored, as both forges ignore it in
+// names. A repository of the same name on both forges matches both, and
+// `attrs.forge` tells them apart. `number` narrows that to the events
+// naming one pull request or issue, so it leaves out those that name none.
 //
 // A successful read of this route is not itself recorded.
 //
@@ -20273,6 +20309,30 @@ func NewListServerEventsRequest(server string, params *ListServerEventsParams) (
 
 		}
 
+		if params.Repo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "repo", *params.Repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Number != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "number", *params.Number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.MinSeverity != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "minSeverity", *params.MinSeverity, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -24120,7 +24180,8 @@ type ClientWithResponsesInterface interface {
 	// `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
 	// `lookup_failed`, `unreadable`, `refused_signature` or `failed`. `attrs`
 	// names the forge, the event, the delivery id, the repository of a kept
-	// delivery and the request id. The repository is left out when the delivery
+	// delivery, its pull request when it has one, and the request id. The
+	// repository and pull request are left out when the delivery
 	// is for a GitHub App installation the account doesn't have. It holds no
 	// payload, secret or signature. `method` and `status` say how the delivery
 	// was answered, refused or not: it has no `request` event of its own. A
@@ -24168,6 +24229,20 @@ type ClientWithResponsesInterface interface {
 	// merge-stack `job`. No error text is kept. A wait or failure that goes on
 	// is recorded once an hour, and one that comes back after clearing up at
 	// once.
+	//
+	// A `request` event is one request the server answered, with the route
+	// pattern as its `subject`, never the path or query. When somebody signed
+	// in asked about a repository, `attrs.repo` names it, with `attrs.forge`
+	// and, on a pull request or issue route, `attrs.number`. An MCP call's
+	// arguments are never read into an event.
+	//
+	// `repo` keeps the events whose `attrs.repo` is that repository: webhook
+	// deliveries and hook failures, forge calls, requests, automations and
+	// scheduled merges. It has to be the whole `owner/repo`; part of a name
+	// matches nothing. ASCII case is ignored, as both forges ignore it in
+	// names. A repository of the same name on both forges matches both, and
+	// `attrs.forge` tells them apart. `number` narrows that to the events
+	// naming one pull request or issue, so it leaves out those that name none.
 	//
 	// A successful read of this route is not itself recorded.
 	//
@@ -34614,7 +34689,8 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // `ignored_no_dashboard`, `ignored_other_instance`, `unknown_token`,
 // `lookup_failed`, `unreadable`, `refused_signature` or `failed`. `attrs`
 // names the forge, the event, the delivery id, the repository of a kept
-// delivery and the request id. The repository is left out when the delivery
+// delivery, its pull request when it has one, and the request id. The
+// repository and pull request are left out when the delivery
 // is for a GitHub App installation the account doesn't have. It holds no
 // payload, secret or signature. `method` and `status` say how the delivery
 // was answered, refused or not: it has no `request` event of its own. A
@@ -34662,6 +34738,20 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // merge-stack `job`. No error text is kept. A wait or failure that goes on
 // is recorded once an hour, and one that comes back after clearing up at
 // once.
+//
+// A `request` event is one request the server answered, with the route
+// pattern as its `subject`, never the path or query. When somebody signed
+// in asked about a repository, `attrs.repo` names it, with `attrs.forge`
+// and, on a pull request or issue route, `attrs.number`. An MCP call's
+// arguments are never read into an event.
+//
+// `repo` keeps the events whose `attrs.repo` is that repository: webhook
+// deliveries and hook failures, forge calls, requests, automations and
+// scheduled merges. It has to be the whole `owner/repo`; part of a name
+// matches nothing. ASCII case is ignored, as both forges ignore it in
+// names. A repository of the same name on both forges matches both, and
+// `attrs.forge` tells them apart. `number` narrows that to the events
+// naming one pull request or issue, so it leaves out those that name none.
 //
 // A successful read of this route is not itself recorded.
 //
