@@ -8323,6 +8323,11 @@ type ClientInterface interface {
 	// another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
 	// localhost.
 	//
+	// A Forgejo sign-in with the connected account, on the connected instance,
+	// also replaces the connection's token pair with the one it was given,
+	// since Forgejo retires the earlier refresh token. A GitHub sign-in saves
+	// nothing.
+	//
 	// `next` is the page to open once signed in. It must be a path on this
 	// site: one `/` first, never `//` or a backslash, no control characters.
 	// Anything else is 400 `invalid_next`.
@@ -8352,6 +8357,11 @@ type ClientInterface interface {
 	// attempt, so a sign-in can't be started in one browser and completed in
 	// another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
 	// localhost.
+	//
+	// A Forgejo sign-in with the connected account, on the connected instance,
+	// also replaces the connection's token pair with the one it was given,
+	// since Forgejo retires the earlier refresh token. A GitHub sign-in saves
+	// nothing.
 	//
 	// `next` is the page to open once signed in. It must be a path on this
 	// site: one `/` first, never `//` or a backslash, no control characters.
@@ -11938,6 +11948,11 @@ func (c *Client) GetAuthMethods(ctx context.Context, reqEditors ...RequestEditor
 // another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
 // localhost.
 //
+// A Forgejo sign-in with the connected account, on the connected instance,
+// also replaces the connection's token pair with the one it was given,
+// since Forgejo retires the earlier refresh token. A GitHub sign-in saves
+// nothing.
+//
 // `next` is the page to open once signed in. It must be a path on this
 // site: one `/` first, never `//` or a backslash, no control characters.
 // Anything else is 400 `invalid_next`.
@@ -11977,6 +11992,11 @@ func (c *Client) BeginAuthOAuthWithBody(ctx context.Context, forge BeginAuthOAut
 // attempt, so a sign-in can't be started in one browser and completed in
 // another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
 // localhost.
+//
+// A Forgejo sign-in with the connected account, on the connected instance,
+// also replaces the connection's token pair with the one it was given,
+// since Forgejo retires the earlier refresh token. A GitHub sign-in saves
+// nothing.
 //
 // `next` is the page to open once signed in. It must be a path on this
 // site: one `/` first, never `//` or a backslash, no control characters.
@@ -21255,6 +21275,11 @@ type ClientWithResponsesInterface interface {
 	// another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
 	// localhost.
 	//
+	// A Forgejo sign-in with the connected account, on the connected instance,
+	// also replaces the connection's token pair with the one it was given,
+	// since Forgejo retires the earlier refresh token. A GitHub sign-in saves
+	// nothing.
+	//
 	// `next` is the page to open once signed in. It must be a path on this
 	// site: one `/` first, never `//` or a backslash, no control characters.
 	// Anything else is 400 `invalid_next`.
@@ -21284,6 +21309,11 @@ type ClientWithResponsesInterface interface {
 	// attempt, so a sign-in can't be started in one browser and completed in
 	// another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
 	// localhost.
+	//
+	// A Forgejo sign-in with the connected account, on the connected instance,
+	// also replaces the connection's token pair with the one it was given,
+	// since Forgejo retires the earlier refresh token. A GitHub sign-in saves
+	// nothing.
 	//
 	// `next` is the page to open once signed in. It must be a path on this
 	// site: one `/` first, never `//` or a backslash, no control characters.
@@ -31121,6 +31151,11 @@ func (c *ClientWithResponses) GetAuthMethodsWithResponse(ctx context.Context, re
 // another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
 // localhost.
 //
+// A Forgejo sign-in with the connected account, on the connected instance,
+// also replaces the connection's token pair with the one it was given,
+// since Forgejo retires the earlier refresh token. A GitHub sign-in saves
+// nothing.
+//
 // `next` is the page to open once signed in. It must be a path on this
 // site: one `/` first, never `//` or a backslash, no control characters.
 // Anything else is 400 `invalid_next`.
@@ -31156,6 +31191,11 @@ func (c *ClientWithResponses) BeginAuthOAuthWithBodyWithResponse(ctx context.Con
 // attempt, so a sign-in can't be started in one browser and completed in
 // another. It needs a browser that accepts a `Secure` cookie: HTTPS, or
 // localhost.
+//
+// A Forgejo sign-in with the connected account, on the connected instance,
+// also replaces the connection's token pair with the one it was given,
+// since Forgejo retires the earlier refresh token. A GitHub sign-in saves
+// nothing.
 //
 // `next` is the page to open once signed in. It must be a path on this
 // site: one `/` first, never `//` or a backslash, no control characters.
