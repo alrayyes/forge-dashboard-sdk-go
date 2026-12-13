@@ -1224,6 +1224,33 @@ func (e PullRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for PullRequestMergeMethod.
+const (
+	PullRequestMergeMethodFastForwardOnly PullRequestMergeMethod = "fast-forward-only"
+	PullRequestMergeMethodMerge           PullRequestMergeMethod = "merge"
+	PullRequestMergeMethodRebase          PullRequestMergeMethod = "rebase"
+	PullRequestMergeMethodRebaseMerge     PullRequestMergeMethod = "rebase-merge"
+	PullRequestMergeMethodSquash          PullRequestMergeMethod = "squash"
+)
+
+// Valid indicates whether the value is a known member of the PullRequestMergeMethod enum.
+func (e PullRequestMergeMethod) Valid() bool {
+	switch e {
+	case PullRequestMergeMethodFastForwardOnly:
+		return true
+	case PullRequestMergeMethodMerge:
+		return true
+	case PullRequestMergeMethodRebase:
+		return true
+	case PullRequestMergeMethodRebaseMerge:
+		return true
+	case PullRequestMergeMethodSquash:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PullRequestBotRebaseRequestAction.
 const (
 	PullRequestBotRebaseRequestActionRebase   PullRequestBotRebaseRequestAction = "rebase"
@@ -5834,6 +5861,27 @@ type PullRequest struct {
 	// client needs no rule of its own.
 	MentionsIssues []MentionedIssue `json:"mentionsIssues"`
 
+	// MergeDeletesBranch Whether the head branch is deleted when this app merges the pull
+	// request without `deleteBranch`. On GitHub this is the repository's
+	// "automatically delete head branches" setting, false for a fork's
+	// branch, the default branch and a branch whose protection forbids
+	// deletion. On Forgejo it is false: its API merge deletes a branch
+	// only when asked, whatever the repository's default says. Omitted
+	// when unknown, so a client must not guess it.
+	MergeDeletesBranch *bool `json:"mergeDeletesBranch,omitempty"`
+
+	// MergeMethod How this app's merge (`POST .../merge`) will merge the pull
+	// request: the forge's own repository settings, read along with the
+	// pull request. On GitHub it is the first allowed of merge commit,
+	// squash and rebase, skipping a merge commit where the base branch
+	// requires linear history and something else is allowed; on Forgejo
+	// it is the repository's default merge style (`rebase-merge` and
+	// `fast-forward-only` are Forgejo's only). Omitted when unknown, so
+	// a client must not guess it. The merge reads the settings again, so
+	// a change made since the last read shows in the merge before it
+	// shows here.
+	MergeMethod *PullRequestMergeMethod `json:"mergeMethod,omitempty"`
+
 	// MergeStatus A pull request's mergeable/blocked state, as coarse as every forge
 	// this service talks to can agree on. "blocked" covers anything
 	// stopping a merge that isn't confirmed to be a real conflict —
@@ -6066,6 +6114,18 @@ type PullRequest struct {
 // (the bare slug GraphQL gives, or REST's `[bot]` form), on either
 // forge. `regular`: everything else. Always present.
 type PullRequestKind string
+
+// PullRequestMergeMethod How this app's merge (`POST .../merge`) will merge the pull
+// request: the forge's own repository settings, read along with the
+// pull request. On GitHub it is the first allowed of merge commit,
+// squash and rebase, skipping a merge commit where the base branch
+// requires linear history and something else is allowed; on Forgejo
+// it is the repository's default merge style (`rebase-merge` and
+// `fast-forward-only` are Forgejo's only). Omitted when unknown, so
+// a client must not guess it. The merge reads the settings again, so
+// a change made since the last read shows in the merge before it
+// shows here.
+type PullRequestMergeMethod string
 
 // PullRequestActionRequest Which pull request to act on.
 type PullRequestActionRequest struct {
