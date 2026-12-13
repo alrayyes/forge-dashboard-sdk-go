@@ -777,6 +777,24 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for IssueCloseRequestReason.
+const (
+	IssueCloseRequestReasonCompleted  IssueCloseRequestReason = "completed"
+	IssueCloseRequestReasonNotPlanned IssueCloseRequestReason = "not_planned"
+)
+
+// Valid indicates whether the value is a known member of the IssueCloseRequestReason enum.
+func (e IssueCloseRequestReason) Valid() bool {
+	switch e {
+	case IssueCloseRequestReasonCompleted:
+		return true
+	case IssueCloseRequestReasonNotPlanned:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IssueDetailsKind.
 const (
 	IssueDetailsKindIssue       IssueDetailsKind = "issue"
@@ -4212,6 +4230,25 @@ type IssueActionRequest struct {
 	Number int `json:"number"`
 }
 
+// IssueCloseRequest Which issue to close, and why.
+type IssueCloseRequest struct {
+	Forge Forge `json:"forge"`
+
+	// FullName "owner/repo", matching an Issue.repo from GET /api/v1/dashboard.
+	FullName string `json:"fullName"`
+
+	// Number Matching an Issue.number from GET /api/v1/dashboard.
+	Number int `json:"number"`
+
+	// Reason Why the issue is closing. Optional, and only for an issue whose
+	// details say `closeReasonSupported`.
+	Reason *IssueCloseRequestReason `json:"reason,omitempty"`
+}
+
+// IssueCloseRequestReason Why the issue is closing. Optional, and only for an issue whose
+// details say `closeReasonSupported`.
+type IssueCloseRequestReason string
+
 // IssueCommentRequest Which issue to comment on, and what to say.
 type IssueCommentRequest struct {
 	// Body The comment, as Markdown. Blank text is refused.
@@ -4227,6 +4264,12 @@ type IssueCommentRequest struct {
 
 // IssueDetails What the issue dialog shows.
 type IssueDetails struct {
+	// CloseReasonSupported Whether closing this issue can record a `reason` (`completed` or
+	// `not_planned`, see `POST /api/v1/issues/close`). False when the
+	// forge has no such thing, and always false when `kind` is
+	// `pullRequest`.
+	CloseReasonSupported bool `json:"closeReasonSupported"`
+
 	// CommentCount How many comments the forge has on the issue.
 	CommentCount int `json:"commentCount"`
 
@@ -8048,7 +8091,7 @@ type RefreshDashboardJSONRequestBody RefreshDashboardJSONBody
 type WatchDashboardStreamChecksJSONRequestBody = StreamWatchRequest
 
 // CloseIssueJSONRequestBody defines body for CloseIssue for application/json ContentType.
-type CloseIssueJSONRequestBody = IssueActionRequest
+type CloseIssueJSONRequestBody = IssueCloseRequest
 
 // CommentOnIssueJSONRequestBody defines body for CommentOnIssue for application/json ContentType.
 type CommentOnIssueJSONRequestBody = IssueCommentRequest
@@ -9502,6 +9545,12 @@ type ClientInterface interface {
 	// before this answers, and the stream says so. A read of the forge that
 	// began earlier doesn't bring it back.
 	//
+	// `reason` says why the issue closed, on a forge that records one:
+	// `closeReasonSupported` on `GET /api/v1/issues/details` says whether
+	// this issue's forge does. Without it the forge is asked only to close,
+	// and picks its own default. A `reason` sent for a forge that records
+	// none is a 400 and nothing is closed.
+	//
 	// A refusal is an `ActionError` classified from the forge's own answer:
 	// `permission`, `rate_limited`, `forge_error`, or `unknown` with a
 	// plain-words `message`. An issue has no allowed-actions list and no
@@ -9529,6 +9578,12 @@ type ClientInterface interface {
 	// Once the forge accepts, the issue leaves the dashboard and its counts
 	// before this answers, and the stream says so. A read of the forge that
 	// began earlier doesn't bring it back.
+	//
+	// `reason` says why the issue closed, on a forge that records one:
+	// `closeReasonSupported` on `GET /api/v1/issues/details` says whether
+	// this issue's forge does. Without it the forge is asked only to close,
+	// and picks its own default. A `reason` sent for a forge that records
+	// none is a 400 and nothing is closed.
 	//
 	// A refusal is an `ActionError` classified from the forge's own answer:
 	// `permission`, `rate_limited`, `forge_error`, or `unknown` with a
@@ -13500,6 +13555,12 @@ func (c *Client) GetImage(ctx context.Context, params *GetImageParams, reqEditor
 // before this answers, and the stream says so. A read of the forge that
 // began earlier doesn't bring it back.
 //
+// `reason` says why the issue closed, on a forge that records one:
+// `closeReasonSupported` on `GET /api/v1/issues/details` says whether
+// this issue's forge does. Without it the forge is asked only to close,
+// and picks its own default. A `reason` sent for a forge that records
+// none is a 400 and nothing is closed.
+//
 // A refusal is an `ActionError` classified from the forge's own answer:
 // `permission`, `rate_limited`, `forge_error`, or `unknown` with a
 // plain-words `message`. An issue has no allowed-actions list and no
@@ -13537,6 +13598,12 @@ func (c *Client) CloseIssueWithBody(ctx context.Context, contentType string, bod
 // Once the forge accepts, the issue leaves the dashboard and its counts
 // before this answers, and the stream says so. A read of the forge that
 // began earlier doesn't bring it back.
+//
+// `reason` says why the issue closed, on a forge that records one:
+// `closeReasonSupported` on `GET /api/v1/issues/details` says whether
+// this issue's forge does. Without it the forge is asked only to close,
+// and picks its own default. A `reason` sent for a forge that records
+// none is a 400 and nothing is closed.
 //
 // A refusal is an `ActionError` classified from the forge's own answer:
 // `permission`, `rate_limited`, `forge_error`, or `unknown` with a
@@ -22554,6 +22621,12 @@ type ClientWithResponsesInterface interface {
 	// before this answers, and the stream says so. A read of the forge that
 	// began earlier doesn't bring it back.
 	//
+	// `reason` says why the issue closed, on a forge that records one:
+	// `closeReasonSupported` on `GET /api/v1/issues/details` says whether
+	// this issue's forge does. Without it the forge is asked only to close,
+	// and picks its own default. A `reason` sent for a forge that records
+	// none is a 400 and nothing is closed.
+	//
 	// A refusal is an `ActionError` classified from the forge's own answer:
 	// `permission`, `rate_limited`, `forge_error`, or `unknown` with a
 	// plain-words `message`. An issue has no allowed-actions list and no
@@ -22581,6 +22654,12 @@ type ClientWithResponsesInterface interface {
 	// Once the forge accepts, the issue leaves the dashboard and its counts
 	// before this answers, and the stream says so. A read of the forge that
 	// began earlier doesn't bring it back.
+	//
+	// `reason` says why the issue closed, on a forge that records one:
+	// `closeReasonSupported` on `GET /api/v1/issues/details` says whether
+	// this issue's forge does. Without it the forge is asked only to close,
+	// and picks its own default. A `reason` sent for a forge that records
+	// none is a 400 and nothing is closed.
 	//
 	// A refusal is an `ActionError` classified from the forge's own answer:
 	// `permission`, `rate_limited`, `forge_error`, or `unknown` with a
@@ -32663,6 +32742,12 @@ func (c *ClientWithResponses) GetImageWithResponse(ctx context.Context, params *
 // before this answers, and the stream says so. A read of the forge that
 // began earlier doesn't bring it back.
 //
+// `reason` says why the issue closed, on a forge that records one:
+// `closeReasonSupported` on `GET /api/v1/issues/details` says whether
+// this issue's forge does. Without it the forge is asked only to close,
+// and picks its own default. A `reason` sent for a forge that records
+// none is a 400 and nothing is closed.
+//
 // A refusal is an `ActionError` classified from the forge's own answer:
 // `permission`, `rate_limited`, `forge_error`, or `unknown` with a
 // plain-words `message`. An issue has no allowed-actions list and no
@@ -32696,6 +32781,12 @@ func (c *ClientWithResponses) CloseIssueWithBodyWithResponse(ctx context.Context
 // Once the forge accepts, the issue leaves the dashboard and its counts
 // before this answers, and the stream says so. A read of the forge that
 // began earlier doesn't bring it back.
+//
+// `reason` says why the issue closed, on a forge that records one:
+// `closeReasonSupported` on `GET /api/v1/issues/details` says whether
+// this issue's forge does. Without it the forge is asked only to close,
+// and picks its own default. A `reason` sent for a forge that records
+// none is a 400 and nothing is closed.
 //
 // A refusal is an `ActionError` classified from the forge's own answer:
 // `permission`, `rate_limited`, `forge_error`, or `unknown` with a
