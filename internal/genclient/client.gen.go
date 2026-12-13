@@ -1262,17 +1262,14 @@ func (e PullRequestDependabotActionRequestAction) Valid() bool {
 
 // Defines values for QueuedActionAction.
 const (
-	QueuedActionActionDependabotRebase QueuedActionAction = "dependabot_rebase"
-	QueuedActionActionRenovateRebase   QueuedActionAction = "renovate_rebase"
-	QueuedActionActionUpdateBranch     QueuedActionAction = "update_branch"
+	QueuedActionActionBotRebase    QueuedActionAction = "bot_rebase"
+	QueuedActionActionUpdateBranch QueuedActionAction = "update_branch"
 )
 
 // Valid indicates whether the value is a known member of the QueuedActionAction enum.
 func (e QueuedActionAction) Valid() bool {
 	switch e {
-	case QueuedActionActionDependabotRebase:
-		return true
-	case QueuedActionActionRenovateRebase:
+	case QueuedActionActionBotRebase:
 		return true
 	case QueuedActionActionUpdateBranch:
 		return true
@@ -2253,6 +2250,11 @@ type AllowedAction struct {
 	// A client should treat a value it doesn't know as an action it
 	// can't offer, not as an error. Declared with `x-extensible-enum`
 	// so adding a value is a minor SDK release.
+	//
+	// The bot values don't name the bot. `bot_recreate` is offered only
+	// on a Dependabot pull request, and always beside its `bot_rebase`
+	// while Dependabot can take a command, so a client that has to say
+	// which bot it is reads that entry.
 	Action string `json:"action"`
 
 	// Blocked Present when the action is offered but can't be taken yet. Merge
@@ -2261,8 +2263,8 @@ type AllowedAction struct {
 	// `merge` entry at all: see `status`.
 	// A request that is already waiting is never listed blocked. While
 	// Renovate's rebase checkbox in the pull request description is
-	// ticked, whether from this app or on the forge, `renovate_rebase`
-	// is absent and `cancel_renovate_rebase` is listed instead. A
+	// ticked, whether from this app or on the forge, `bot_rebase`
+	// is absent and `cancel_bot_rebase` is listed instead. A
 	// Renovate rebase asked for through this app with no checkbox
 	// behind it, and a Dependabot rebase or recreate that is pending,
 	// list neither request nor cancel: Dependabot has no command to
@@ -2275,7 +2277,7 @@ type AllowedAction struct {
 		//
 		// Two codes say the forge itself would refuse the action, whatever
 		// the pull request's state. `dependabot_unavailable` is on
-		// `dependabot_rebase` and `dependabot_recreate` when the forge's
+		// a Dependabot pull request's `bot_rebase` and `bot_recreate` when the forge's
 		// credential can't send Dependabot commands (a GitHub App with no
 		// personal access token saved), and `rerun_unsupported` is on
 		// `rerun_checks` when the forge has no rerun route (a Forgejo
@@ -2312,7 +2314,7 @@ type AllowedAction struct {
 	// `close` for an empty pull request; `merge` when Merge is offered
 	// and not blocked, unless the CI is failing (Merge is then only open
 	// because the failing checks aren't required, and `rerun_checks`
-	// is primary instead); `update_branch`, or `renovate_rebase` or `dependabot_rebase`
+	// is primary instead); `update_branch`, or `bot_rebase`
 	// for a bot pull request, when being behind the base branch is what
 	// holds Merge back. A bot pull request that is behind also has its
 	// rebase here whatever else holds Merge back (checks running or
@@ -2322,7 +2324,7 @@ type AllowedAction struct {
 	// and the checks aren't running, Merge gives the approval as its
 	// reason. If the pull request is also behind (and not stacked, a
 	// draft or empty), `update_branch`, the bot rebases and
-	// `dependabot_recreate` are listed blocked with the same code and
+	// `bot_recreate` are listed blocked with the same code and
 	// message and a `next` of their own, so none is primary and a client
 	// draws each locked with the reason. `rerun_checks` when checks
 	// are failing and nothing above applies, unless the pull request
@@ -3703,7 +3705,7 @@ type ForgeHealth struct {
 	// only when every host of the kind locks it.
 	ActionLock *ActionLock `json:"actionLock,omitempty"`
 
-	// Blocks What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no personal access token saved), with the same `message` as the block on a pull request's `dependabot_rebase` and `dependabot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none.
+	// Blocks What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no personal access token saved), with the same `message` as the block on a Dependabot pull request's `bot_rebase` and `bot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none.
 	Blocks *[]struct {
 		// Code The same codes as `AllowedAction.blocked.code`. A client
 		// should show `message` for a code it doesn't know.
@@ -6277,6 +6279,8 @@ type PullRequestStatus struct {
 // client shows a `queued` one as "Update branch queued for 14:32"
 // with Cancel, and a final one as a toast.
 type QueuedAction struct {
+	// Action `bot_rebase` is the rebase of whichever bot opened the pull
+	// request.
 	Action QueuedActionAction `json:"action"`
 
 	// Code Only on `skipped` and `failed`. A value of ActionError.code,
@@ -6317,7 +6321,8 @@ type QueuedAction struct {
 	Status QueuedActionStatus `json:"status"`
 }
 
-// QueuedActionAction defines model for QueuedAction.Action.
+// QueuedActionAction `bot_rebase` is the rebase of whichever bot opened the pull
+// request.
 type QueuedActionAction string
 
 // QueuedActionStatus `queued`: waiting for the reset. `done`: the action ran.
@@ -6335,9 +6340,9 @@ type QueuedActionStatus string
 type QueuedActionRequest struct {
 	// Action What to run at the reset. `bot_rebase` asks whichever bot opened
 	// the pull request to rebase it, so the caller doesn't have to know
-	// which one that is: the queued item carries that bot's own
-	// `dependabot_rebase` or `renovate_rebase`. Merge, Close and the
-	// rest answer 400.
+	// which one that is. `dependabot_rebase` and `renovate_rebase` are
+	// older names for it, still accepted; the queued item answers
+	// `bot_rebase` for all three. Merge, Close and the rest answer 400.
 	Action QueuedActionRequestAction `json:"action"`
 	Forge  Forge                     `json:"forge"`
 
@@ -6350,9 +6355,9 @@ type QueuedActionRequest struct {
 
 // QueuedActionRequestAction What to run at the reset. `bot_rebase` asks whichever bot opened
 // the pull request to rebase it, so the caller doesn't have to know
-// which one that is: the queued item carries that bot's own
-// `dependabot_rebase` or `renovate_rebase`. Merge, Close and the
-// rest answer 400.
+// which one that is. `dependabot_rebase` and `renovate_rebase` are
+// older names for it, still accepted; the queued item answers
+// `bot_rebase` for all three. Merge, Close and the rest answer 400.
 type QueuedActionRequestAction string
 
 // RateLimitBudget One named request budget of a forge. The name is an identifier the page words, not display text.
@@ -10538,7 +10543,7 @@ type ClientInterface interface {
 	// nothing else in the body changes), which takes back the rebase
 	// that ticking it asked for. Renovate looks at the box on its next
 	// run, so a rebase it has already started is not stopped. The
-	// pull request offers it as a `cancel_renovate_rebase` entry in
+	// pull request offers it as a `cancel_bot_rebase` entry in
 	// `allowedActions`, which it does while the box is ticked. A request
 	// made with the rebase label has no checkbox, so it has no cancel.
 	//
@@ -10558,7 +10563,7 @@ type ClientInterface interface {
 	// nothing else in the body changes), which takes back the rebase
 	// that ticking it asked for. Renovate looks at the box on its next
 	// run, so a rebase it has already started is not stopped. The
-	// pull request offers it as a `cancel_renovate_rebase` entry in
+	// pull request offers it as a `cancel_bot_rebase` entry in
 	// `allowedActions`, which it does while the box is ticked. A request
 	// made with the rebase label has no checkbox, so it has no cancel.
 	//
@@ -10837,8 +10842,8 @@ type ClientInterface interface {
 	// survives a page reload and a server restart.
 	//
 	// Only safe, idempotent actions can be queued: `update_branch` and a
-	// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
-	// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+	// bot's rebase (`bot_rebase`; the older `dependabot_rebase` and
+	// `renovate_rebase` are still accepted). `bot_rebase` on a pull request no
 	// bot opened answers 409 `not_mergeable`, and on a bot the forge
 	// doesn't run 409 `unsupported`. Merge and Close are not
 	// queueable and answer 400: they would act unattended on a pull
@@ -10869,8 +10874,8 @@ type ClientInterface interface {
 	// survives a page reload and a server restart.
 	//
 	// Only safe, idempotent actions can be queued: `update_branch` and a
-	// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
-	// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+	// bot's rebase (`bot_rebase`; the older `dependabot_rebase` and
+	// `renovate_rebase` are still accepted). `bot_rebase` on a pull request no
 	// bot opened answers 409 `not_mergeable`, and on a bot the forge
 	// doesn't run 409 `unsupported`. Merge and Close are not
 	// queueable and answer 400: they would act unattended on a pull
@@ -14928,7 +14933,7 @@ func (c *Client) PostPullRequestRenovateRebase(ctx context.Context, body PostPul
 // nothing else in the body changes), which takes back the rebase
 // that ticking it asked for. Renovate looks at the box on its next
 // run, so a rebase it has already started is not stopped. The
-// pull request offers it as a `cancel_renovate_rebase` entry in
+// pull request offers it as a `cancel_bot_rebase` entry in
 // `allowedActions`, which it does while the box is ticked. A request
 // made with the rebase label has no checkbox, so it has no cancel.
 //
@@ -14958,7 +14963,7 @@ func (c *Client) CancelPullRequestRenovateRebaseWithBody(ctx context.Context, co
 // nothing else in the body changes), which takes back the rebase
 // that ticking it asked for. Renovate looks at the box on its next
 // run, so a rebase it has already started is not stopped. The
-// pull request offers it as a `cancel_renovate_rebase` entry in
+// pull request offers it as a `cancel_bot_rebase` entry in
 // `allowedActions`, which it does while the box is ticked. A request
 // made with the rebase label has no checkbox, so it has no cancel.
 //
@@ -15347,8 +15352,8 @@ func (c *Client) ListQueuedActions(ctx context.Context, reqEditors ...RequestEdi
 // survives a page reload and a server restart.
 //
 // Only safe, idempotent actions can be queued: `update_branch` and a
-// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
-// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+// bot's rebase (`bot_rebase`; the older `dependabot_rebase` and
+// `renovate_rebase` are still accepted). `bot_rebase` on a pull request no
 // bot opened answers 409 `not_mergeable`, and on a bot the forge
 // doesn't run 409 `unsupported`. Merge and Close are not
 // queueable and answer 400: they would act unattended on a pull
@@ -15389,8 +15394,8 @@ func (c *Client) QueueActionWithBody(ctx context.Context, contentType string, bo
 // survives a page reload and a server restart.
 //
 // Only safe, idempotent actions can be queued: `update_branch` and a
-// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
-// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+// bot's rebase (`bot_rebase`; the older `dependabot_rebase` and
+// `renovate_rebase` are still accepted). `bot_rebase` on a pull request no
 // bot opened answers 409 `not_mergeable`, and on a bot the forge
 // doesn't run 409 `unsupported`. Merge and Close are not
 // queueable and answer 400: they would act unattended on a pull
@@ -23590,7 +23595,7 @@ type ClientWithResponsesInterface interface {
 	// nothing else in the body changes), which takes back the rebase
 	// that ticking it asked for. Renovate looks at the box on its next
 	// run, so a rebase it has already started is not stopped. The
-	// pull request offers it as a `cancel_renovate_rebase` entry in
+	// pull request offers it as a `cancel_bot_rebase` entry in
 	// `allowedActions`, which it does while the box is ticked. A request
 	// made with the rebase label has no checkbox, so it has no cancel.
 	//
@@ -23610,7 +23615,7 @@ type ClientWithResponsesInterface interface {
 	// nothing else in the body changes), which takes back the rebase
 	// that ticking it asked for. Renovate looks at the box on its next
 	// run, so a rebase it has already started is not stopped. The
-	// pull request offers it as a `cancel_renovate_rebase` entry in
+	// pull request offers it as a `cancel_bot_rebase` entry in
 	// `allowedActions`, which it does while the box is ticked. A request
 	// made with the rebase label has no checkbox, so it has no cancel.
 	//
@@ -23893,8 +23898,8 @@ type ClientWithResponsesInterface interface {
 	// survives a page reload and a server restart.
 	//
 	// Only safe, idempotent actions can be queued: `update_branch` and a
-	// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
-	// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+	// bot's rebase (`bot_rebase`; the older `dependabot_rebase` and
+	// `renovate_rebase` are still accepted). `bot_rebase` on a pull request no
 	// bot opened answers 409 `not_mergeable`, and on a bot the forge
 	// doesn't run 409 `unsupported`. Merge and Close are not
 	// queueable and answer 400: they would act unattended on a pull
@@ -23925,8 +23930,8 @@ type ClientWithResponsesInterface interface {
 	// survives a page reload and a server restart.
 	//
 	// Only safe, idempotent actions can be queued: `update_branch` and a
-	// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
-	// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+	// bot's rebase (`bot_rebase`; the older `dependabot_rebase` and
+	// `renovate_rebase` are still accepted). `bot_rebase` on a pull request no
 	// bot opened answers 409 `not_mergeable`, and on a bot the forge
 	// doesn't run 409 `unsupported`. Merge and Close are not
 	// queueable and answer 400: they would act unattended on a pull
@@ -33931,7 +33936,7 @@ func (c *ClientWithResponses) PostPullRequestRenovateRebaseWithResponse(ctx cont
 // nothing else in the body changes), which takes back the rebase
 // that ticking it asked for. Renovate looks at the box on its next
 // run, so a rebase it has already started is not stopped. The
-// pull request offers it as a `cancel_renovate_rebase` entry in
+// pull request offers it as a `cancel_bot_rebase` entry in
 // `allowedActions`, which it does while the box is ticked. A request
 // made with the rebase label has no checkbox, so it has no cancel.
 //
@@ -33957,7 +33962,7 @@ func (c *ClientWithResponses) CancelPullRequestRenovateRebaseWithBodyWithRespons
 // nothing else in the body changes), which takes back the rebase
 // that ticking it asked for. Renovate looks at the box on its next
 // run, so a rebase it has already started is not stopped. The
-// pull request offers it as a `cancel_renovate_rebase` entry in
+// pull request offers it as a `cancel_bot_rebase` entry in
 // `allowedActions`, which it does while the box is ticked. A request
 // made with the rebase label has no checkbox, so it has no cancel.
 //
@@ -34306,8 +34311,8 @@ func (c *ClientWithResponses) ListQueuedActionsWithResponse(ctx context.Context,
 // survives a page reload and a server restart.
 //
 // Only safe, idempotent actions can be queued: `update_branch` and a
-// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
-// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+// bot's rebase (`bot_rebase`; the older `dependabot_rebase` and
+// `renovate_rebase` are still accepted). `bot_rebase` on a pull request no
 // bot opened answers 409 `not_mergeable`, and on a bot the forge
 // doesn't run 409 `unsupported`. Merge and Close are not
 // queueable and answer 400: they would act unattended on a pull
@@ -34344,8 +34349,8 @@ func (c *ClientWithResponses) QueueActionWithBodyWithResponse(ctx context.Contex
 // survives a page reload and a server restart.
 //
 // Only safe, idempotent actions can be queued: `update_branch` and a
-// bot's rebase (`bot_rebase`, or the `dependabot_rebase` and
-// `renovate_rebase` it stands for). `bot_rebase` on a pull request no
+// bot's rebase (`bot_rebase`; the older `dependabot_rebase` and
+// `renovate_rebase` are still accepted). `bot_rebase` on a pull request no
 // bot opened answers 409 `not_mergeable`, and on a bot the forge
 // doesn't run 409 `unsupported`. Merge and Close are not
 // queueable and answer 400: they would act unattended on a pull
