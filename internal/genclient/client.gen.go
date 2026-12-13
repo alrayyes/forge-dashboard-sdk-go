@@ -3261,32 +3261,35 @@ type ConnectionSignInRequest struct {
 // and `includeHidden` ask for. Always present, with zeros when there is
 // nothing. Main branches aren't counted: a client counts the rows.
 type CountsByKind struct {
-	// Dependency The numbers for one group of pull requests. `running`, `failed`,
+	// Dependency The numbers for one group of pull requests. `running`, `queued`,
+	// `failed`,
 	// `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
 	// each pull request is in exactly one of them, so they add up to it.
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All nine are always present.
+	// counted nowhere. All ten are always present.
 	Dependency NavPullRequestCount `json:"dependency"`
 	Issues     NavIssueCount       `json:"issues"`
 
-	// Regular The numbers for one group of pull requests. `running`, `failed`,
+	// Regular The numbers for one group of pull requests. `running`, `queued`,
+	// `failed`,
 	// `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
 	// each pull request is in exactly one of them, so they add up to it.
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All nine are always present.
+	// counted nowhere. All ten are always present.
 	Regular NavPullRequestCount `json:"regular"`
 
-	// Release The numbers for one group of pull requests. `running`, `failed`,
+	// Release The numbers for one group of pull requests. `running`, `queued`,
+	// `failed`,
 	// `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
 	// each pull request is in exactly one of them, so they add up to it.
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All nine are always present.
+	// counted nowhere. All ten are always present.
 	Release NavPullRequestCount `json:"release"`
 }
 
@@ -5350,32 +5353,35 @@ type MilestoneIssuesMilestoneState string
 // carries `running`, `passed` and `cancelled`. The Branches badge isn't here: a
 // client counts the rows of `mainBranchPage`.
 type NavCounts struct {
-	// Bots The numbers for one group of pull requests. `running`, `failed`,
+	// Bots The numbers for one group of pull requests. `running`, `queued`,
+	// `failed`,
 	// `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
 	// each pull request is in exactly one of them, so they add up to it.
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All nine are always present.
+	// counted nowhere. All ten are always present.
 	Bots   NavPullRequestCount `json:"bots"`
 	Issues NavIssueCount       `json:"issues"`
 
-	// PullRequests The numbers for one group of pull requests. `running`, `failed`,
+	// PullRequests The numbers for one group of pull requests. `running`, `queued`,
+	// `failed`,
 	// `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
 	// each pull request is in exactly one of them, so they add up to it.
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All nine are always present.
+	// counted nowhere. All ten are always present.
 	PullRequests NavPullRequestCount `json:"pullRequests"`
 
-	// Releases The numbers for one group of pull requests. `running`, `failed`,
+	// Releases The numbers for one group of pull requests. `running`, `queued`,
+	// `failed`,
 	// `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
 	// each pull request is in exactly one of them, so they add up to it.
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All nine are always present.
+	// counted nowhere. All ten are always present.
 	Releases NavPullRequestCount `json:"releases"`
 }
 
@@ -5387,13 +5393,14 @@ type NavIssueCount struct {
 	Total int `json:"total"`
 }
 
-// NavPullRequestCount The numbers for one group of pull requests. `running`, `failed`,
+// NavPullRequestCount The numbers for one group of pull requests. `running`, `queued`,
+// `failed`,
 // `passed`, `cancelled`, `noChecks` and `awaitingApproval` split `total`:
 // each pull request is in exactly one of them, so they add up to it.
 // `behindBase` and `inConflict` are not parts of `total`. They are facts
 // about the same pull requests, so a client can mark the group that holds
 // one. A draft, a hidden pull request and an empty one (behind only) are
-// counted nowhere. All nine are always present.
+// counted nowhere. All ten are always present.
 type NavPullRequestCount struct {
 	// AwaitingApproval How many of them failed only because workflow runs wait for
 	// someone to approve them (`awaitingWorkflowApproval`). Nothing
@@ -5430,7 +5437,12 @@ type NavPullRequestCount struct {
 	// Passed How many of them have CI that succeeded.
 	Passed int `json:"passed"`
 
-	// Running How many of them have CI that is still pending.
+	// Queued How many of them have pending CI whose checks all wait for a
+	// runner (`queuedOnly`).
+	Queued int `json:"queued"`
+
+	// Running How many of them have CI that is still pending, leaving out the
+	// ones counted in `queued`.
 	Running int `json:"running"`
 
 	// Total How many pull requests are in the group.
