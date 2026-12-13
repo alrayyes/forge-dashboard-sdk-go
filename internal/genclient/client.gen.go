@@ -1464,10 +1464,12 @@ func (e ServerEventSeverity) Valid() bool {
 // Defines values for ServerEventType.
 const (
 	ServerEventTypeAutomation ServerEventType = "automation"
+	ServerEventTypeDegraded   ServerEventType = "degraded"
 	ServerEventTypeForgeCall  ServerEventType = "forge_call"
 	ServerEventTypeMcpCall    ServerEventType = "mcp_call"
 	ServerEventTypeRequest    ServerEventType = "request"
 	ServerEventTypeStream     ServerEventType = "stream"
+	ServerEventTypeSystem     ServerEventType = "system"
 	ServerEventTypeWebhook    ServerEventType = "webhook"
 )
 
@@ -1476,6 +1478,8 @@ func (e ServerEventType) Valid() bool {
 	switch e {
 	case ServerEventTypeAutomation:
 		return true
+	case ServerEventTypeDegraded:
+		return true
 	case ServerEventTypeForgeCall:
 		return true
 	case ServerEventTypeMcpCall:
@@ -1483,6 +1487,8 @@ func (e ServerEventType) Valid() bool {
 	case ServerEventTypeRequest:
 		return true
 	case ServerEventTypeStream:
+		return true
+	case ServerEventTypeSystem:
 		return true
 	case ServerEventTypeWebhook:
 		return true
@@ -1827,10 +1833,12 @@ func (e GetMilestoneIssuesParamsState) Valid() bool {
 // Defines values for ListServerEventsParamsType.
 const (
 	ListServerEventsParamsTypeAutomation ListServerEventsParamsType = "automation"
+	ListServerEventsParamsTypeDegraded   ListServerEventsParamsType = "degraded"
 	ListServerEventsParamsTypeForgeCall  ListServerEventsParamsType = "forge_call"
 	ListServerEventsParamsTypeMcpCall    ListServerEventsParamsType = "mcp_call"
 	ListServerEventsParamsTypeRequest    ListServerEventsParamsType = "request"
 	ListServerEventsParamsTypeStream     ListServerEventsParamsType = "stream"
+	ListServerEventsParamsTypeSystem     ListServerEventsParamsType = "system"
 	ListServerEventsParamsTypeWebhook    ListServerEventsParamsType = "webhook"
 )
 
@@ -1839,6 +1847,8 @@ func (e ListServerEventsParamsType) Valid() bool {
 	switch e {
 	case ListServerEventsParamsTypeAutomation:
 		return true
+	case ListServerEventsParamsTypeDegraded:
+		return true
 	case ListServerEventsParamsTypeForgeCall:
 		return true
 	case ListServerEventsParamsTypeMcpCall:
@@ -1846,6 +1856,8 @@ func (e ListServerEventsParamsType) Valid() bool {
 	case ListServerEventsParamsTypeRequest:
 		return true
 	case ListServerEventsParamsTypeStream:
+		return true
+	case ListServerEventsParamsTypeSystem:
 		return true
 	case ListServerEventsParamsTypeWebhook:
 		return true
@@ -6770,7 +6782,7 @@ type ServerEvent struct {
 	Severity   ServerEventSeverity `json:"severity"`
 	Status     *int                `json:"status,omitempty"`
 
-	// Subject What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, `hook` for a webhook the server couldn't check or maintain, or, for an automation event, `auto_merge`, `queued_action` or `merge_stack`.
+	// Subject What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, `hook` for a webhook the server couldn't check or maintain, `server` for a start or stop, the part of a dashboard answer that was left out, or, for an automation event, `auto_merge`, `queued_action` or `merge_stack`.
 	Subject *string         `json:"subject,omitempty"`
 	Type    ServerEventType `json:"type"`
 }
@@ -11047,6 +11059,22 @@ type ClientInterface interface {
 	// `nextBefore` as `before` for the page before it. Events are kept for a
 	// limited time and number, so `cut` is true when the answer is not all
 	// of what was asked for, and `earliest` is the oldest event still kept.
+	//
+	// A `system` event has `server` as its `subject`, and `attrs.version` is
+	// the build. Its `code` is `starting`, then `stopped` or `failed` when the
+	// server's run ends, with how long it ran as `durationMs`. A process that
+	// is killed records no end, so two `starting` events in a row mean that.
+	//
+	// A `degraded` event is a part of a dashboard answer the server went
+	// without, and the answer itself still succeeded. Its `subject` is
+	// `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
+	// `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
+	// `auto_merge_intents`, `hidden_pull_requests`, `issue_settings` or
+	// `ignored_title_patterns`, and its `code` is `failed`, `timeout` or
+	// `invalid` (a saved pattern that no longer compiles). The error's own
+	// text is left out. Each `subject` and `code` is recorded once every five
+	// minutes at most, and the next one says how many it left out in
+	// `attrs.suppressed`.
 	//
 	// A `webhook` event with `delivery` as its `subject` is one delivery a
 	// forge sent, and its `code` says what became of it: `accepted`,
@@ -15662,6 +15690,22 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // `nextBefore` as `before` for the page before it. Events are kept for a
 // limited time and number, so `cut` is true when the answer is not all
 // of what was asked for, and `earliest` is the oldest event still kept.
+//
+// A `system` event has `server` as its `subject`, and `attrs.version` is
+// the build. Its `code` is `starting`, then `stopped` or `failed` when the
+// server's run ends, with how long it ran as `durationMs`. A process that
+// is killed records no end, so two `starting` events in a row mean that.
+//
+// A `degraded` event is a part of a dashboard answer the server went
+// without, and the answer itself still succeeded. Its `subject` is
+// `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
+// `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
+// `auto_merge_intents`, `hidden_pull_requests`, `issue_settings` or
+// `ignored_title_patterns`, and its `code` is `failed`, `timeout` or
+// `invalid` (a saved pattern that no longer compiles). The error's own
+// text is left out. Each `subject` and `code` is recorded once every five
+// minutes at most, and the next one says how many it left out in
+// `attrs.suppressed`.
 //
 // A `webhook` event with `delivery` as its `subject` is one delivery a
 // forge sent, and its `code` says what became of it: `accepted`,
@@ -23973,6 +24017,22 @@ type ClientWithResponsesInterface interface {
 	// `nextBefore` as `before` for the page before it. Events are kept for a
 	// limited time and number, so `cut` is true when the answer is not all
 	// of what was asked for, and `earliest` is the oldest event still kept.
+	//
+	// A `system` event has `server` as its `subject`, and `attrs.version` is
+	// the build. Its `code` is `starting`, then `stopped` or `failed` when the
+	// server's run ends, with how long it ran as `durationMs`. A process that
+	// is killed records no end, so two `starting` events in a row mean that.
+	//
+	// A `degraded` event is a part of a dashboard answer the server went
+	// without, and the answer itself still succeeded. Its `subject` is
+	// `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
+	// `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
+	// `auto_merge_intents`, `hidden_pull_requests`, `issue_settings` or
+	// `ignored_title_patterns`, and its `code` is `failed`, `timeout` or
+	// `invalid` (a saved pattern that no longer compiles). The error's own
+	// text is left out. Each `subject` and `code` is recorded once every five
+	// minutes at most, and the next one says how many it left out in
+	// `attrs.suppressed`.
 	//
 	// A `webhook` event with `delivery` as its `subject` is one delivery a
 	// forge sent, and its `code` says what became of it: `accepted`,
@@ -34427,6 +34487,22 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // `nextBefore` as `before` for the page before it. Events are kept for a
 // limited time and number, so `cut` is true when the answer is not all
 // of what was asked for, and `earliest` is the oldest event still kept.
+//
+// A `system` event has `server` as its `subject`, and `attrs.version` is
+// the build. Its `code` is `starting`, then `stopped` or `failed` when the
+// server's run ends, with how long it ran as `durationMs`. A process that
+// is killed records no end, so two `starting` events in a row mean that.
+//
+// A `degraded` event is a part of a dashboard answer the server went
+// without, and the answer itself still succeeded. Its `subject` is
+// `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
+// `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
+// `auto_merge_intents`, `hidden_pull_requests`, `issue_settings` or
+// `ignored_title_patterns`, and its `code` is `failed`, `timeout` or
+// `invalid` (a saved pattern that no longer compiles). The error's own
+// text is left out. Each `subject` and `code` is recorded once every five
+// minutes at most, and the next one says how many it left out in
+// `attrs.suppressed`.
 //
 // A `webhook` event with `delivery` as its `subject` is one delivery a
 // forge sent, and its `code` says what became of it: `accepted`,
