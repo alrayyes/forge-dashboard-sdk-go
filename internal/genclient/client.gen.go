@@ -4792,11 +4792,17 @@ type MainBranchCommit struct {
 	// CommittedAt When the commit was made, or null when the forge didn't say.
 	CommittedAt *time.Time `json:"committedAt"`
 
+	// FullSha The whole commit id. Absent when unknown.
+	FullSha *string `json:"fullSha,omitempty"`
+
 	// Sha The commit id, shortened to seven characters.
 	Sha string `json:"sha"`
 
 	// Subject The first line of the commit message.
 	Subject string `json:"subject"`
+
+	// Url The commit's page on its forge. Absent when unknown.
+	Url *string `json:"url,omitempty"`
 }
 
 // MainBranchRelease A repository's latest published release.
