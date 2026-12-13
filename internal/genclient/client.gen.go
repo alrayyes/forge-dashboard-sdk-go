@@ -1463,14 +1463,15 @@ func (e ServerEventSeverity) Valid() bool {
 
 // Defines values for ServerEventType.
 const (
-	ServerEventTypeAutomation ServerEventType = "automation"
-	ServerEventTypeDegraded   ServerEventType = "degraded"
-	ServerEventTypeForgeCall  ServerEventType = "forge_call"
-	ServerEventTypeMcpCall    ServerEventType = "mcp_call"
-	ServerEventTypeRequest    ServerEventType = "request"
-	ServerEventTypeStream     ServerEventType = "stream"
-	ServerEventTypeSystem     ServerEventType = "system"
-	ServerEventTypeWebhook    ServerEventType = "webhook"
+	ServerEventTypeAutomation     ServerEventType = "automation"
+	ServerEventTypeDegraded       ServerEventType = "degraded"
+	ServerEventTypeForgeCall      ServerEventType = "forge_call"
+	ServerEventTypeMcpCall        ServerEventType = "mcp_call"
+	ServerEventTypeRequest        ServerEventType = "request"
+	ServerEventTypeScheduledMerge ServerEventType = "scheduled_merge"
+	ServerEventTypeStream         ServerEventType = "stream"
+	ServerEventTypeSystem         ServerEventType = "system"
+	ServerEventTypeWebhook        ServerEventType = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the ServerEventType enum.
@@ -1485,6 +1486,8 @@ func (e ServerEventType) Valid() bool {
 	case ServerEventTypeMcpCall:
 		return true
 	case ServerEventTypeRequest:
+		return true
+	case ServerEventTypeScheduledMerge:
 		return true
 	case ServerEventTypeStream:
 		return true
@@ -1832,14 +1835,15 @@ func (e GetMilestoneIssuesParamsState) Valid() bool {
 
 // Defines values for ListServerEventsParamsType.
 const (
-	ListServerEventsParamsTypeAutomation ListServerEventsParamsType = "automation"
-	ListServerEventsParamsTypeDegraded   ListServerEventsParamsType = "degraded"
-	ListServerEventsParamsTypeForgeCall  ListServerEventsParamsType = "forge_call"
-	ListServerEventsParamsTypeMcpCall    ListServerEventsParamsType = "mcp_call"
-	ListServerEventsParamsTypeRequest    ListServerEventsParamsType = "request"
-	ListServerEventsParamsTypeStream     ListServerEventsParamsType = "stream"
-	ListServerEventsParamsTypeSystem     ListServerEventsParamsType = "system"
-	ListServerEventsParamsTypeWebhook    ListServerEventsParamsType = "webhook"
+	ListServerEventsParamsTypeAutomation     ListServerEventsParamsType = "automation"
+	ListServerEventsParamsTypeDegraded       ListServerEventsParamsType = "degraded"
+	ListServerEventsParamsTypeForgeCall      ListServerEventsParamsType = "forge_call"
+	ListServerEventsParamsTypeMcpCall        ListServerEventsParamsType = "mcp_call"
+	ListServerEventsParamsTypeRequest        ListServerEventsParamsType = "request"
+	ListServerEventsParamsTypeScheduledMerge ListServerEventsParamsType = "scheduled_merge"
+	ListServerEventsParamsTypeStream         ListServerEventsParamsType = "stream"
+	ListServerEventsParamsTypeSystem         ListServerEventsParamsType = "system"
+	ListServerEventsParamsTypeWebhook        ListServerEventsParamsType = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the ListServerEventsParamsType enum.
@@ -1854,6 +1858,8 @@ func (e ListServerEventsParamsType) Valid() bool {
 	case ListServerEventsParamsTypeMcpCall:
 		return true
 	case ListServerEventsParamsTypeRequest:
+		return true
+	case ListServerEventsParamsTypeScheduledMerge:
 		return true
 	case ListServerEventsParamsTypeStream:
 		return true
@@ -2394,6 +2400,12 @@ type AutoMergeStatus struct {
 	// `checks_failing`, `conflict`, `stacked`, `permission`,
 	// `rate_limited`, `not_mergeable`, `behind`). Omitted when the pull request
 	// is simply waiting for the next refresh to merge it.
+	// One code is this field's own, never a refusal:
+	// `forge_has_not_merged`, with state `stopped`, is a merge the forge
+	// holds (`autoMergeHeldBy: forge`) whose checks passed five minutes
+	// ago or more and that still hasn't happened. `message` says why when
+	// the server knows. Merge stays in `allowedActions` whenever the
+	// forge would take it.
 	Code *string `json:"code,omitempty"`
 
 	// Message Plain words, safe to show a person. A sentence that would name the
@@ -5833,6 +5845,10 @@ type PullRequest struct {
 	// this service being unable to determine it.
 	MergeStatus MergeStatus `json:"mergeStatus"`
 
+	// Milestone The milestone a pull request is in: enough to name it on the row and
+	// open its dialog. Left out for a pull request in none.
+	Milestone *PullRequestMilestone `json:"milestone,omitempty"`
+
 	// NavBehind True when this pull request is in its page's `behindBase` nav
 	// count: behind its base branch with something left to merge, CI not
 	// failing, not a draft, not hidden. Always present.
@@ -6218,6 +6234,13 @@ type PullRequestMergeResult struct {
 	// BranchDeletion What happened to the source branch. A fact for the client to word,
 	// never a reason to treat the merge as failed.
 	BranchDeletion BranchDeletion `json:"branchDeletion"`
+}
+
+// PullRequestMilestone The milestone a pull request is in: enough to name it on the row and
+// open its dialog. Left out for a pull request in none.
+type PullRequestMilestone struct {
+	Number int    `json:"number"`
+	Title  string `json:"title"`
 }
 
 // PullRequestStatus Why a pull request is waiting on something or can't be merged, in one
@@ -6782,7 +6805,7 @@ type ServerEvent struct {
 	Severity   ServerEventSeverity `json:"severity"`
 	Status     *int                `json:"status,omitempty"`
 
-	// Subject What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, `hook` for a webhook the server couldn't check or maintain, `server` for a start or stop, the part of a dashboard answer that was left out, or, for an automation event, `auto_merge`, `queued_action` or `merge_stack`.
+	// Subject What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, `hook` for a webhook the server couldn't check or maintain, `server` for a start or stop, the part of a dashboard answer that was left out, or, for an automation event, `auto_merge`, `queued_action` or `merge_stack`. A `scheduled_merge` event is about `scheduled_merge`: its `code` is `scheduled`, `pushed`, `cancelled`, `merged`, `left` (no longer open) or `not_merged`, a `warn` recorded once per head when checks passed and the forge still hasn't merged after a few minutes. A merge that only a refresh saw is recorded `left`, since the list of open pull requests doesn't say how one ended. `attrs` name the forge, repo, number, head, mergeStatus and ci.
 	Subject *string         `json:"subject,omitempty"`
 	Type    ServerEventType `json:"type"`
 }
