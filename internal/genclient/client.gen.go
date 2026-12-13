@@ -8961,6 +8961,14 @@ type ClientInterface interface {
 	// (`PATCH /app/hook/config`). If that fails the app stays saved and
 	// in effect, and the redirect adds `webhook=not_set`.
 	//
+	// When the new app removed a linked sign-in of another app and GitHub
+	// didn't confirm revoking its grant, a `settings` attempt's redirect
+	// adds `revoke=not_confirmed` (GitHub refused or couldn't be reached) or
+	// `revoke=not_tried` (no app was in use to revoke it as), so the owner
+	// can revoke it by hand. It comes with `webhook=not_set` or
+	// `error=apply_failed` when those apply too, and is left out when GitHub
+	// confirmed or no sign-in was linked.
+	//
 	// Where the browser goes was fixed when the attempt started
 	// (`returnTo`); nothing in this request can change it. A `setup` attempt
 	// goes to `/setup`, a `settings` one to `/settings.html#connections`.
@@ -12810,6 +12818,14 @@ func (c *Client) SaveGitHubApp(ctx context.Context, body SaveGitHubAppJSONReques
 // sets the webhook's address, secret and `content_type: json` on GitHub
 // (`PATCH /app/hook/config`). If that fails the app stays saved and
 // in effect, and the redirect adds `webhook=not_set`.
+//
+// When the new app removed a linked sign-in of another app and GitHub
+// didn't confirm revoking its grant, a `settings` attempt's redirect
+// adds `revoke=not_confirmed` (GitHub refused or couldn't be reached) or
+// `revoke=not_tried` (no app was in use to revoke it as), so the owner
+// can revoke it by hand. It comes with `webhook=not_set` or
+// `error=apply_failed` when those apply too, and is left out when GitHub
+// confirmed or no sign-in was linked.
 //
 // Where the browser goes was fixed when the attempt started
 // (`returnTo`); nothing in this request can change it. A `setup` attempt
@@ -21984,6 +22000,14 @@ type ClientWithResponsesInterface interface {
 	// sets the webhook's address, secret and `content_type: json` on GitHub
 	// (`PATCH /app/hook/config`). If that fails the app stays saved and
 	// in effect, and the redirect adds `webhook=not_set`.
+	//
+	// When the new app removed a linked sign-in of another app and GitHub
+	// didn't confirm revoking its grant, a `settings` attempt's redirect
+	// adds `revoke=not_confirmed` (GitHub refused or couldn't be reached) or
+	// `revoke=not_tried` (no app was in use to revoke it as), so the owner
+	// can revoke it by hand. It comes with `webhook=not_set` or
+	// `error=apply_failed` when those apply too, and is left out when GitHub
+	// confirmed or no sign-in was linked.
 	//
 	// Where the browser goes was fixed when the attempt started
 	// (`returnTo`); nothing in this request can change it. A `setup` attempt
@@ -32001,6 +32025,14 @@ func (c *ClientWithResponses) SaveGitHubAppWithResponse(ctx context.Context, bod
 // sets the webhook's address, secret and `content_type: json` on GitHub
 // (`PATCH /app/hook/config`). If that fails the app stays saved and
 // in effect, and the redirect adds `webhook=not_set`.
+//
+// When the new app removed a linked sign-in of another app and GitHub
+// didn't confirm revoking its grant, a `settings` attempt's redirect
+// adds `revoke=not_confirmed` (GitHub refused or couldn't be reached) or
+// `revoke=not_tried` (no app was in use to revoke it as), so the owner
+// can revoke it by hand. It comes with `webhook=not_set` or
+// `error=apply_failed` when those apply too, and is left out when GitHub
+// confirmed or no sign-in was linked.
 //
 // Where the browser goes was fixed when the attempt started
 // (`returnTo`); nothing in this request can change it. A `setup` attempt
