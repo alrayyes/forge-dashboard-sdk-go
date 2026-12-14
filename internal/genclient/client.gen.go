@@ -10408,8 +10408,12 @@ type ClientInterface interface {
 	// A repeat call replaces the earlier choice (hide until restored, then
 	// hide for 7 days, ends with the 7 days). The server forgets the record
 	// once the pull request is no longer open, so the list never grows
-	// without end. The pull request need not be on the board yet: hiding
-	// one the user can't see is still a 204.
+	// without end. A Dependabot or Renovate pull request (`kind`
+	// `dependency`) can't be hidden: the request is a 409, and a hide kept
+	// from before is ignored, so the pull request is listed and not counted
+	// in `hiddenPullRequests`. The pull request need not be on the board yet: hiding
+	// one the server doesn't hold is still a 204, and the record is deleted
+	// on the next refresh if it turns out to be a dependency pull request.
 	//
 	// A hidden pull request is left out of the periodic refresh's reads of
 	// reviews and checks (Forgejo), so its row is as of the last webhook or
@@ -10433,8 +10437,12 @@ type ClientInterface interface {
 	// A repeat call replaces the earlier choice (hide until restored, then
 	// hide for 7 days, ends with the 7 days). The server forgets the record
 	// once the pull request is no longer open, so the list never grows
-	// without end. The pull request need not be on the board yet: hiding
-	// one the user can't see is still a 204.
+	// without end. A Dependabot or Renovate pull request (`kind`
+	// `dependency`) can't be hidden: the request is a 409, and a hide kept
+	// from before is ignored, so the pull request is listed and not counted
+	// in `hiddenPullRequests`. The pull request need not be on the board yet: hiding
+	// one the server doesn't hold is still a 204, and the record is deleted
+	// on the next refresh if it turns out to be a dependency pull request.
 	//
 	// A hidden pull request is left out of the periodic refresh's reads of
 	// reviews and checks (Forgejo), so its row is as of the last webhook or
@@ -14596,8 +14604,12 @@ func (c *Client) GetPullRequestDetails(ctx context.Context, params *GetPullReque
 // A repeat call replaces the earlier choice (hide until restored, then
 // hide for 7 days, ends with the 7 days). The server forgets the record
 // once the pull request is no longer open, so the list never grows
-// without end. The pull request need not be on the board yet: hiding
-// one the user can't see is still a 204.
+// without end. A Dependabot or Renovate pull request (`kind`
+// `dependency`) can't be hidden: the request is a 409, and a hide kept
+// from before is ignored, so the pull request is listed and not counted
+// in `hiddenPullRequests`. The pull request need not be on the board yet: hiding
+// one the server doesn't hold is still a 204, and the record is deleted
+// on the next refresh if it turns out to be a dependency pull request.
 //
 // A hidden pull request is left out of the periodic refresh's reads of
 // reviews and checks (Forgejo), so its row is as of the last webhook or
@@ -14631,8 +14643,12 @@ func (c *Client) HidePullRequestWithBody(ctx context.Context, contentType string
 // A repeat call replaces the earlier choice (hide until restored, then
 // hide for 7 days, ends with the 7 days). The server forgets the record
 // once the pull request is no longer open, so the list never grows
-// without end. The pull request need not be on the board yet: hiding
-// one the user can't see is still a 204.
+// without end. A Dependabot or Renovate pull request (`kind`
+// `dependency`) can't be hidden: the request is a 409, and a hide kept
+// from before is ignored, so the pull request is listed and not counted
+// in `hiddenPullRequests`. The pull request need not be on the board yet: hiding
+// one the server doesn't hold is still a 204, and the record is deleted
+// on the next refresh if it turns out to be a dependency pull request.
 //
 // A hidden pull request is left out of the periodic refresh's reads of
 // reviews and checks (Forgejo), so its row is as of the last webhook or
@@ -23054,8 +23070,12 @@ type ClientWithResponsesInterface interface {
 	// A repeat call replaces the earlier choice (hide until restored, then
 	// hide for 7 days, ends with the 7 days). The server forgets the record
 	// once the pull request is no longer open, so the list never grows
-	// without end. The pull request need not be on the board yet: hiding
-	// one the user can't see is still a 204.
+	// without end. A Dependabot or Renovate pull request (`kind`
+	// `dependency`) can't be hidden: the request is a 409, and a hide kept
+	// from before is ignored, so the pull request is listed and not counted
+	// in `hiddenPullRequests`. The pull request need not be on the board yet: hiding
+	// one the server doesn't hold is still a 204, and the record is deleted
+	// on the next refresh if it turns out to be a dependency pull request.
 	//
 	// A hidden pull request is left out of the periodic refresh's reads of
 	// reviews and checks (Forgejo), so its row is as of the last webhook or
@@ -23079,8 +23099,12 @@ type ClientWithResponsesInterface interface {
 	// A repeat call replaces the earlier choice (hide until restored, then
 	// hide for 7 days, ends with the 7 days). The server forgets the record
 	// once the pull request is no longer open, so the list never grows
-	// without end. The pull request need not be on the board yet: hiding
-	// one the user can't see is still a 204.
+	// without end. A Dependabot or Renovate pull request (`kind`
+	// `dependency`) can't be hidden: the request is a 409, and a hide kept
+	// from before is ignored, so the pull request is listed and not counted
+	// in `hiddenPullRequests`. The pull request need not be on the board yet: hiding
+	// one the server doesn't hold is still a 204, and the record is deleted
+	// on the next refresh if it turns out to be a dependency pull request.
 	//
 	// A hidden pull request is left out of the periodic refresh's reads of
 	// reviews and checks (Forgejo), so its row is as of the last webhook or
@@ -27913,6 +27937,8 @@ type HidePullRequestResponse struct {
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *Error
 }
@@ -27925,6 +27951,11 @@ func (r HidePullRequestResponse) GetJSON400() *Error {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r HidePullRequestResponse) GetJSON401() *Error {
 	return r.JSON401
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r HidePullRequestResponse) GetJSON409() *Error {
+	return r.JSON409
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -32959,8 +32990,12 @@ func (c *ClientWithResponses) GetPullRequestDetailsWithResponse(ctx context.Cont
 // A repeat call replaces the earlier choice (hide until restored, then
 // hide for 7 days, ends with the 7 days). The server forgets the record
 // once the pull request is no longer open, so the list never grows
-// without end. The pull request need not be on the board yet: hiding
-// one the user can't see is still a 204.
+// without end. A Dependabot or Renovate pull request (`kind`
+// `dependency`) can't be hidden: the request is a 409, and a hide kept
+// from before is ignored, so the pull request is listed and not counted
+// in `hiddenPullRequests`. The pull request need not be on the board yet: hiding
+// one the server doesn't hold is still a 204, and the record is deleted
+// on the next refresh if it turns out to be a dependency pull request.
 //
 // A hidden pull request is left out of the periodic refresh's reads of
 // reviews and checks (Forgejo), so its row is as of the last webhook or
@@ -32990,8 +33025,12 @@ func (c *ClientWithResponses) HidePullRequestWithBodyWithResponse(ctx context.Co
 // A repeat call replaces the earlier choice (hide until restored, then
 // hide for 7 days, ends with the 7 days). The server forgets the record
 // once the pull request is no longer open, so the list never grows
-// without end. The pull request need not be on the board yet: hiding
-// one the user can't see is still a 204.
+// without end. A Dependabot or Renovate pull request (`kind`
+// `dependency`) can't be hidden: the request is a 409, and a hide kept
+// from before is ignored, so the pull request is listed and not counted
+// in `hiddenPullRequests`. The pull request need not be on the board yet: hiding
+// one the server doesn't hold is still a 204, and the record is deleted
+// on the next refresh if it turns out to be a dependency pull request.
 //
 // A hidden pull request is left out of the periodic refresh's reads of
 // reviews and checks (Forgejo), so its row is as of the last webhook or
@@ -37563,6 +37602,13 @@ func ParseHidePullRequestResponse(rsp *http.Response) (*HidePullRequestResponse,
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest Error
