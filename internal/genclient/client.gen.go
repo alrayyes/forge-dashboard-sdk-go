@@ -3207,8 +3207,8 @@ type ClosingIssue struct {
 	PageUrl string `json:"pageUrl"`
 
 	// Relation How a pull request relates to an issue: `closes` (it will close the
-	// issue on merge), `refs` (it says Refs, Ref, Related to or See, so it
-	// works on an issue that stays open) or `mentions` (the issue is named
+	// issue on merge), `refs` (it says Refs, Ref, Related to, See or Part of,
+	// so it works on an issue that stays open) or `mentions` (the issue is named
 	// in passing). A pull request holds an issue under one relation, closes
 	// first.
 	Relation IssueRelation `json:"relation"`
@@ -4195,7 +4195,7 @@ type Issue struct {
 	Number    int        `json:"number"`
 
 	// ReferencedByPullRequests The open pull requests that reference the issue without closing it
-	// (`Refs #5`, `Related to #5`, `See #5`), the other side of a pull
+	// (`Refs #5`, `Related to #5`, `See #5`, `Part of #5`), the other side of a pull
 	// request's `refsIssues`, ordered by repository and number and with
 	// the same entry as `linkedPullRequests`. A pull request that closes
 	// the issue is only in `linkedPullRequests`. Always present, and
@@ -4384,8 +4384,8 @@ type IssuePullRequest struct {
 type IssuePullRequestState string
 
 // IssueRelation How a pull request relates to an issue: `closes` (it will close the
-// issue on merge), `refs` (it says Refs, Ref, Related to or See, so it
-// works on an issue that stays open) or `mentions` (the issue is named
+// issue on merge), `refs` (it says Refs, Ref, Related to, See or Part of,
+// so it works on an issue that stays open) or `mentions` (the issue is named
 // in passing). A pull request holds an issue under one relation, closes
 // first.
 type IssueRelation string
@@ -4418,12 +4418,12 @@ type ItemReference struct {
 
 	// Relation What the referring item does to the referred-to one. `closes`
 	// closes it when merged (a closing keyword). `refs` references it
-	// without closing it (`Refs`, `Related to`, `See`). `mentions` only
+	// without closing it (`Refs`, `Related to`, `See`, `Part of`). `mentions` only
 	// names it. An item holds one relation to the asked-for one, the
 	// strongest it has: `closes`, then `refs`, then `mentions`. The
 	// forge's timeline does not tell `refs` from `mentions`, so for an
 	// `incoming` entry the referring item's own description is read for
-	// a `Refs`, `Related to` or `See` on the asked-for item; a `closes`
+	// a `Refs`, `Related to`, `See` or `Part of` on the asked-for item; a `closes`
 	// the forge reports is kept.
 	Relation ItemReferenceRelation `json:"relation"`
 
@@ -4452,12 +4452,12 @@ type ItemReferenceKind string
 
 // ItemReferenceRelation What the referring item does to the referred-to one. `closes`
 // closes it when merged (a closing keyword). `refs` references it
-// without closing it (`Refs`, `Related to`, `See`). `mentions` only
+// without closing it (`Refs`, `Related to`, `See`, `Part of`). `mentions` only
 // names it. An item holds one relation to the asked-for one, the
 // strongest it has: `closes`, then `refs`, then `mentions`. The
 // forge's timeline does not tell `refs` from `mentions`, so for an
 // `incoming` entry the referring item's own description is read for
-// a `Refs`, `Related to` or `See` on the asked-for item; a `closes`
+// a `Refs`, `Related to`, `See` or `Part of` on the asked-for item; a `closes`
 // the forge reports is kept.
 type ItemReferenceRelation string
 
@@ -4967,8 +4967,8 @@ type MentionedIssue struct {
 	PageUrl string `json:"pageUrl"`
 
 	// Relation How a pull request relates to an issue: `closes` (it will close the
-	// issue on merge), `refs` (it says Refs, Ref, Related to or See, so it
-	// works on an issue that stays open) or `mentions` (the issue is named
+	// issue on merge), `refs` (it says Refs, Ref, Related to, See or Part of,
+	// so it works on an issue that stays open) or `mentions` (the issue is named
 	// in passing). A pull request holds an issue under one relation, closes
 	// first.
 	Relation IssueRelation `json:"relation"`
@@ -6031,8 +6031,8 @@ type PullRequest struct {
 	Rechecking *bool `json:"rechecking,omitempty"`
 
 	// RefsIssues The issues the title or description references with a keyword,
-	// work on a ticket that stays open: `Refs`, `Ref`, `Related to` or
-	// `See`, with an optional colon, then `#NUMBER` or
+	// work on a ticket that stays open: `Refs`, `Ref`, `Related to`,
+	// `See` or `Part of`, with an optional colon, then `#NUMBER` or
 	// `owner/repo#NUMBER` (several may follow one keyword, as in
 	// `Refs #3, #4 and #5`), at most 20, in order of first appearance and
 	// without repeats. Each entry has `relation` `refs`. A ticket the
