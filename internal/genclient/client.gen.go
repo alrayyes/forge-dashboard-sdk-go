@@ -6336,8 +6336,15 @@ type PullRequestMergeResult struct {
 // PullRequestMilestone The milestone a pull request is in: enough to name it on the row and
 // open its dialog. Left out for a pull request in none.
 type PullRequestMilestone struct {
-	Number int    `json:"number"`
-	Title  string `json:"title"`
+	// ClosedCount Closed issues in the milestone, pull requests left out. Absent
+	// while the count isn't known.
+	ClosedCount *int `json:"closedCount,omitempty"`
+	Number      int  `json:"number"`
+
+	// OpenCount Open issues in the milestone, pull requests left out, as on
+	// Milestone. Absent while the count isn't known.
+	OpenCount *int   `json:"openCount,omitempty"`
+	Title     string `json:"title"`
 }
 
 // PullRequestStatus Why a pull request is waiting on something or can't be merged, in one
