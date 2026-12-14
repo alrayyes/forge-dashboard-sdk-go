@@ -9365,9 +9365,10 @@ type ClientInterface interface {
 	// something only the next scheduled refresh picks up.
 	//
 	// The whole snapshot is the first message on every connection, so a
-	// client that connects or reconnects starts from the full board. After
-	// each snapshot, the stream sends what changed as named events, in the
-	// shape GET /api/v1/dashboard lists the same things in:
+	// client that connects or reconnects starts from the full board. It is
+	// the only default message: after it, the stream sends what changed as
+	// named events, in the shape GET /api/v1/dashboard lists the same
+	// things in. A refresh that changed no subject sends no event.
 	//
 	// - A `subject` event for each pull request, issue or main branch that
 	//   is new, changed, or no longer listed (`removed`). One event changes
@@ -9383,9 +9384,11 @@ type ClientInterface interface {
 	// from the previous snapshot. A client that reads slowly may miss whole
 	// snapshots, but never a change: the next events carry every difference.
 	// A snapshot older than one already sent on the connection is dropped, so
-	// a subject never goes back to an earlier state. The default message
-	// stays, so a client that listens only for it keeps working; it can stop
-	// doing so once a client follows the named events.
+	// a subject never goes back to an earlier state. Before this change the
+	// whole snapshot followed every change as a default message, so a client
+	// that listens only for default messages no longer sees updates after the
+	// first and must follow the named events. The poll below still reads the
+	// whole board.
 	//
 	// The frontend's own 30-second poll against GET /api/v1/dashboard
 	// keeps running unconditionally, connected or not — a browser or
@@ -13228,9 +13231,10 @@ func (c *Client) RefreshDashboard(ctx context.Context, params *RefreshDashboardP
 // something only the next scheduled refresh picks up.
 //
 // The whole snapshot is the first message on every connection, so a
-// client that connects or reconnects starts from the full board. After
-// each snapshot, the stream sends what changed as named events, in the
-// shape GET /api/v1/dashboard lists the same things in:
+// client that connects or reconnects starts from the full board. It is
+// the only default message: after it, the stream sends what changed as
+// named events, in the shape GET /api/v1/dashboard lists the same
+// things in. A refresh that changed no subject sends no event.
 //
 //   - A `subject` event for each pull request, issue or main branch that
 //     is new, changed, or no longer listed (`removed`). One event changes
@@ -13246,9 +13250,11 @@ func (c *Client) RefreshDashboard(ctx context.Context, params *RefreshDashboardP
 // from the previous snapshot. A client that reads slowly may miss whole
 // snapshots, but never a change: the next events carry every difference.
 // A snapshot older than one already sent on the connection is dropped, so
-// a subject never goes back to an earlier state. The default message
-// stays, so a client that listens only for it keeps working; it can stop
-// doing so once a client follows the named events.
+// a subject never goes back to an earlier state. Before this change the
+// whole snapshot followed every change as a default message, so a client
+// that listens only for default messages no longer sees updates after the
+// first and must follow the named events. The poll below still reads the
+// whole board.
 //
 // The frontend's own 30-second poll against GET /api/v1/dashboard
 // keeps running unconditionally, connected or not — a browser or
@@ -22043,9 +22049,10 @@ type ClientWithResponsesInterface interface {
 	// something only the next scheduled refresh picks up.
 	//
 	// The whole snapshot is the first message on every connection, so a
-	// client that connects or reconnects starts from the full board. After
-	// each snapshot, the stream sends what changed as named events, in the
-	// shape GET /api/v1/dashboard lists the same things in:
+	// client that connects or reconnects starts from the full board. It is
+	// the only default message: after it, the stream sends what changed as
+	// named events, in the shape GET /api/v1/dashboard lists the same
+	// things in. A refresh that changed no subject sends no event.
 	//
 	// - A `subject` event for each pull request, issue or main branch that
 	//   is new, changed, or no longer listed (`removed`). One event changes
@@ -22061,9 +22068,11 @@ type ClientWithResponsesInterface interface {
 	// from the previous snapshot. A client that reads slowly may miss whole
 	// snapshots, but never a change: the next events carry every difference.
 	// A snapshot older than one already sent on the connection is dropped, so
-	// a subject never goes back to an earlier state. The default message
-	// stays, so a client that listens only for it keeps working; it can stop
-	// doing so once a client follows the named events.
+	// a subject never goes back to an earlier state. Before this change the
+	// whole snapshot followed every change as a default message, so a client
+	// that listens only for default messages no longer sees updates after the
+	// first and must follow the named events. The poll below still reads the
+	// whole board.
 	//
 	// The frontend's own 30-second poll against GET /api/v1/dashboard
 	// keeps running unconditionally, connected or not — a browser or
@@ -31770,9 +31779,10 @@ func (c *ClientWithResponses) RefreshDashboardWithResponse(ctx context.Context, 
 // something only the next scheduled refresh picks up.
 //
 // The whole snapshot is the first message on every connection, so a
-// client that connects or reconnects starts from the full board. After
-// each snapshot, the stream sends what changed as named events, in the
-// shape GET /api/v1/dashboard lists the same things in:
+// client that connects or reconnects starts from the full board. It is
+// the only default message: after it, the stream sends what changed as
+// named events, in the shape GET /api/v1/dashboard lists the same
+// things in. A refresh that changed no subject sends no event.
 //
 //   - A `subject` event for each pull request, issue or main branch that
 //     is new, changed, or no longer listed (`removed`). One event changes
@@ -31788,9 +31798,11 @@ func (c *ClientWithResponses) RefreshDashboardWithResponse(ctx context.Context, 
 // from the previous snapshot. A client that reads slowly may miss whole
 // snapshots, but never a change: the next events carry every difference.
 // A snapshot older than one already sent on the connection is dropped, so
-// a subject never goes back to an earlier state. The default message
-// stays, so a client that listens only for it keeps working; it can stop
-// doing so once a client follows the named events.
+// a subject never goes back to an earlier state. Before this change the
+// whole snapshot followed every change as a default message, so a client
+// that listens only for default messages no longer sees updates after the
+// first and must follow the named events. The poll below still reads the
+// whole board.
 //
 // The frontend's own 30-second poll against GET /api/v1/dashboard
 // keeps running unconditionally, connected or not — a browser or
