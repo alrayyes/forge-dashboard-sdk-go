@@ -9225,13 +9225,17 @@ type ClientInterface interface {
 	// ID is stored as an installation only when it is in the connected
 	// user's own `GET /user/installations`, read with the linked account's
 	// token. Otherwise nothing is stored, and neither is it when GitHub is
-	// disconnected while it is being checked. Redirects to `/setup`, with
-	// `?error=<code>` when nothing was stored, also when the install was
-	// started from Settings: this redirect carries no `state` that
-	// `returnTo` could be held with. An owner who may not install
+	// disconnected while it is being checked. This redirect carries no
+	// `state` that `returnTo` could be held with, so the board decides where
+	// it ends. A board that has finished setup, with an installation saved or
+	// Forgejo linked, redirects to `/settings.html#connections`, with
+	// `?error=<code>&forge=github` when nothing was stored. A board still in
+	// first-time setup redirects to `/setup`, with `?error=<code>` when
+	// nothing was stored. An owner who may not install
 	// the App sends a request to the organisation's owners instead, and
 	// GitHub then sends the browser here with `setup_action=request` and no
-	// `installation_id`: that redirects to `/setup?install=requested`.
+	// `installation_id`: that redirects to `?install=requested` on whichever
+	// of the two pages applies.
 	//
 	// Corresponds with GET /api/v1/connections/github/installed (the `FinishGitHubInstallation` operationId).
 	FinishGitHubInstallation(ctx context.Context, params *FinishGitHubInstallationParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12999,13 +13003,17 @@ func (c *Client) FinishGitHubConnection(ctx context.Context, params *FinishGitHu
 // ID is stored as an installation only when it is in the connected
 // user's own `GET /user/installations`, read with the linked account's
 // token. Otherwise nothing is stored, and neither is it when GitHub is
-// disconnected while it is being checked. Redirects to `/setup`, with
-// `?error=<code>` when nothing was stored, also when the install was
-// started from Settings: this redirect carries no `state` that
-// `returnTo` could be held with. An owner who may not install
+// disconnected while it is being checked. This redirect carries no
+// `state` that `returnTo` could be held with, so the board decides where
+// it ends. A board that has finished setup, with an installation saved or
+// Forgejo linked, redirects to `/settings.html#connections`, with
+// `?error=<code>&forge=github` when nothing was stored. A board still in
+// first-time setup redirects to `/setup`, with `?error=<code>` when
+// nothing was stored. An owner who may not install
 // the App sends a request to the organisation's owners instead, and
 // GitHub then sends the browser here with `setup_action=request` and no
-// `installation_id`: that redirects to `/setup?install=requested`.
+// `installation_id`: that redirects to `?install=requested` on whichever
+// of the two pages applies.
 //
 // Corresponds with GET /api/v1/connections/github/installed (the `FinishGitHubInstallation` operationId).
 func (c *Client) FinishGitHubInstallation(ctx context.Context, params *FinishGitHubInstallationParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21841,13 +21849,17 @@ type ClientWithResponsesInterface interface {
 	// ID is stored as an installation only when it is in the connected
 	// user's own `GET /user/installations`, read with the linked account's
 	// token. Otherwise nothing is stored, and neither is it when GitHub is
-	// disconnected while it is being checked. Redirects to `/setup`, with
-	// `?error=<code>` when nothing was stored, also when the install was
-	// started from Settings: this redirect carries no `state` that
-	// `returnTo` could be held with. An owner who may not install
+	// disconnected while it is being checked. This redirect carries no
+	// `state` that `returnTo` could be held with, so the board decides where
+	// it ends. A board that has finished setup, with an installation saved or
+	// Forgejo linked, redirects to `/settings.html#connections`, with
+	// `?error=<code>&forge=github` when nothing was stored. A board still in
+	// first-time setup redirects to `/setup`, with `?error=<code>` when
+	// nothing was stored. An owner who may not install
 	// the App sends a request to the organisation's owners instead, and
 	// GitHub then sends the browser here with `setup_action=request` and no
-	// `installation_id`: that redirects to `/setup?install=requested`.
+	// `installation_id`: that redirects to `?install=requested` on whichever
+	// of the two pages applies.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -31496,13 +31508,17 @@ func (c *ClientWithResponses) FinishGitHubConnectionWithResponse(ctx context.Con
 // ID is stored as an installation only when it is in the connected
 // user's own `GET /user/installations`, read with the linked account's
 // token. Otherwise nothing is stored, and neither is it when GitHub is
-// disconnected while it is being checked. Redirects to `/setup`, with
-// `?error=<code>` when nothing was stored, also when the install was
-// started from Settings: this redirect carries no `state` that
-// `returnTo` could be held with. An owner who may not install
+// disconnected while it is being checked. This redirect carries no
+// `state` that `returnTo` could be held with, so the board decides where
+// it ends. A board that has finished setup, with an installation saved or
+// Forgejo linked, redirects to `/settings.html#connections`, with
+// `?error=<code>&forge=github` when nothing was stored. A board still in
+// first-time setup redirects to `/setup`, with `?error=<code>` when
+// nothing was stored. An owner who may not install
 // the App sends a request to the organisation's owners instead, and
 // GitHub then sends the browser here with `setup_action=request` and no
-// `installation_id`: that redirects to `/setup?install=requested`.
+// `installation_id`: that redirects to `?install=requested` on whichever
+// of the two pages applies.
 //
 // Returns a wrapper object for the known response body format(s).
 //
