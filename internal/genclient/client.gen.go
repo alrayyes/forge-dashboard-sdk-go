@@ -474,6 +474,27 @@ func (e CheckSubjectKind) Valid() bool {
 	}
 }
 
+// Defines values for ClosedIssueCloseReason.
+const (
+	ClosedIssueCloseReasonCompleted  ClosedIssueCloseReason = "completed"
+	ClosedIssueCloseReasonNotPlanned ClosedIssueCloseReason = "not_planned"
+	ClosedIssueCloseReasonUnknown    ClosedIssueCloseReason = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ClosedIssueCloseReason enum.
+func (e ClosedIssueCloseReason) Valid() bool {
+	switch e {
+	case ClosedIssueCloseReasonCompleted:
+		return true
+	case ClosedIssueCloseReasonNotPlanned:
+		return true
+	case ClosedIssueCloseReasonUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DetailsBodyFormat.
 const (
 	DetailsBodyFormatMarkdown DetailsBodyFormat = "markdown"
@@ -3189,6 +3210,52 @@ type CheckSubject struct {
 
 // CheckSubjectKind defines model for CheckSubject.Kind.
 type CheckSubjectKind string
+
+// ClosedIssue defines model for ClosedIssue.
+type ClosedIssue struct {
+	Author string `json:"author"`
+
+	// AuthorAvatarUrl Empty where the forge supplies none.
+	AuthorAvatarUrl string `json:"authorAvatarUrl"`
+
+	// CloseReason `unknown` is a forge that can't say why an issue closed (Forgejo),
+	// not a guess.
+	CloseReason ClosedIssueCloseReason `json:"closeReason"`
+
+	// ClosedAt When the issue closed. For one reopened and closed again, its
+	// latest close.
+	ClosedAt  time.Time `json:"closedAt"`
+	CreatedAt time.Time `json:"createdAt"`
+	Forge     Forge     `json:"forge"`
+	Labels    []Label   `json:"labels"`
+	Number    int       `json:"number"`
+
+	// Repo The repository as "owner/name".
+	Repo string `json:"repo"`
+
+	// Title Untrusted text from the forge.
+	Title string `json:"title"`
+	Url   string `json:"url"`
+}
+
+// ClosedIssueCloseReason `unknown` is a forge that can't say why an issue closed (Forgejo),
+// not a guess.
+type ClosedIssueCloseReason string
+
+// ClosedIssues defines model for ClosedIssues.
+type ClosedIssues struct {
+	// Filling True while a forge's first read of the window has not finished, so
+	// `items` may be missing issues that closed inside it.
+	Filling bool `json:"filling"`
+
+	// Items Newest close first.
+	Items []ClosedIssue `json:"items"`
+
+	// WindowDays How many days back closed issues are kept.
+	//
+	// Examples: 90
+	WindowDays int `json:"windowDays"`
+}
 
 // ClosingIssue One issue a pull request will close when it merges.
 type ClosingIssue struct {
@@ -9593,6 +9660,33 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/issues/close (the `CloseIssue` operationId).
 	CloseIssue(ctx context.Context, body CloseIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListClosedIssues List the issues closed in the last 90 days
+	//
+	// Every issue the dashboard has read that closed within `windowDays`
+	// days, from every connected forge, newest close first. Each item keeps
+	// its own `createdAt` and `closedAt`, so a reader can work out the time
+	// to close, or count closes on a given day, without another request.
+	// The page filters the list itself by forge, repository, title, author
+	// and label, with the fields each item carries.
+	//
+	// The list is kept by the server and grows by reading only what closed
+	// since the last read, so this request never reads a forge. An issue
+	// that closed again after a reopen carries its latest close. An issue
+	// that is open again is gone from the list until it closes once more.
+	// Anything that closed more than `windowDays` days ago is dropped.
+	//
+	// `closeReason` says why an issue closed. GitHub reports `completed` or
+	// `not_planned`. Forgejo has no such state, so its issues carry
+	// `unknown`: the forge can't say, and the server doesn't guess. A reader
+	// that counts issues closed as not planned leaves `unknown` out and says
+	// so.
+	//
+	// `filling` is true while a forge's first read of the window is still
+	// running, so a list that looks short is not mistaken for a quiet period.
+	//
+	// Corresponds with GET /api/v1/issues/closed (the `ListClosedIssues` operationId).
+	ListClosedIssues(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CommentOnIssueWithBody Post a comment on one issue, on the signed-in user's behalf
 	//
 	// Posts `body` as a comment on the named issue. The dialog's "Close with
@@ -13509,6 +13603,43 @@ func (c *Client) CloseIssueWithBody(ctx context.Context, contentType string, bod
 // Corresponds with POST /api/v1/issues/close (the `CloseIssue` operationId).
 func (c *Client) CloseIssue(ctx context.Context, body CloseIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCloseIssueRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListClosedIssues List the issues closed in the last 90 days
+//
+// Every issue the dashboard has read that closed within `windowDays`
+// days, from every connected forge, newest close first. Each item keeps
+// its own `createdAt` and `closedAt`, so a reader can work out the time
+// to close, or count closes on a given day, without another request.
+// The page filters the list itself by forge, repository, title, author
+// and label, with the fields each item carries.
+//
+// The list is kept by the server and grows by reading only what closed
+// since the last read, so this request never reads a forge. An issue
+// that closed again after a reopen carries its latest close. An issue
+// that is open again is gone from the list until it closes once more.
+// Anything that closed more than `windowDays` days ago is dropped.
+//
+// `closeReason` says why an issue closed. GitHub reports `completed` or
+// `not_planned`. Forgejo has no such state, so its issues carry
+// `unknown`: the forge can't say, and the server doesn't guess. A reader
+// that counts issues closed as not planned leaves `unknown` out and says
+// so.
+//
+// `filling` is true while a forge's first read of the window is still
+// running, so a list that looks short is not mistaken for a quiet period.
+//
+// Corresponds with GET /api/v1/issues/closed (the `ListClosedIssues` operationId).
+func (c *Client) ListClosedIssues(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListClosedIssuesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -18293,6 +18424,33 @@ func NewCloseIssueRequestWithBody(server string, contentType string, body io.Rea
 	return req, nil
 }
 
+// NewListClosedIssuesRequest constructs an http.Request for the ListClosedIssues method
+func NewListClosedIssuesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/issues/closed")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCommentOnIssueRequest calls the generic CommentOnIssue builder with application/json body
 func NewCommentOnIssueRequest(server string, body CommentOnIssueJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -22280,6 +22438,35 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/issues/close (the `CloseIssue` operationId).
 	CloseIssueWithResponse(ctx context.Context, body CloseIssueJSONRequestBody, reqEditors ...RequestEditorFn) (*CloseIssueResponse, error)
+
+	// ListClosedIssuesWithResponse List the issues closed in the last 90 days
+	//
+	// Every issue the dashboard has read that closed within `windowDays`
+	// days, from every connected forge, newest close first. Each item keeps
+	// its own `createdAt` and `closedAt`, so a reader can work out the time
+	// to close, or count closes on a given day, without another request.
+	// The page filters the list itself by forge, repository, title, author
+	// and label, with the fields each item carries.
+	//
+	// The list is kept by the server and grows by reading only what closed
+	// since the last read, so this request never reads a forge. An issue
+	// that closed again after a reopen carries its latest close. An issue
+	// that is open again is gone from the list until it closes once more.
+	// Anything that closed more than `windowDays` days ago is dropped.
+	//
+	// `closeReason` says why an issue closed. GitHub reports `completed` or
+	// `not_planned`. Forgejo has no such state, so its issues carry
+	// `unknown`: the forge can't say, and the server doesn't guess. A reader
+	// that counts issues closed as not planned leaves `unknown` out and says
+	// so.
+	//
+	// `filling` is true while a forge's first read of the window is still
+	// running, so a list that looks short is not mistaken for a quiet period.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/issues/closed (the `ListClosedIssues` operationId).
+	ListClosedIssuesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListClosedIssuesResponse, error)
 
 	// CommentOnIssueWithBodyWithResponse Post a comment on one issue, on the signed-in user's behalf
 	//
@@ -26601,6 +26788,54 @@ func (r CloseIssueResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CloseIssueResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListClosedIssuesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ClosedIssues
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListClosedIssuesResponse) GetJSON200() *ClosedIssues {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListClosedIssuesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListClosedIssuesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListClosedIssuesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListClosedIssuesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListClosedIssuesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -32047,6 +32282,41 @@ func (c *ClientWithResponses) CloseIssueWithResponse(ctx context.Context, body C
 	return ParseCloseIssueResponse(rsp)
 }
 
+// ListClosedIssuesWithResponse List the issues closed in the last 90 days
+//
+// Every issue the dashboard has read that closed within `windowDays`
+// days, from every connected forge, newest close first. Each item keeps
+// its own `createdAt` and `closedAt`, so a reader can work out the time
+// to close, or count closes on a given day, without another request.
+// The page filters the list itself by forge, repository, title, author
+// and label, with the fields each item carries.
+//
+// The list is kept by the server and grows by reading only what closed
+// since the last read, so this request never reads a forge. An issue
+// that closed again after a reopen carries its latest close. An issue
+// that is open again is gone from the list until it closes once more.
+// Anything that closed more than `windowDays` days ago is dropped.
+//
+// `closeReason` says why an issue closed. GitHub reports `completed` or
+// `not_planned`. Forgejo has no such state, so its issues carry
+// `unknown`: the forge can't say, and the server doesn't guess. A reader
+// that counts issues closed as not planned leaves `unknown` out and says
+// so.
+//
+// `filling` is true while a forge's first read of the window is still
+// running, so a list that looks short is not mistaken for a quiet period.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/issues/closed (the `ListClosedIssues` operationId).
+func (c *ClientWithResponses) ListClosedIssuesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListClosedIssuesResponse, error) {
+	rsp, err := c.ListClosedIssues(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListClosedIssuesResponse(rsp)
+}
+
 // CommentOnIssueWithBodyWithResponse Post a comment on one issue, on the signed-in user's behalf
 //
 // Posts `body` as a comment on the named issue. The dialog's "Close with
@@ -36506,6 +36776,39 @@ func ParseCloseIssueResponse(rsp *http.Response) (*CloseIssueResponse, error) {
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListClosedIssuesResponse parses an HTTP response from a ListClosedIssuesWithResponse call
+func ParseListClosedIssuesResponse(rsp *http.Response) (*ListClosedIssuesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListClosedIssuesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ClosedIssues
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
 
 	}
 
