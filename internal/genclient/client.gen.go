@@ -1407,6 +1407,30 @@ func (e ReadyStatus) Valid() bool {
 	}
 }
 
+// Defines values for ReferenceStateState.
+const (
+	ReferenceStateStateClosed  ReferenceStateState = "closed"
+	ReferenceStateStateMerged  ReferenceStateState = "merged"
+	ReferenceStateStateOpen    ReferenceStateState = "open"
+	ReferenceStateStateUnknown ReferenceStateState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ReferenceStateState enum.
+func (e ReferenceStateState) Valid() bool {
+	switch e {
+	case ReferenceStateStateClosed:
+		return true
+	case ReferenceStateStateMerged:
+		return true
+	case ReferenceStateStateOpen:
+		return true
+	case ReferenceStateStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RepoStatusVisibility.
 const (
 	Internal RepoStatusVisibility = "internal"
@@ -1506,42 +1530,42 @@ func (e ServerEventSeverity) Valid() bool {
 	}
 }
 
-// Defines values for ServerEventType.
+// Defines values for ServerEventKind.
 const (
-	ServerEventTypeAuth           ServerEventType = "auth"
-	ServerEventTypeAutomation     ServerEventType = "automation"
-	ServerEventTypeDegraded       ServerEventType = "degraded"
-	ServerEventTypeForgeCall      ServerEventType = "forge_call"
-	ServerEventTypeMcpCall        ServerEventType = "mcp_call"
-	ServerEventTypeRequest        ServerEventType = "request"
-	ServerEventTypeScheduledMerge ServerEventType = "scheduled_merge"
-	ServerEventTypeStream         ServerEventType = "stream"
-	ServerEventTypeSystem         ServerEventType = "system"
-	ServerEventTypeWebhook        ServerEventType = "webhook"
+	Auth           ServerEventKind = "auth"
+	Automation     ServerEventKind = "automation"
+	Degraded       ServerEventKind = "degraded"
+	ForgeCall      ServerEventKind = "forge_call"
+	McpCall        ServerEventKind = "mcp_call"
+	Request        ServerEventKind = "request"
+	ScheduledMerge ServerEventKind = "scheduled_merge"
+	Stream         ServerEventKind = "stream"
+	System         ServerEventKind = "system"
+	Webhook        ServerEventKind = "webhook"
 )
 
-// Valid indicates whether the value is a known member of the ServerEventType enum.
-func (e ServerEventType) Valid() bool {
+// Valid indicates whether the value is a known member of the ServerEventKind enum.
+func (e ServerEventKind) Valid() bool {
 	switch e {
-	case ServerEventTypeAuth:
+	case Auth:
 		return true
-	case ServerEventTypeAutomation:
+	case Automation:
 		return true
-	case ServerEventTypeDegraded:
+	case Degraded:
 		return true
-	case ServerEventTypeForgeCall:
+	case ForgeCall:
 		return true
-	case ServerEventTypeMcpCall:
+	case McpCall:
 		return true
-	case ServerEventTypeRequest:
+	case Request:
 		return true
-	case ServerEventTypeScheduledMerge:
+	case ScheduledMerge:
 		return true
-	case ServerEventTypeStream:
+	case Stream:
 		return true
-	case ServerEventTypeSystem:
+	case System:
 		return true
-	case ServerEventTypeWebhook:
+	case Webhook:
 		return true
 	default:
 		return false
@@ -1752,6 +1776,27 @@ func (e UpdateRequestPhase) Valid() bool {
 	}
 }
 
+// Defines values for ServerEventMinSeverity.
+const (
+	ServerEventMinSeverityError ServerEventMinSeverity = "error"
+	ServerEventMinSeverityInfo  ServerEventMinSeverity = "info"
+	ServerEventMinSeverityWarn  ServerEventMinSeverity = "warn"
+)
+
+// Valid indicates whether the value is a known member of the ServerEventMinSeverity enum.
+func (e ServerEventMinSeverity) Valid() bool {
+	switch e {
+	case ServerEventMinSeverityError:
+		return true
+	case ServerEventMinSeverityInfo:
+		return true
+	case ServerEventMinSeverityWarn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BeginAuthOAuthParamsForge.
 const (
 	BeginAuthOAuthParamsForgeForgejo BeginAuthOAuthParamsForge = "forgejo"
@@ -1881,48 +1926,6 @@ func (e GetMilestoneIssuesParamsState) Valid() bool {
 	}
 }
 
-// Defines values for ListServerEventsParamsType.
-const (
-	ListServerEventsParamsTypeAuth           ListServerEventsParamsType = "auth"
-	ListServerEventsParamsTypeAutomation     ListServerEventsParamsType = "automation"
-	ListServerEventsParamsTypeDegraded       ListServerEventsParamsType = "degraded"
-	ListServerEventsParamsTypeForgeCall      ListServerEventsParamsType = "forge_call"
-	ListServerEventsParamsTypeMcpCall        ListServerEventsParamsType = "mcp_call"
-	ListServerEventsParamsTypeRequest        ListServerEventsParamsType = "request"
-	ListServerEventsParamsTypeScheduledMerge ListServerEventsParamsType = "scheduled_merge"
-	ListServerEventsParamsTypeStream         ListServerEventsParamsType = "stream"
-	ListServerEventsParamsTypeSystem         ListServerEventsParamsType = "system"
-	ListServerEventsParamsTypeWebhook        ListServerEventsParamsType = "webhook"
-)
-
-// Valid indicates whether the value is a known member of the ListServerEventsParamsType enum.
-func (e ListServerEventsParamsType) Valid() bool {
-	switch e {
-	case ListServerEventsParamsTypeAuth:
-		return true
-	case ListServerEventsParamsTypeAutomation:
-		return true
-	case ListServerEventsParamsTypeDegraded:
-		return true
-	case ListServerEventsParamsTypeForgeCall:
-		return true
-	case ListServerEventsParamsTypeMcpCall:
-		return true
-	case ListServerEventsParamsTypeRequest:
-		return true
-	case ListServerEventsParamsTypeScheduledMerge:
-		return true
-	case ListServerEventsParamsTypeStream:
-		return true
-	case ListServerEventsParamsTypeSystem:
-		return true
-	case ListServerEventsParamsTypeWebhook:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ListServerEventsParamsInitiator.
 const (
 	ListServerEventsParamsInitiatorAutoMerge        ListServerEventsParamsInitiator = "auto_merge"
@@ -1968,6 +1971,57 @@ func (e ListServerEventsParamsMinSeverity) Valid() bool {
 	case ListServerEventsParamsMinSeverityInfo:
 		return true
 	case ListServerEventsParamsMinSeverityWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetServerEventFacetsParamsInitiator.
+const (
+	GetServerEventFacetsParamsInitiatorAutoMerge        GetServerEventFacetsParamsInitiator = "auto_merge"
+	GetServerEventFacetsParamsInitiatorAutoUpdateBranch GetServerEventFacetsParamsInitiator = "auto_update_branch"
+	GetServerEventFacetsParamsInitiatorMergeStack       GetServerEventFacetsParamsInitiator = "merge_stack"
+	GetServerEventFacetsParamsInitiatorNone             GetServerEventFacetsParamsInitiator = "none"
+	GetServerEventFacetsParamsInitiatorQueuedAction     GetServerEventFacetsParamsInitiator = "queued_action"
+	GetServerEventFacetsParamsInitiatorUser             GetServerEventFacetsParamsInitiator = "user"
+)
+
+// Valid indicates whether the value is a known member of the GetServerEventFacetsParamsInitiator enum.
+func (e GetServerEventFacetsParamsInitiator) Valid() bool {
+	switch e {
+	case GetServerEventFacetsParamsInitiatorAutoMerge:
+		return true
+	case GetServerEventFacetsParamsInitiatorAutoUpdateBranch:
+		return true
+	case GetServerEventFacetsParamsInitiatorMergeStack:
+		return true
+	case GetServerEventFacetsParamsInitiatorNone:
+		return true
+	case GetServerEventFacetsParamsInitiatorQueuedAction:
+		return true
+	case GetServerEventFacetsParamsInitiatorUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetServerEventFacetsParamsMinSeverity.
+const (
+	GetServerEventFacetsParamsMinSeverityError GetServerEventFacetsParamsMinSeverity = "error"
+	GetServerEventFacetsParamsMinSeverityInfo  GetServerEventFacetsParamsMinSeverity = "info"
+	GetServerEventFacetsParamsMinSeverityWarn  GetServerEventFacetsParamsMinSeverity = "warn"
+)
+
+// Valid indicates whether the value is a known member of the GetServerEventFacetsParamsMinSeverity enum.
+func (e GetServerEventFacetsParamsMinSeverity) Valid() bool {
+	switch e {
+	case GetServerEventFacetsParamsMinSeverityError:
+		return true
+	case GetServerEventFacetsParamsMinSeverityInfo:
+		return true
+	case GetServerEventFacetsParamsMinSeverityWarn:
 		return true
 	default:
 		return false
@@ -2381,6 +2435,13 @@ type AllowedAction struct {
 
 		// Next What unlocks it, when something does.
 		Next *string `json:"next,omitempty"`
+
+		// Reason Set on Merge's block only. A stable name for why, finer than
+		// `code`, which `blocked_by_protection` shares between several
+		// reasons. A client picks its help link from this, never from
+		// `message`. The server may learn more, so a client ignores a
+		// value it doesn't know. Declared with `x-extensible-enum`.
+		Reason *string `json:"reason,omitempty"`
 
 		// Since Only with `forge_unreachable`: when the rows on show were
 		// read. While the forge can't be asked every action is listed
@@ -3616,6 +3677,12 @@ type Error struct {
 	// body (a settings save, for instance), named as it appears there,
 	// so a client can mark that input without parsing `error`.
 	Field *string `json:"field,omitempty"`
+}
+
+// FacetCounts defines model for FacetCounts.
+type FacetCounts = []struct {
+	Count int    `json:"count"`
+	Value string `json:"value"`
 }
 
 // FailedInstallation One GitHub App installation that did not answer a refresh.
@@ -6483,6 +6550,9 @@ type PullRequestStatus struct {
 	// Next What unlocks it or what to do about it, when there is something.
 	Next *string `json:"next,omitempty"`
 
+	// Reason The same values as `AllowedAction.blocked.reason`.
+	Reason *string `json:"reason,omitempty"`
+
 	// Since Set only with `forge_unreachable`, and says when the rows on show were read.
 	Since *time.Time `json:"since,omitempty"`
 }
@@ -6646,6 +6716,41 @@ type Ready struct {
 
 // ReadyStatus defines model for Ready.Status.
 type ReadyStatus string
+
+// ReferenceRef defines model for ReferenceRef.
+type ReferenceRef struct {
+	Forge  Forge `json:"forge"`
+	Number int   `json:"number"`
+
+	// Repo The repository as "owner/name".
+	Repo string `json:"repo"`
+}
+
+// ReferenceState defines model for ReferenceState.
+type ReferenceState struct {
+	Forge  Forge  `json:"forge"`
+	Number int    `json:"number"`
+	Repo   string `json:"repo"`
+
+	// State `unknown` is an item the server holds nothing current about. It is
+	// not a state of the item, and a reader draws it as open.
+	State ReferenceStateState `json:"state"`
+}
+
+// ReferenceStateState `unknown` is an item the server holds nothing current about. It is
+// not a state of the item, and a reader draws it as open.
+type ReferenceStateState string
+
+// ReferenceStates defines model for ReferenceStates.
+type ReferenceStates struct {
+	// Items One entry for each item asked, in the order asked.
+	Items []ReferenceState `json:"items"`
+}
+
+// ReferenceStatesRequest defines model for ReferenceStatesRequest.
+type ReferenceStatesRequest struct {
+	Items []ReferenceRef `json:"items"`
+}
 
 // RegistrationStatus defines model for RegistrationStatus.
 type RegistrationStatus struct {
@@ -7023,15 +7128,26 @@ type ServerEvent struct {
 	Status     *int                `json:"status,omitempty"`
 
 	// Subject What the event was about: a route pattern, for a forge call one of ForgeCallSubject, for an MCP call the tool's name, `stream` for a live stream, `delivery` for a webhook delivery, `hook` for a webhook the server couldn't check or maintain, `server` for a start or stop, the part of a dashboard answer that was left out, or, for an automation event, `auto_merge`, `queued_action` or `merge_stack`. A `scheduled_merge` event is about `scheduled_merge`: its `code` is `scheduled`, `pushed`, `cancelled`, `merged`, `left` (no longer open) or `not_merged`, a `warn` recorded once per head when checks passed and the forge still hasn't merged after a few minutes. A merge that only a refresh saw is recorded `left`, since the list of open pull requests doesn't say how one ended. `attrs` name the forge, repo, number, head, mergeStatus and ci. An `auth` event is about the step of signing in or setup, such as `sign_in`.
-	Subject *string         `json:"subject,omitempty"`
-	Type    ServerEventType `json:"type"`
+	Subject *string `json:"subject,omitempty"`
+
+	// Type What kind of thing the server did.
+	Type ServerEventKind `json:"type"`
 }
 
 // ServerEventSeverity defines model for ServerEvent.Severity.
 type ServerEventSeverity string
 
-// ServerEventType defines model for ServerEvent.Type.
-type ServerEventType string
+// ServerEventFacets defines model for ServerEventFacets.
+type ServerEventFacets struct {
+	Initiator FacetCounts `json:"initiator"`
+	Repo      FacetCounts `json:"repo"`
+	Severity  FacetCounts `json:"severity"`
+	Subject   FacetCounts `json:"subject"`
+	Window    FacetCounts `json:"window"`
+}
+
+// ServerEventKind What kind of thing the server did.
+type ServerEventKind string
 
 // ServerEventPage defines model for ServerEventPage.
 type ServerEventPage struct {
@@ -7770,6 +7886,27 @@ type QueryIncludeDrafts = bool
 // QueryIncludeHidden defines model for QueryIncludeHidden.
 type QueryIncludeHidden = bool
 
+// ServerEventInitiator defines model for ServerEventInitiator.
+type ServerEventInitiator = []string
+
+// ServerEventMinSeverity defines model for ServerEventMinSeverity.
+type ServerEventMinSeverity string
+
+// ServerEventRepo defines model for ServerEventRepo.
+type ServerEventRepo = string
+
+// ServerEventSince defines model for ServerEventSince.
+type ServerEventSince = time.Time
+
+// ServerEventSubject defines model for ServerEventSubject.
+type ServerEventSubject = []string
+
+// ServerEventType What kind of thing the server did.
+type ServerEventType = ServerEventKind
+
+// ServerEventUntil defines model for ServerEventUntil.
+type ServerEventUntil = time.Time
+
 // AuthRateLimited defines model for AuthRateLimited.
 type AuthRateLimited = Error
 
@@ -8119,24 +8256,24 @@ type GetReleaseDetailsParams struct {
 
 // ListServerEventsParams defines parameters for ListServerEvents.
 type ListServerEventsParams struct {
-	Type *ListServerEventsParamsType `form:"type,omitempty" json:"type,omitempty"`
+	Type *ServerEventType `form:"type,omitempty" json:"type,omitempty"`
 
 	// Subject Repeatable. An event about any of them matches.
-	Subject *[]string `form:"subject,omitempty" json:"subject,omitempty"`
+	Subject *ServerEventSubject `form:"subject,omitempty" json:"subject,omitempty"`
 
 	// Repo Keep the events naming this repository, as `owner/repo`.
-	Repo *string `form:"repo,omitempty" json:"repo,omitempty"`
+	Repo *ServerEventRepo `form:"repo,omitempty" json:"repo,omitempty"`
 
 	// Number Of `repo`'s events, keep those naming this pull request or issue. Refused without `repo`.
 	Number *int `form:"number,omitempty" json:"number,omitempty"`
 
 	// Initiator Repeatable. Keep the events caused by any of them; `none` matches an event with no `attrs.initiator`. Refused with `type=request`.
-	Initiator *[]ListServerEventsParamsInitiator `form:"initiator,omitempty" json:"initiator,omitempty"`
+	Initiator *ServerEventInitiator `form:"initiator,omitempty" json:"initiator,omitempty"`
 
 	// MinSeverity This severity or worse.
 	MinSeverity *ListServerEventsParamsMinSeverity `form:"minSeverity,omitempty" json:"minSeverity,omitempty"`
-	Since       *time.Time                         `form:"since,omitempty" json:"since,omitempty"`
-	Until       *time.Time                         `form:"until,omitempty" json:"until,omitempty"`
+	Since       *ServerEventSince                  `form:"since,omitempty" json:"since,omitempty"`
+	Until       *ServerEventUntil                  `form:"until,omitempty" json:"until,omitempty"`
 
 	// Limit How many events a page holds. More than the server's cap is cut to it.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -8145,14 +8282,36 @@ type ListServerEventsParams struct {
 	Before *string `form:"before,omitempty" json:"before,omitempty"`
 }
 
-// ListServerEventsParamsType defines parameters for ListServerEvents.
-type ListServerEventsParamsType string
-
 // ListServerEventsParamsInitiator defines parameters for ListServerEvents.
 type ListServerEventsParamsInitiator string
 
 // ListServerEventsParamsMinSeverity defines parameters for ListServerEvents.
 type ListServerEventsParamsMinSeverity string
+
+// GetServerEventFacetsParams defines parameters for GetServerEventFacets.
+type GetServerEventFacetsParams struct {
+	Type *ServerEventType `form:"type,omitempty" json:"type,omitempty"`
+
+	// Subject Repeatable. An event about any of them matches.
+	Subject *ServerEventSubject `form:"subject,omitempty" json:"subject,omitempty"`
+
+	// Repo Keep the events naming this repository, as `owner/repo`.
+	Repo *ServerEventRepo `form:"repo,omitempty" json:"repo,omitempty"`
+
+	// Initiator Repeatable. Keep the events caused by any of them; `none` matches an event with no `attrs.initiator`. Refused with `type=request`.
+	Initiator *ServerEventInitiator `form:"initiator,omitempty" json:"initiator,omitempty"`
+
+	// MinSeverity This severity or worse.
+	MinSeverity *GetServerEventFacetsParamsMinSeverity `form:"minSeverity,omitempty" json:"minSeverity,omitempty"`
+	Since       *ServerEventSince                      `form:"since,omitempty" json:"since,omitempty"`
+	Until       *ServerEventUntil                      `form:"until,omitempty" json:"until,omitempty"`
+}
+
+// GetServerEventFacetsParamsInitiator defines parameters for GetServerEventFacets.
+type GetServerEventFacetsParamsInitiator string
+
+// GetServerEventFacetsParamsMinSeverity defines parameters for GetServerEventFacets.
+type GetServerEventFacetsParamsMinSeverity string
 
 // ReceiveForgejoWebhookJSONBody defines parameters for ReceiveForgejoWebhook.
 type ReceiveForgejoWebhookJSONBody = map[string]interface{}
@@ -8255,6 +8414,9 @@ type UpdatePullRequestBranchJSONRequestBody = PullRequestActionRequest
 
 // QueueActionJSONRequestBody defines body for QueueAction for application/json ContentType.
 type QueueActionJSONRequestBody = QueuedActionRequest
+
+// GetReferenceStatesJSONRequestBody defines body for GetReferenceStates for application/json ContentType.
+type GetReferenceStatesJSONRequestBody = ReferenceStatesRequest
 
 // DisableAutoUpdateBranchJSONRequestBody defines body for DisableAutoUpdateBranch for application/json ContentType.
 type DisableAutoUpdateBranchJSONRequestBody = WebhookEnsureRequest
@@ -11050,6 +11212,58 @@ type ClientInterface interface {
 	// Corresponds with DELETE /api/v1/queued-actions/{id} (the `CancelQueuedAction` operationId).
 	CancelQueuedAction(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetReferenceStatesWithBody Read what the dashboard already knows of the state of many issues and pull requests
+	//
+	// Answers for each `{forge, repo, number}` asked whether the dashboard
+	// already knows the item is `open`, `closed` or `merged`, or does not
+	// (`unknown`). A page that lists many numbers, such as the release history
+	// or the branches overview, asks once for the lot and strikes through
+	// the ones that are done.
+	//
+	// The answer comes only from what the server holds: the open items of
+	// the last poll, the issues closed in the last 90 days, and a read of the
+	// item the server kept that its webhooks still vouch for (see
+	// `GET /api/v1/issues/details`). It never reads a forge, so a long list
+	// costs no forge request, and an item it holds nothing about is
+	// `unknown`. A reader draws `unknown` as an open item and never as a
+	// closed one.
+	//
+	// `merged` is only ever a pull request. A pull request closed without
+	// merging is `closed`. The answer lists the items in the order asked,
+	// one entry for each, and `unknown` for a repository the dashboard does
+	// not follow, so a request can't be used to probe one.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/references/states (the `GetReferenceStates` operationId).
+	GetReferenceStatesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetReferenceStates Read what the dashboard already knows of the state of many issues and pull requests
+	//
+	// Answers for each `{forge, repo, number}` asked whether the dashboard
+	// already knows the item is `open`, `closed` or `merged`, or does not
+	// (`unknown`). A page that lists many numbers, such as the release history
+	// or the branches overview, asks once for the lot and strikes through
+	// the ones that are done.
+	//
+	// The answer comes only from what the server holds: the open items of
+	// the last poll, the issues closed in the last 90 days, and a read of the
+	// item the server kept that its webhooks still vouch for (see
+	// `GET /api/v1/issues/details`). It never reads a forge, so a long list
+	// costs no forge request, and an item it holds nothing about is
+	// `unknown`. A reader draws `unknown` as an open item and never as a
+	// closed one.
+	//
+	// `merged` is only ever a pull request. A pull request closed without
+	// merging is `closed`. The answer lists the items in the order asked,
+	// one entry for each, and `unknown` for a repository the dashboard does
+	// not follow, so a request can't be used to probe one.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/references/states (the `GetReferenceStates` operationId).
+	GetReferenceStates(ctx context.Context, body GetReferenceStatesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetReleaseDetails Read a published release's title and notes, on demand
 	//
 	// What the release dialog on the Main branches page shows for a
@@ -11363,6 +11577,35 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/server-events (the `ListServerEvents` operationId).
 	ListServerEvents(ctx context.Context, params *ListServerEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetServerEventFacets What each filter of the server events would keep
+	//
+	// For each filter of the events list, the choices that still match what
+	// the other filters have chosen, each with how many events it keeps. A
+	// filter's own choice is left out of its count, so the person can still
+	// switch within it. The counts run over every event the server still
+	// keeps, not over a page. `type` always applies, so it names the tab.
+	//
+	// Takes the same parameters as `listServerEvents` and answers a refusal
+	// the same way. It ignores `limit`, `before` and `number`.
+	//
+	// `severity` counts each level exactly; a caller who wants "warnings and
+	// errors" adds `warn` and `error`. `subject` counts each event subject,
+	// and `repo` each repository named by an event, uncapped. `initiator`
+	// counts `none` for an event with no `attrs.initiator`. `window` counts
+	// the events in the last hour, day and week, whatever `since` and
+	// `until` say. A value the request chooses that the other filters rule
+	// out is listed with a count of 0, so a choice is never dropped silently.
+	// Every list is most events first, then by value, and a value with
+	// nothing to count is left out unless it was chosen.
+	//
+	// Each of the five lists is its own query over the retention window, and
+	// none stops early as the list's `limit` does. Repository and initiator
+	// have no index, so those two scan the window. Ask once per change of a
+	// filter, not on every keystroke.
+	//
+	// Corresponds with GET /api/v1/server-events/facets (the `GetServerEventFacets` operationId).
+	GetServerEventFacets(ctx context.Context, params *GetServerEventFacetsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSettings The signed-in user's own forge configuration
 	//
@@ -15501,6 +15744,78 @@ func (c *Client) CancelQueuedAction(ctx context.Context, id string, reqEditors .
 	return c.Client.Do(req)
 }
 
+// GetReferenceStatesWithBody Read what the dashboard already knows of the state of many issues and pull requests
+//
+// Answers for each `{forge, repo, number}` asked whether the dashboard
+// already knows the item is `open`, `closed` or `merged`, or does not
+// (`unknown`). A page that lists many numbers, such as the release history
+// or the branches overview, asks once for the lot and strikes through
+// the ones that are done.
+//
+// The answer comes only from what the server holds: the open items of
+// the last poll, the issues closed in the last 90 days, and a read of the
+// item the server kept that its webhooks still vouch for (see
+// `GET /api/v1/issues/details`). It never reads a forge, so a long list
+// costs no forge request, and an item it holds nothing about is
+// `unknown`. A reader draws `unknown` as an open item and never as a
+// closed one.
+//
+// `merged` is only ever a pull request. A pull request closed without
+// merging is `closed`. The answer lists the items in the order asked,
+// one entry for each, and `unknown` for a repository the dashboard does
+// not follow, so a request can't be used to probe one.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/references/states (the `GetReferenceStates` operationId).
+func (c *Client) GetReferenceStatesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetReferenceStatesRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetReferenceStates Read what the dashboard already knows of the state of many issues and pull requests
+//
+// Answers for each `{forge, repo, number}` asked whether the dashboard
+// already knows the item is `open`, `closed` or `merged`, or does not
+// (`unknown`). A page that lists many numbers, such as the release history
+// or the branches overview, asks once for the lot and strikes through
+// the ones that are done.
+//
+// The answer comes only from what the server holds: the open items of
+// the last poll, the issues closed in the last 90 days, and a read of the
+// item the server kept that its webhooks still vouch for (see
+// `GET /api/v1/issues/details`). It never reads a forge, so a long list
+// costs no forge request, and an item it holds nothing about is
+// `unknown`. A reader draws `unknown` as an open item and never as a
+// closed one.
+//
+// `merged` is only ever a pull request. A pull request closed without
+// merging is `closed`. The answer lists the items in the order asked,
+// one entry for each, and `unknown` for a repository the dashboard does
+// not follow, so a request can't be used to probe one.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/references/states (the `GetReferenceStates` operationId).
+func (c *Client) GetReferenceStates(ctx context.Context, body GetReferenceStatesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetReferenceStatesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetReleaseDetails Read a published release's title and notes, on demand
 //
 // What the release dialog on the Main branches page shows for a
@@ -15945,6 +16260,45 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // Corresponds with GET /api/v1/server-events (the `ListServerEvents` operationId).
 func (c *Client) ListServerEvents(ctx context.Context, params *ListServerEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListServerEventsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetServerEventFacets What each filter of the server events would keep
+//
+// For each filter of the events list, the choices that still match what
+// the other filters have chosen, each with how many events it keeps. A
+// filter's own choice is left out of its count, so the person can still
+// switch within it. The counts run over every event the server still
+// keeps, not over a page. `type` always applies, so it names the tab.
+//
+// Takes the same parameters as `listServerEvents` and answers a refusal
+// the same way. It ignores `limit`, `before` and `number`.
+//
+// `severity` counts each level exactly; a caller who wants "warnings and
+// errors" adds `warn` and `error`. `subject` counts each event subject,
+// and `repo` each repository named by an event, uncapped. `initiator`
+// counts `none` for an event with no `attrs.initiator`. `window` counts
+// the events in the last hour, day and week, whatever `since` and
+// `until` say. A value the request chooses that the other filters rule
+// out is listed with a count of 0, so a choice is never dropped silently.
+// Every list is most events first, then by value, and a value with
+// nothing to count is left out unless it was chosen.
+//
+// Each of the five lists is its own query over the retention window, and
+// none stops early as the list's `limit` does. Repository and initiator
+// have no index, so those two scan the window. Ask once per change of a
+// filter, not on every keystroke.
+//
+// Corresponds with GET /api/v1/server-events/facets (the `GetServerEventFacets` operationId).
+func (c *Client) GetServerEventFacets(ctx context.Context, params *GetServerEventFacetsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetServerEventFacetsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -19932,6 +20286,46 @@ func NewCancelQueuedActionRequest(server string, id string) (*http.Request, erro
 	return req, nil
 }
 
+// NewGetReferenceStatesRequest calls the generic GetReferenceStates builder with application/json body
+func NewGetReferenceStatesRequest(server string, body GetReferenceStatesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewGetReferenceStatesRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewGetReferenceStatesRequestWithBody constructs an http.Request for the GetReferenceStates method, with any body, and a specified content type
+func NewGetReferenceStatesRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/references/states")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetReleaseDetailsRequest constructs an http.Request for the GetReleaseDetails method
 func NewGetReleaseDetailsRequest(server string, params *GetReleaseDetailsParams) (*http.Request, error) {
 	var err error
@@ -20389,6 +20783,132 @@ func NewListServerEventsRequest(server string, params *ListServerEventsParams) (
 		if params.Before != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetServerEventFacetsRequest constructs an http.Request for the GetServerEventFacets method
+func NewGetServerEventFacetsRequest(server string, params *GetServerEventFacetsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/server-events/facets")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Type != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "type", *params.Type, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Subject != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "subject", *params.Subject, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Repo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "repo", *params.Repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Initiator != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "initiator", *params.Initiator, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MinSeverity != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "minSeverity", *params.MinSeverity, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Since != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "since", *params.Since, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Until != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "until", *params.Until, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -23901,6 +24421,58 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /api/v1/queued-actions/{id} (the `CancelQueuedAction` operationId).
 	CancelQueuedActionWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*CancelQueuedActionResponse, error)
 
+	// GetReferenceStatesWithBodyWithResponse Read what the dashboard already knows of the state of many issues and pull requests
+	//
+	// Answers for each `{forge, repo, number}` asked whether the dashboard
+	// already knows the item is `open`, `closed` or `merged`, or does not
+	// (`unknown`). A page that lists many numbers, such as the release history
+	// or the branches overview, asks once for the lot and strikes through
+	// the ones that are done.
+	//
+	// The answer comes only from what the server holds: the open items of
+	// the last poll, the issues closed in the last 90 days, and a read of the
+	// item the server kept that its webhooks still vouch for (see
+	// `GET /api/v1/issues/details`). It never reads a forge, so a long list
+	// costs no forge request, and an item it holds nothing about is
+	// `unknown`. A reader draws `unknown` as an open item and never as a
+	// closed one.
+	//
+	// `merged` is only ever a pull request. A pull request closed without
+	// merging is `closed`. The answer lists the items in the order asked,
+	// one entry for each, and `unknown` for a repository the dashboard does
+	// not follow, so a request can't be used to probe one.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/references/states (the `GetReferenceStates` operationId).
+	GetReferenceStatesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*GetReferenceStatesResponse, error)
+
+	// GetReferenceStatesWithResponse Read what the dashboard already knows of the state of many issues and pull requests
+	//
+	// Answers for each `{forge, repo, number}` asked whether the dashboard
+	// already knows the item is `open`, `closed` or `merged`, or does not
+	// (`unknown`). A page that lists many numbers, such as the release history
+	// or the branches overview, asks once for the lot and strikes through
+	// the ones that are done.
+	//
+	// The answer comes only from what the server holds: the open items of
+	// the last poll, the issues closed in the last 90 days, and a read of the
+	// item the server kept that its webhooks still vouch for (see
+	// `GET /api/v1/issues/details`). It never reads a forge, so a long list
+	// costs no forge request, and an item it holds nothing about is
+	// `unknown`. A reader draws `unknown` as an open item and never as a
+	// closed one.
+	//
+	// `merged` is only ever a pull request. A pull request closed without
+	// merging is `closed`. The answer lists the items in the order asked,
+	// one entry for each, and `unknown` for a repository the dashboard does
+	// not follow, so a request can't be used to probe one.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/references/states (the `GetReferenceStates` operationId).
+	GetReferenceStatesWithResponse(ctx context.Context, body GetReferenceStatesJSONRequestBody, reqEditors ...RequestEditorFn) (*GetReferenceStatesResponse, error)
+
 	// GetReleaseDetailsWithResponse Read a published release's title and notes, on demand
 	//
 	// What the release dialog on the Main branches page shows for a
@@ -24218,6 +24790,37 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/server-events (the `ListServerEvents` operationId).
 	ListServerEventsWithResponse(ctx context.Context, params *ListServerEventsParams, reqEditors ...RequestEditorFn) (*ListServerEventsResponse, error)
+
+	// GetServerEventFacetsWithResponse What each filter of the server events would keep
+	//
+	// For each filter of the events list, the choices that still match what
+	// the other filters have chosen, each with how many events it keeps. A
+	// filter's own choice is left out of its count, so the person can still
+	// switch within it. The counts run over every event the server still
+	// keeps, not over a page. `type` always applies, so it names the tab.
+	//
+	// Takes the same parameters as `listServerEvents` and answers a refusal
+	// the same way. It ignores `limit`, `before` and `number`.
+	//
+	// `severity` counts each level exactly; a caller who wants "warnings and
+	// errors" adds `warn` and `error`. `subject` counts each event subject,
+	// and `repo` each repository named by an event, uncapped. `initiator`
+	// counts `none` for an event with no `attrs.initiator`. `window` counts
+	// the events in the last hour, day and week, whatever `since` and
+	// `until` say. A value the request chooses that the other filters rule
+	// out is listed with a count of 0, so a choice is never dropped silently.
+	// Every list is most events first, then by value, and a value with
+	// nothing to count is left out unless it was chosen.
+	//
+	// Each of the five lists is its own query over the retention window, and
+	// none stops early as the list's `limit` does. Repository and initiator
+	// have no index, so those two scan the window. Ask once per change of a
+	// filter, not on every keystroke.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/server-events/facets (the `GetServerEventFacets` operationId).
+	GetServerEventFacetsWithResponse(ctx context.Context, params *GetServerEventFacetsParams, reqEditors ...RequestEditorFn) (*GetServerEventFacetsResponse, error)
 
 	// GetSettingsWithResponse The signed-in user's own forge configuration
 	//
@@ -29155,6 +29758,61 @@ func (r CancelQueuedActionResponse) ContentType() string {
 	return ""
 }
 
+type GetReferenceStatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ReferenceStates
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetReferenceStatesResponse) GetJSON200() *ReferenceStates {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetReferenceStatesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetReferenceStatesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r GetReferenceStatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetReferenceStatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetReferenceStatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetReferenceStatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetReleaseDetailsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -29603,6 +30261,61 @@ func (r ListServerEventsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListServerEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetServerEventFacetsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ServerEventFacets
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetServerEventFacetsResponse) GetJSON200() *ServerEventFacets {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetServerEventFacetsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetServerEventFacetsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r GetServerEventFacetsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetServerEventFacetsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetServerEventFacetsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetServerEventFacetsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -34050,6 +34763,70 @@ func (c *ClientWithResponses) CancelQueuedActionWithResponse(ctx context.Context
 	return ParseCancelQueuedActionResponse(rsp)
 }
 
+// GetReferenceStatesWithBodyWithResponse Read what the dashboard already knows of the state of many issues and pull requests
+//
+// Answers for each `{forge, repo, number}` asked whether the dashboard
+// already knows the item is `open`, `closed` or `merged`, or does not
+// (`unknown`). A page that lists many numbers, such as the release history
+// or the branches overview, asks once for the lot and strikes through
+// the ones that are done.
+//
+// The answer comes only from what the server holds: the open items of
+// the last poll, the issues closed in the last 90 days, and a read of the
+// item the server kept that its webhooks still vouch for (see
+// `GET /api/v1/issues/details`). It never reads a forge, so a long list
+// costs no forge request, and an item it holds nothing about is
+// `unknown`. A reader draws `unknown` as an open item and never as a
+// closed one.
+//
+// `merged` is only ever a pull request. A pull request closed without
+// merging is `closed`. The answer lists the items in the order asked,
+// one entry for each, and `unknown` for a repository the dashboard does
+// not follow, so a request can't be used to probe one.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/references/states (the `GetReferenceStates` operationId).
+func (c *ClientWithResponses) GetReferenceStatesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*GetReferenceStatesResponse, error) {
+	rsp, err := c.GetReferenceStatesWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetReferenceStatesResponse(rsp)
+}
+
+// GetReferenceStatesWithResponse Read what the dashboard already knows of the state of many issues and pull requests
+//
+// Answers for each `{forge, repo, number}` asked whether the dashboard
+// already knows the item is `open`, `closed` or `merged`, or does not
+// (`unknown`). A page that lists many numbers, such as the release history
+// or the branches overview, asks once for the lot and strikes through
+// the ones that are done.
+//
+// The answer comes only from what the server holds: the open items of
+// the last poll, the issues closed in the last 90 days, and a read of the
+// item the server kept that its webhooks still vouch for (see
+// `GET /api/v1/issues/details`). It never reads a forge, so a long list
+// costs no forge request, and an item it holds nothing about is
+// `unknown`. A reader draws `unknown` as an open item and never as a
+// closed one.
+//
+// `merged` is only ever a pull request. A pull request closed without
+// merging is `closed`. The answer lists the items in the order asked,
+// one entry for each, and `unknown` for a repository the dashboard does
+// not follow, so a request can't be used to probe one.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/references/states (the `GetReferenceStates` operationId).
+func (c *ClientWithResponses) GetReferenceStatesWithResponse(ctx context.Context, body GetReferenceStatesJSONRequestBody, reqEditors ...RequestEditorFn) (*GetReferenceStatesResponse, error) {
+	rsp, err := c.GetReferenceStates(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetReferenceStatesResponse(rsp)
+}
+
 // GetReleaseDetailsWithResponse Read a published release's title and notes, on demand
 //
 // What the release dialog on the Main branches page shows for a
@@ -34450,6 +35227,43 @@ func (c *ClientWithResponses) ListServerEventsWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseListServerEventsResponse(rsp)
+}
+
+// GetServerEventFacetsWithResponse What each filter of the server events would keep
+//
+// For each filter of the events list, the choices that still match what
+// the other filters have chosen, each with how many events it keeps. A
+// filter's own choice is left out of its count, so the person can still
+// switch within it. The counts run over every event the server still
+// keeps, not over a page. `type` always applies, so it names the tab.
+//
+// Takes the same parameters as `listServerEvents` and answers a refusal
+// the same way. It ignores `limit`, `before` and `number`.
+//
+// `severity` counts each level exactly; a caller who wants "warnings and
+// errors" adds `warn` and `error`. `subject` counts each event subject,
+// and `repo` each repository named by an event, uncapped. `initiator`
+// counts `none` for an event with no `attrs.initiator`. `window` counts
+// the events in the last hour, day and week, whatever `since` and
+// `until` say. A value the request chooses that the other filters rule
+// out is listed with a count of 0, so a choice is never dropped silently.
+// Every list is most events first, then by value, and a value with
+// nothing to count is left out unless it was chosen.
+//
+// Each of the five lists is its own query over the retention window, and
+// none stops early as the list's `limit` does. Repository and initiator
+// have no index, so those two scan the window. Ask once per change of a
+// filter, not on every keystroke.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/server-events/facets (the `GetServerEventFacets` operationId).
+func (c *ClientWithResponses) GetServerEventFacetsWithResponse(ctx context.Context, params *GetServerEventFacetsParams, reqEditors ...RequestEditorFn) (*GetServerEventFacetsResponse, error) {
+	rsp, err := c.GetServerEventFacets(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetServerEventFacetsResponse(rsp)
 }
 
 // GetSettingsWithResponse The signed-in user's own forge configuration
@@ -38758,6 +39572,46 @@ func ParseCancelQueuedActionResponse(rsp *http.Response) (*CancelQueuedActionRes
 	return response, nil
 }
 
+// ParseGetReferenceStatesResponse parses an HTTP response from a GetReferenceStatesWithResponse call
+func ParseGetReferenceStatesResponse(rsp *http.Response) (*GetReferenceStatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetReferenceStatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ReferenceStates
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetReleaseDetailsResponse parses an HTTP response from a GetReleaseDetailsWithResponse call
 func ParseGetReleaseDetailsResponse(rsp *http.Response) (*GetReleaseDetailsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -39086,6 +39940,46 @@ func ParseListServerEventsResponse(rsp *http.Response) (*ListServerEventsRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ServerEventPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetServerEventFacetsResponse parses an HTTP response from a GetServerEventFacetsWithResponse call
+func ParseGetServerEventFacetsResponse(rsp *http.Response) (*GetServerEventFacetsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetServerEventFacetsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ServerEventFacets
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
