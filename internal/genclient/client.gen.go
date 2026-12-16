@@ -8871,7 +8871,11 @@ type ClientInterface interface {
 	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
 	// `account_unreadable`, `forge_unreachable`, `rate_limited` or
 	// `internal`. `forge_unreachable` means the forge didn't answer, or
-	// answered with a server error. A sign-in's
+	// answered with a server error. When the account is the linked one but
+	// the forge has rejected the link stored for it (a revoked or expired
+	// token), the session still starts, and the redirect goes to
+	// `/settings.html?error=needs_reconnect&forge=<forge>#connections`
+	// instead of `next`, so Settings can say to sign in again. A sign-in's
 	// callback counts against the address's sign-in allowance
 	// (`AuthRateLimited`); past it the attempt is dropped and the redirect
 	// says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -9302,7 +9306,11 @@ type ClientInterface interface {
 	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
 	// `account_unreadable`, `forge_unreachable`, `rate_limited` or
 	// `internal`. `forge_unreachable` means the forge didn't answer, or
-	// answered with a server error. A sign-in's
+	// answered with a server error. When the account is the linked one but
+	// the forge has rejected the link stored for it (a revoked or expired
+	// token), the session still starts, and the redirect goes to
+	// `/settings.html?error=needs_reconnect&forge=<forge>#connections`
+	// instead of `next`, so Settings can say to sign in again. A sign-in's
 	// callback counts against the address's sign-in allowance
 	// (`AuthRateLimited`); past it the attempt is dropped and the redirect
 	// says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -12584,7 +12592,11 @@ func (c *Client) StartForgejoConnection(ctx context.Context, body StartForgejoCo
 // `not_linked`, `not_available`, `no_account`, `exchange_failed`,
 // `account_unreadable`, `forge_unreachable`, `rate_limited` or
 // `internal`. `forge_unreachable` means the forge didn't answer, or
-// answered with a server error. A sign-in's
+// answered with a server error. When the account is the linked one but
+// the forge has rejected the link stored for it (a revoked or expired
+// token), the session still starts, and the redirect goes to
+// `/settings.html?error=needs_reconnect&forge=<forge>#connections`
+// instead of `next`, so Settings can say to sign in again. A sign-in's
 // callback counts against the address's sign-in allowance
 // (`AuthRateLimited`); past it the attempt is dropped and the redirect
 // says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -13125,7 +13137,11 @@ func (c *Client) StartGitHubAppManifest(ctx context.Context, body StartGitHubApp
 // `not_linked`, `not_available`, `no_account`, `exchange_failed`,
 // `account_unreadable`, `forge_unreachable`, `rate_limited` or
 // `internal`. `forge_unreachable` means the forge didn't answer, or
-// answered with a server error. A sign-in's
+// answered with a server error. When the account is the linked one but
+// the forge has rejected the link stored for it (a revoked or expired
+// token), the session still starts, and the redirect goes to
+// `/settings.html?error=needs_reconnect&forge=<forge>#connections`
+// instead of `next`, so Settings can say to sign in again. A sign-in's
 // callback counts against the address's sign-in allowance
 // (`AuthRateLimited`); past it the attempt is dropped and the redirect
 // says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -21630,7 +21646,11 @@ type ClientWithResponsesInterface interface {
 	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
 	// `account_unreadable`, `forge_unreachable`, `rate_limited` or
 	// `internal`. `forge_unreachable` means the forge didn't answer, or
-	// answered with a server error. A sign-in's
+	// answered with a server error. When the account is the linked one but
+	// the forge has rejected the link stored for it (a revoked or expired
+	// token), the session still starts, and the redirect goes to
+	// `/settings.html?error=needs_reconnect&forge=<forge>#connections`
+	// instead of `next`, so Settings can say to sign in again. A sign-in's
 	// callback counts against the address's sign-in allowance
 	// (`AuthRateLimited`); past it the attempt is dropped and the redirect
 	// says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -22071,7 +22091,11 @@ type ClientWithResponsesInterface interface {
 	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
 	// `account_unreadable`, `forge_unreachable`, `rate_limited` or
 	// `internal`. `forge_unreachable` means the forge didn't answer, or
-	// answered with a server error. A sign-in's
+	// answered with a server error. When the account is the linked one but
+	// the forge has rejected the link stored for it (a revoked or expired
+	// token), the session still starts, and the redirect goes to
+	// `/settings.html?error=needs_reconnect&forge=<forge>#connections`
+	// instead of `next`, so Settings can say to sign in again. A sign-in's
 	// callback counts against the address's sign-in allowance
 	// (`AuthRateLimited`); past it the attempt is dropped and the redirect
 	// says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -31329,7 +31353,11 @@ func (c *ClientWithResponses) StartForgejoConnectionWithResponse(ctx context.Con
 // `not_linked`, `not_available`, `no_account`, `exchange_failed`,
 // `account_unreadable`, `forge_unreachable`, `rate_limited` or
 // `internal`. `forge_unreachable` means the forge didn't answer, or
-// answered with a server error. A sign-in's
+// answered with a server error. When the account is the linked one but
+// the forge has rejected the link stored for it (a revoked or expired
+// token), the session still starts, and the redirect goes to
+// `/settings.html?error=needs_reconnect&forge=<forge>#connections`
+// instead of `next`, so Settings can say to sign in again. A sign-in's
 // callback counts against the address's sign-in allowance
 // (`AuthRateLimited`); past it the attempt is dropped and the redirect
 // says `rate_limited`, not 429. A connection's callback isn't counted.
@@ -31836,7 +31864,11 @@ func (c *ClientWithResponses) StartGitHubAppManifestWithResponse(ctx context.Con
 // `not_linked`, `not_available`, `no_account`, `exchange_failed`,
 // `account_unreadable`, `forge_unreachable`, `rate_limited` or
 // `internal`. `forge_unreachable` means the forge didn't answer, or
-// answered with a server error. A sign-in's
+// answered with a server error. When the account is the linked one but
+// the forge has rejected the link stored for it (a revoked or expired
+// token), the session still starts, and the redirect goes to
+// `/settings.html?error=needs_reconnect&forge=<forge>#connections`
+// instead of `next`, so Settings can say to sign in again. A sign-in's
 // callback counts against the address's sign-in allowance
 // (`AuthRateLimited`); past it the attempt is dropped and the redirect
 // says `rate_limited`, not 429. A connection's callback isn't counted.
