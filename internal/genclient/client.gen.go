@@ -3892,6 +3892,19 @@ type ForgeHealth struct {
 	// Reachable Whether the last refresh attempt against this forge succeeded.
 	Reachable bool `json:"reachable"`
 
+	// RefreshHeldUntil Present while the server holds this forge's background refreshes
+	// back to keep what is left of a rate-limit budget for the person at
+	// the keyboard: a budget at or under its reserve. It is when the last
+	// of the budgets holding them resets, and background refreshes wait
+	// until then. A refresh the user asks for still runs. Absent when
+	// nothing is held, and while a spent budget is skipped, where
+	// `rateLimits[].resetsAt` already says when it comes back. The time
+	// may already be in the past by the time a client reads it: a client
+	// must not treat a past time as still held. A client must not
+	// promise a scheduled refresh before this time while it is ahead, and
+	// must not work the reserve out itself.
+	RefreshHeldUntil *time.Time `json:"refreshHeldUntil,omitempty"`
+
 	// RepoCount Repositories with write access this forge reported.
 	RepoCount int `json:"repoCount"`
 
