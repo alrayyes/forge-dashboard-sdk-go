@@ -1923,6 +1923,36 @@ func (e ListServerEventsParamsType) Valid() bool {
 	}
 }
 
+// Defines values for ListServerEventsParamsInitiator.
+const (
+	ListServerEventsParamsInitiatorAutoMerge        ListServerEventsParamsInitiator = "auto_merge"
+	ListServerEventsParamsInitiatorAutoUpdateBranch ListServerEventsParamsInitiator = "auto_update_branch"
+	ListServerEventsParamsInitiatorMergeStack       ListServerEventsParamsInitiator = "merge_stack"
+	ListServerEventsParamsInitiatorNone             ListServerEventsParamsInitiator = "none"
+	ListServerEventsParamsInitiatorQueuedAction     ListServerEventsParamsInitiator = "queued_action"
+	ListServerEventsParamsInitiatorUser             ListServerEventsParamsInitiator = "user"
+)
+
+// Valid indicates whether the value is a known member of the ListServerEventsParamsInitiator enum.
+func (e ListServerEventsParamsInitiator) Valid() bool {
+	switch e {
+	case ListServerEventsParamsInitiatorAutoMerge:
+		return true
+	case ListServerEventsParamsInitiatorAutoUpdateBranch:
+		return true
+	case ListServerEventsParamsInitiatorMergeStack:
+		return true
+	case ListServerEventsParamsInitiatorNone:
+		return true
+	case ListServerEventsParamsInitiatorQueuedAction:
+		return true
+	case ListServerEventsParamsInitiatorUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListServerEventsParamsMinSeverity.
 const (
 	ListServerEventsParamsMinSeverityError ListServerEventsParamsMinSeverity = "error"
@@ -8100,6 +8130,9 @@ type ListServerEventsParams struct {
 	// Number Of `repo`'s events, keep those naming this pull request or issue. Refused without `repo`.
 	Number *int `form:"number,omitempty" json:"number,omitempty"`
 
+	// Initiator Repeatable. Keep the events caused by any of them; `none` matches an event with no `attrs.initiator`. Refused with `type=request`.
+	Initiator *[]ListServerEventsParamsInitiator `form:"initiator,omitempty" json:"initiator,omitempty"`
+
 	// MinSeverity This severity or worse.
 	MinSeverity *ListServerEventsParamsMinSeverity `form:"minSeverity,omitempty" json:"minSeverity,omitempty"`
 	Since       *time.Time                         `form:"since,omitempty" json:"since,omitempty"`
@@ -8114,6 +8147,9 @@ type ListServerEventsParams struct {
 
 // ListServerEventsParamsType defines parameters for ListServerEvents.
 type ListServerEventsParamsType string
+
+// ListServerEventsParamsInitiator defines parameters for ListServerEvents.
+type ListServerEventsParamsInitiator string
 
 // ListServerEventsParamsMinSeverity defines parameters for ListServerEvents.
 type ListServerEventsParamsMinSeverity string
@@ -11312,6 +11348,16 @@ type ClientInterface interface {
 	// names. A repository of the same name on both forges matches both, and
 	// `attrs.forge` tells them apart. `number` narrows that to the events
 	// naming one pull request or issue, so it leaves out those that name none.
+	//
+	// `attrs.initiator` says who caused a forge write or an automation
+	// decision: `user` (somebody did it in the dashboard or over MCP),
+	// `auto_merge`, `auto_update_branch`, `queued_action` or `merge_stack`
+	// (the server did it for that automation). Events with none, such as a
+	// refresh, a token renewal or an image fetch, carry no `attrs.initiator`.
+	// `initiator` keeps the events caused by any of the values it is given;
+	// `none` matches the events with no `attrs.initiator`. A `request` event
+	// never records one, so `initiator` with `type=request` is refused with a
+	// 400 rather than answered with an empty page.
 	//
 	// A successful read of this route is not itself recorded.
 	//
@@ -15884,6 +15930,16 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // `attrs.forge` tells them apart. `number` narrows that to the events
 // naming one pull request or issue, so it leaves out those that name none.
 //
+// `attrs.initiator` says who caused a forge write or an automation
+// decision: `user` (somebody did it in the dashboard or over MCP),
+// `auto_merge`, `auto_update_branch`, `queued_action` or `merge_stack`
+// (the server did it for that automation). Events with none, such as a
+// refresh, a token renewal or an image fetch, carry no `attrs.initiator`.
+// `initiator` keeps the events caused by any of the values it is given;
+// `none` matches the events with no `attrs.initiator`. A `request` event
+// never records one, so `initiator` with `type=request` is refused with a
+// 400 rather than answered with an empty page.
+//
 // A successful read of this route is not itself recorded.
 //
 // Corresponds with GET /api/v1/server-events (the `ListServerEvents` operationId).
@@ -20270,6 +20326,18 @@ func NewListServerEventsRequest(server string, params *ListServerEventsParams) (
 
 		}
 
+		if params.Initiator != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "initiator", *params.Initiator, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.MinSeverity != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "minSeverity", *params.MinSeverity, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -24133,6 +24201,16 @@ type ClientWithResponsesInterface interface {
 	// names. A repository of the same name on both forges matches both, and
 	// `attrs.forge` tells them apart. `number` narrows that to the events
 	// naming one pull request or issue, so it leaves out those that name none.
+	//
+	// `attrs.initiator` says who caused a forge write or an automation
+	// decision: `user` (somebody did it in the dashboard or over MCP),
+	// `auto_merge`, `auto_update_branch`, `queued_action` or `merge_stack`
+	// (the server did it for that automation). Events with none, such as a
+	// refresh, a token renewal or an image fetch, carry no `attrs.initiator`.
+	// `initiator` keeps the events caused by any of the values it is given;
+	// `none` matches the events with no `attrs.initiator`. A `request` event
+	// never records one, so `initiator` with `type=request` is refused with a
+	// 400 rather than answered with an empty page.
 	//
 	// A successful read of this route is not itself recorded.
 	//
@@ -34350,6 +34428,16 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // names. A repository of the same name on both forges matches both, and
 // `attrs.forge` tells them apart. `number` narrows that to the events
 // naming one pull request or issue, so it leaves out those that name none.
+//
+// `attrs.initiator` says who caused a forge write or an automation
+// decision: `user` (somebody did it in the dashboard or over MCP),
+// `auto_merge`, `auto_update_branch`, `queued_action` or `merge_stack`
+// (the server did it for that automation). Events with none, such as a
+// refresh, a token renewal or an image fetch, carry no `attrs.initiator`.
+// `initiator` keeps the events caused by any of the values it is given;
+// `none` matches the events with no `attrs.initiator`. A `request` event
+// never records one, so `initiator` with `type=request` is refused with a
+// 400 rather than answered with an empty page.
 //
 // A successful read of this route is not itself recorded.
 //
