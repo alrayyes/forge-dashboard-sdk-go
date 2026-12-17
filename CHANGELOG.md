@@ -1,5 +1,16 @@
 # Changelog
 
+## [14.0.0](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v13.10.0...v14.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **spec:** the client no longer has the 32 operations marked x-sdk-excluded in forge-dashboard's spec.
+
+### Features
+
+* **spec:** generate from the SDK-only spec ([#919](https://github.com/alrayyes/forge-dashboard-sdk-go/issues/919)) ([a72347c](https://github.com/alrayyes/forge-dashboard-sdk-go/commit/a72347c7dd5dd592937ddeceb9f6fea4e9f8c4ec))
+
 ## [13.10.0](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v13.9.0...v13.10.0) (2026-12-17)
 
 
