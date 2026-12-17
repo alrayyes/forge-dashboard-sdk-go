@@ -10089,6 +10089,11 @@ type ClientInterface interface {
 	// process that is killed records no end, so two `starting` events in a row
 	// mean that.
 	//
+	// Any other event recorded in the first two minutes after the server
+	// starts carries `attrs.after_start` as `true`. Every open page
+	// reconnects then, so a burst of slow reads or refused requests in that
+	// window is the restart and not a new fault.
+	//
 	// A `degraded` event is a part of a dashboard answer the server went
 	// without, and the answer itself still succeeded. Its `subject` is
 	// `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
@@ -13714,6 +13719,11 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // `failed` when the run ends, with how long it ran as `durationMs`. A
 // process that is killed records no end, so two `starting` events in a row
 // mean that.
+//
+// Any other event recorded in the first two minutes after the server
+// starts carries `attrs.after_start` as `true`. Every open page
+// reconnects then, so a burst of slow reads or refused requests in that
+// window is the restart and not a new fault.
 //
 // A `degraded` event is a part of a dashboard answer the server went
 // without, and the answer itself still succeeded. Its `subject` is
@@ -19929,6 +19939,11 @@ type ClientWithResponsesInterface interface {
 	// `failed` when the run ends, with how long it ran as `durationMs`. A
 	// process that is killed records no end, so two `starting` events in a row
 	// mean that.
+	//
+	// Any other event recorded in the first two minutes after the server
+	// starts carries `attrs.after_start` as `true`. Every open page
+	// reconnects then, so a burst of slow reads or refused requests in that
+	// window is the restart and not a new fault.
 	//
 	// A `degraded` event is a part of a dashboard answer the server went
 	// without, and the answer itself still succeeded. Its `subject` is
@@ -27635,6 +27650,11 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // `failed` when the run ends, with how long it ran as `durationMs`. A
 // process that is killed records no end, so two `starting` events in a row
 // mean that.
+//
+// Any other event recorded in the first two minutes after the server
+// starts carries `attrs.after_start` as `true`. Every open page
+// reconnects then, so a burst of slow reads or refused requests in that
+// window is the restart and not a new fault.
 //
 // A `degraded` event is a part of a dashboard answer the server went
 // without, and the answer itself still succeeded. Its `subject` is
