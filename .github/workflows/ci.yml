@@ -23,7 +23,25 @@ jobs:
           "go run gotest.tools/gotestsum@v1.13.0 --junitfile junit.xml --
           -race -coverprofile=coverage.out ./..."
       - name: Reports assemble into the published layout
-        run: ./scripts/build-reports.test.sh
+        run: |
+          ./scripts/build-reports.test.sh
+          ./scripts/build-reports.sh "$RUNNER_TEMP/site"
+      # The stock `go tool cover -html` page opens on one file with no total,
+      # a legend over its first line and no viewport tag. ReportGenerator
+      # builds a summary and a sortable table from the Cobertura file. This
+      # step and pages-build's must stay alike (scripts/coverage-report.test.sh).
+      - name: Build the coverage page
+        uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # 5.6.3
+        with:
+          reports: ${{ runner.temp }}/site/reports/coverage/coverage.xml
+          targetdir: ${{ runner.temp }}/site/reports/coverage
+          reporttypes: Html_Light
+      - name: Check the coverage page
+        run: |
+          grep -q 'viewport' ${{ runner.temp }}/site/reports/coverage/index.html
+          grep -qi 'line coverage' ${{ runner.temp }}/site/reports/coverage/index.html
+      - name: The coverage page is ReportGenerator's
+        run: ./scripts/coverage-report.test.sh
       - name: Auto-merge script arms, merges now, or fails
         run: ./scripts/merge-pr.test.sh
       - name: Release sweep merges, updates or leaves each PR
@@ -194,6 +212,16 @@ jobs:
           name: reports
       - name: Assemble reports
         run: ./scripts/build-reports.sh _site
+      - name: Build the coverage page
+        uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # 5.6.3
+        with:
+          reports: _site/reports/coverage/coverage.xml
+          targetdir: _site/reports/coverage
+          reporttypes: Html_Light
+      - name: Check the coverage page
+        run: |
+          grep -q 'viewport' _site/reports/coverage/index.html
+          grep -qi 'line coverage' _site/reports/coverage/index.html
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
