@@ -30,18 +30,22 @@ jobs:
       # a legend over its first line and no viewport tag. ReportGenerator
       # builds a summary and a sortable table from the Cobertura file. This
       # step and pages-build's must stay alike (scripts/coverage-report.test.sh).
+      # coverage.xml names its source root /src, the path inside the Go image
+      # that made it; `sourcedirs` points ReportGenerator at the checkout, or
+      # the per-file pages come out with no source lines.
       - name: Build the coverage page
         uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # 5.6.3
         with:
           reports: ${{ runner.temp }}/site/reports/coverage/coverage.xml
+          sourcedirs: ${{ github.workspace }}
           targetdir: ${{ runner.temp }}/site/reports/coverage
           reporttypes: Html_Light
       - name: Check the coverage page
         run: |
           grep -q 'viewport' ${{ runner.temp }}/site/reports/coverage/index.html
           grep -qi 'line coverage' ${{ runner.temp }}/site/reports/coverage/index.html
-      - name: The coverage page is ReportGenerator's
-        run: ./scripts/coverage-report.test.sh
+      - name: The coverage page is ReportGenerator's, with source
+        run: ./scripts/coverage-report.test.sh "$RUNNER_TEMP/site/reports/coverage"
       - name: Auto-merge script arms, merges now, or fails
         run: ./scripts/merge-pr.test.sh
       - name: Release sweep merges, updates or leaves each PR
@@ -216,12 +220,14 @@ jobs:
         uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # 5.6.3
         with:
           reports: _site/reports/coverage/coverage.xml
+          sourcedirs: ${{ github.workspace }}
           targetdir: _site/reports/coverage
           reporttypes: Html_Light
       - name: Check the coverage page
         run: |
           grep -q 'viewport' _site/reports/coverage/index.html
           grep -qi 'line coverage' _site/reports/coverage/index.html
+          ./scripts/coverage-report.test.sh _site/reports/coverage
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site

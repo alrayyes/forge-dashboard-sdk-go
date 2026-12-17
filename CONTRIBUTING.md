@@ -33,7 +33,10 @@ Run that one by hand; CI owns the gate.
 published report layout; `scripts/build-reports.test.sh` checks it and runs
 in the `test` job. The coverage page is built from `coverage.xml` by the
 ReportGenerator action in `ci.yml` (the `test` and `pages-build` jobs);
-`scripts/coverage-report.test.sh` keeps both steps pinned and alike. The `pages-deploy` job in `ci.yml` publishes the result
+`scripts/coverage-report.test.sh` keeps both steps pinned and alike, and given the
+built directory checks that every per-file page carries its source lines. The steps
+pass `sourcedirs` because `coverage.xml` names the Go image's `/src`, which the
+runner doesn't have. The `pages-deploy` job in `ci.yml` publishes the result
 on a push to `main`, after every required job is green. It needs GitHub
 Pages set to the "GitHub Actions" source in the repo's settings.
 
