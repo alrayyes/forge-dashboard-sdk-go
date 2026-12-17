@@ -11518,6 +11518,14 @@ type ClientInterface interface {
 	// text is kept. The same failure is recorded once every five minutes at
 	// most.
 	//
+	// A `forge_call` event with `list_checks` as its `subject` and `slow` as
+	// its `code` is a read of a pull request's or a default branch's job list
+	// that took the forge more than two seconds, at `warn`. `durationMs` is
+	// how long the read took. `attrs` names the `forge`, the `repo`, the
+	// `kind` (`pull_request` or `main_branch`), the `number` for a pull
+	// request, and the `outcome` (`listed` or `failed`). It is what to read
+	// when the checks dialog says it got no answer.
+	//
 	// An `automation` event is what was decided about an automation, by the
 	// server or when you armed, cancelled or queued something, short of a
 	// write to a forge (those are `forge_call` events). Its `subject` is
@@ -16199,6 +16207,14 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // sign-in. `status` is the token endpoint's. No token, secret or reply
 // text is kept. The same failure is recorded once every five minutes at
 // most.
+//
+// A `forge_call` event with `list_checks` as its `subject` and `slow` as
+// its `code` is a read of a pull request's or a default branch's job list
+// that took the forge more than two seconds, at `warn`. `durationMs` is
+// how long the read took. `attrs` names the `forge`, the `repo`, the
+// `kind` (`pull_request` or `main_branch`), the `number` for a pull
+// request, and the `outcome` (`listed` or `failed`). It is what to read
+// when the checks dialog says it got no answer.
 //
 // An `automation` event is what was decided about an automation, by the
 // server or when you armed, cancelled or queued something, short of a
@@ -24728,6 +24744,14 @@ type ClientWithResponsesInterface interface {
 	// sign-in. `status` is the token endpoint's. No token, secret or reply
 	// text is kept. The same failure is recorded once every five minutes at
 	// most.
+	//
+	// A `forge_call` event with `list_checks` as its `subject` and `slow` as
+	// its `code` is a read of a pull request's or a default branch's job list
+	// that took the forge more than two seconds, at `warn`. `durationMs` is
+	// how long the read took. `attrs` names the `forge`, the `repo`, the
+	// `kind` (`pull_request` or `main_branch`), the `number` for a pull
+	// request, and the `outcome` (`listed` or `failed`). It is what to read
+	// when the checks dialog says it got no answer.
 	//
 	// An `automation` event is what was decided about an automation, by the
 	// server or when you armed, cancelled or queued something, short of a
@@ -35160,6 +35184,14 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // sign-in. `status` is the token endpoint's. No token, secret or reply
 // text is kept. The same failure is recorded once every five minutes at
 // most.
+//
+// A `forge_call` event with `list_checks` as its `subject` and `slow` as
+// its `code` is a read of a pull request's or a default branch's job list
+// that took the forge more than two seconds, at `warn`. `durationMs` is
+// how long the read took. `attrs` names the `forge`, the `repo`, the
+// `kind` (`pull_request` or `main_branch`), the `number` for a pull
+// request, and the `outcome` (`listed` or `failed`). It is what to read
+// when the checks dialog says it got no answer.
 //
 // An `automation` event is what was decided about an automation, by the
 // server or when you armed, cancelled or queued something, short of a
