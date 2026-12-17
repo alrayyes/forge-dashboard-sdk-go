@@ -10096,7 +10096,7 @@ type ClientInterface interface {
 	// Any other event recorded in the first two minutes after the server
 	// starts carries `attrs.after_start` as `true`. Every open page
 	// reconnects then, so a burst of slow reads or refused requests in that
-	// window is the restart and not a new fault.
+	// window is probably the restart and not a new fault.
 	//
 	// A `degraded` event is a part of a dashboard answer the server went
 	// without, and the answer itself still succeeded. Its `subject` is
@@ -13733,7 +13733,7 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // Any other event recorded in the first two minutes after the server
 // starts carries `attrs.after_start` as `true`. Every open page
 // reconnects then, so a burst of slow reads or refused requests in that
-// window is the restart and not a new fault.
+// window is probably the restart and not a new fault.
 //
 // A `degraded` event is a part of a dashboard answer the server went
 // without, and the answer itself still succeeded. Its `subject` is
@@ -19959,7 +19959,7 @@ type ClientWithResponsesInterface interface {
 	// Any other event recorded in the first two minutes after the server
 	// starts carries `attrs.after_start` as `true`. Every open page
 	// reconnects then, so a burst of slow reads or refused requests in that
-	// window is the restart and not a new fault.
+	// window is probably the restart and not a new fault.
 	//
 	// A `degraded` event is a part of a dashboard answer the server went
 	// without, and the answer itself still succeeded. Its `subject` is
@@ -27676,7 +27676,7 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // Any other event recorded in the first two minutes after the server
 // starts carries `attrs.after_start` as `true`. Every open page
 // reconnects then, so a burst of slow reads or refused requests in that
-// window is the restart and not a new fault.
+// window is probably the restart and not a new fault.
 //
 // A `degraded` event is a part of a dashboard answer the server went
 // without, and the answer itself still succeeded. Its `subject` is
