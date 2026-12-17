@@ -16,7 +16,8 @@ yourself.
 - Go 1.27 or later.
 - A running forge-dashboard instance.
 - A personal API token for that instance (see "Authentication" below) —
-  every endpoint except `/healthz` and `/api/version` needs one.
+  most endpoints need one. The sign-in start, the sign-in methods and the
+  server status do not.
 
 ## Installation
 
