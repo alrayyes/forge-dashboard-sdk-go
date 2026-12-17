@@ -32,14 +32,14 @@ func mustClient(t *testing.T) *forgedashboard.Client {
 	return client
 }
 
-func TestContract_Health(t *testing.T) {
+func TestContract_GetVersion(t *testing.T) {
 	client := mustClient(t)
-	resp, err := client.HealthWithResponse(context.Background())
+	resp, err := client.GetVersionWithResponse(context.Background())
 	if err != nil {
-		t.Fatalf("HealthWithResponse: %v", err)
+		t.Fatalf("GetVersionWithResponse: %v", err)
 	}
 	if resp.HTTPResponse.StatusCode != http.StatusOK {
-		t.Fatalf("HealthWithResponse: status %d, body %s", resp.HTTPResponse.StatusCode, resp.Body)
+		t.Fatalf("GetVersionWithResponse: status %d, body %s", resp.HTTPResponse.StatusCode, resp.Body)
 	}
 }
 
@@ -54,13 +54,13 @@ func TestContract_GetSettings(t *testing.T) {
 	}
 }
 
-func TestContract_ListCredentials(t *testing.T) {
+func TestContract_ListQueuedActions(t *testing.T) {
 	client := mustClient(t)
-	resp, err := client.ListCredentialsWithResponse(context.Background())
+	resp, err := client.ListQueuedActionsWithResponse(context.Background())
 	if err != nil {
-		t.Fatalf("ListCredentialsWithResponse: %v", err)
+		t.Fatalf("ListQueuedActionsWithResponse: %v", err)
 	}
 	if resp.HTTPResponse.StatusCode != http.StatusOK {
-		t.Fatalf("ListCredentialsWithResponse: status %d, body %s", resp.HTTPResponse.StatusCode, resp.Body)
+		t.Fatalf("ListQueuedActionsWithResponse: status %d, body %s", resp.HTTPResponse.StatusCode, resp.Body)
 	}
 }
