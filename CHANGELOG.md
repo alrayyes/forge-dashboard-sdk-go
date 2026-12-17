@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.5.1](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v14.5.0...v14.5.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **ci:** give the coverage pages their source lines ([#932](https://github.com/alrayyes/forge-dashboard-sdk-go/issues/932)) ([6fad2ab](https://github.com/alrayyes/forge-dashboard-sdk-go/commit/6fad2ab234db98595134c37890abffc4cbe7f9e5))
+
 ## [14.5.0](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v14.4.0...v14.5.0) (2026-12-17)
 
 
