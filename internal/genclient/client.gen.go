@@ -3222,6 +3222,8 @@ type Error struct {
 	// Code A stable name for the refusal, present where a client acts on it.
 	// `passkey_required` means the session began with a forge sign-in,
 	// which can't add a passkey or disconnect a forge.
+	// `stream_unknown` means the stream a watch named is gone, as after
+	// a restart: open a new stream and watch again.
 	// `installation_permission` is a read a GitHub App installation
 	// answered Not Found, because it has not accepted a permission the
 	// board needs, or its permissions could not be read. `error` names
@@ -6171,6 +6173,8 @@ type RateLimitedError struct {
 	// Code A stable name for the refusal, present where a client acts on it.
 	// `passkey_required` means the session began with a forge sign-in,
 	// which can't add a passkey or disconnect a forge.
+	// `stream_unknown` means the stream a watch named is gone, as after
+	// a restart: open a new stream and watch again.
 	// `installation_permission` is a read a GitHub App installation
 	// answered Not Found, because it has not accepted a permission the
 	// board needs, or its permissions could not be read. `error` names
