@@ -51,7 +51,7 @@ if that dispatch is ever missed. To do it by hand:
 ./hack/generate.sh
 ```
 
-`hack/generate.sh` runs the spec through `hack/inline-refs` before
+`hack/generate.sh` runs the spec through `internal/inline-refs` before
 oapi-codegen. forge-dashboard's `BoardFacts` takes each property from
 `Dashboard` with a `$ref` such as `#/components/schemas/Dashboard/properties/forges`,
 and oapi-codegen can't follow a ref that points inside a schema. The step
