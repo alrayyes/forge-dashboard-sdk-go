@@ -113,8 +113,10 @@ entirely with `WithHTTPClient`.
 
 Each green push to `main` publishes its test and coverage reports at
 [apis.ryankes.eu/forge-dashboard-sdk-go/reports/](https://apis.ryankes.eu/forge-dashboard-sdk-go/reports/):
-JUnit XML under `tests/`, and the HTML view, Cobertura XML and Go profile
-under `coverage/`.
+JUnit XML under `tests/`, and under `coverage/` an HTML page built by
+[ReportGenerator](https://github.com/danielpalme/ReportGenerator) (a
+line-coverage summary and a sortable per-package and per-file table), the
+Cobertura XML and the Go profile.
 
 ## Regenerating the client
 
