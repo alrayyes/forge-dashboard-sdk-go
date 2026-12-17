@@ -11,7 +11,7 @@ trap 'rm -rf "$out"' EXIT
 
 fail() { echo "FAIL: $1" >&2; exit 1; }
 
-for f in index.html tests/junit.xml coverage/index.html coverage/coverage.xml coverage/coverage.out; do
+for f in index.html tests/junit.xml coverage/coverage.xml coverage/coverage.out; do
   [ -s "$out/reports/$f" ] || fail "missing reports/$f"
 done
 grep -q '<coverage ' "$out/reports/coverage/coverage.xml" || fail "coverage.xml is not Cobertura"

@@ -16,14 +16,15 @@ mkdir -p "$reports/tests" "$reports/coverage"
 cp junit.xml "$reports/tests/junit.xml"
 cp coverage.out "$reports/coverage/coverage.out"
 
-# Cobertura XML and the HTML view come from the pinned Go image, like every
-# other Go command here, so the host needs only Docker.
+# Cobertura XML comes from the pinned Go image, like every other Go command
+# here, so the host needs only Docker. The coverage page (coverage/index.html)
+# is not built here: the ReportGenerator step in ci.yml writes it beside
+# coverage.xml after this script runs. Its link on the reports index points at
+# coverage/ either way.
 ./scripts/go-docker.sh sh -c "
-  go run github.com/boumenot/gocover-cobertura@v1.4.0 < coverage.out > coverage.xml &&
-  go tool cover -html=coverage.out -o coverage.html
+  go run github.com/boumenot/gocover-cobertura@v1.4.0 < coverage.out > coverage.xml
 "
 mv coverage.xml "$reports/coverage/coverage.xml"
-mv coverage.html "$reports/coverage/index.html"
 
 cat > "$reports/tests/index.html" <<'HTML'
 <!doctype html>
