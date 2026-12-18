@@ -26,15 +26,7 @@ cp coverage.out "$reports/coverage/coverage.out"
 "
 mv coverage.xml "$reports/coverage/coverage.xml"
 
-cat > "$reports/tests/index.html" <<'HTML'
-<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Test results</title></head>
-<body><main><h1>Test results</h1>
-<ul><li><a href="junit.xml">junit.xml</a> (JUnit XML from gotestsum)</li></ul>
-<p><a href="../">All reports</a></p></main></body>
-</html>
-HTML
+python3 scripts/tests-index.py "$reports/tests"
 
 cat > "$reports/index.html" <<'HTML'
 <!doctype html>
