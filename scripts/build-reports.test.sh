@@ -18,4 +18,5 @@ grep -q '<coverage ' "$out/reports/coverage/coverage.xml" || fail "coverage.xml 
 grep -q '<testsuite' "$out/reports/tests/junit.xml" || fail "junit.xml has no testsuite"
 grep -q 'coverage/' "$out/reports/index.html" || fail "index.html does not link coverage"
 grep -q 'tests/' "$out/reports/index.html" || fail "index.html does not link tests"
+grep -q 'passed' "$out/reports/tests/index.html" || fail "tests page shows no results"
 echo "ok"
