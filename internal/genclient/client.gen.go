@@ -3998,6 +3998,17 @@ type IssueDetails struct {
 	// `closed` once it is merged as well as when it is closed unmerged.
 	Kind IssueDetailsKind `json:"kind"`
 
+	// Partial Set only on a `cached=true` answer that nothing was read for, built
+	// from the description a GitHub webhook delivery stated. The
+	// description (and an issue's state) are the forge's own words as of
+	// that delivery. Comments, reactions, references and the review
+	// comment count were not read, so the lists are empty and the counts
+	// are zero, and that is not a claim about the forge. `current` is
+	// never set with it: the client reads live for the rest. Absent on any
+	// answer from a read, and where no delivery was held (after a restart,
+	// or on a forge that sends no such events).
+	Partial *bool `json:"partial,omitempty"`
+
 	// PullRequest Present only when `kind` is `pullRequest`: what the header of a pull
 	// request needs when the board has no row for it, because it is closed,
 	// merged or in a repository the board doesn't track. The dialog words it.
@@ -5939,6 +5950,17 @@ type PullRequestDetails struct {
 	// Description A pull request's description, or the release notes of a release pull request.
 	Description DetailsBody `json:"description"`
 
+	// Partial Set only on a `cached=true` answer that nothing was read for, built
+	// from the description a GitHub webhook delivery stated. The
+	// description (and an issue's state) are the forge's own words as of
+	// that delivery. Comments, reactions, references and the review
+	// comment count were not read, so the lists are empty and the counts
+	// are zero, and that is not a claim about the forge. `current` is
+	// never set with it: the client reads live for the rest. Absent on any
+	// answer from a read, and where no delivery was held (after a restart,
+	// or on a forge that sends no such events).
+	Partial *bool `json:"partial,omitempty"`
+
 	// ReadAt When the forge was last read for this content. On a `stale` answer
 	// this is the earlier read being shown, not now.
 	ReadAt *time.Time `json:"readAt,omitempty"`
@@ -7322,6 +7344,12 @@ type GetIssueDetailsParams struct {
 	// moment a dialog opens, before the live read answers. A pull request
 	// or issue answer may carry `current`, which says the live read can be
 	// skipped.
+	//
+	// Where nothing was kept but the repository's `pull_request` or
+	// `issues` webhook delivered the item, the answer is built from that
+	// delivery with no forge read: the description, and an issue's state,
+	// with `partial` set and no `current`. The live read still fills in
+	// the comments, reactions and references.
 	Cached *bool `form:"cached,omitempty" json:"cached,omitempty"`
 }
 
@@ -7406,6 +7434,12 @@ type GetPullRequestDetailsParams struct {
 	// moment a dialog opens, before the live read answers. A pull request
 	// or issue answer may carry `current`, which says the live read can be
 	// skipped.
+	//
+	// Where nothing was kept but the repository's `pull_request` or
+	// `issues` webhook delivered the item, the answer is built from that
+	// delivery with no forge read: the description, and an issue's state,
+	// with `partial` set and no `current`. The live read still fills in
+	// the comments, reactions and references.
 	Cached *bool `form:"cached,omitempty" json:"cached,omitempty"`
 }
 
