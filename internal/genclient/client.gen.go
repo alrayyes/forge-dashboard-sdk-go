@@ -7502,6 +7502,9 @@ type ListServerEventsParams struct {
 	// Number Of `repo`'s events, keep those naming this pull request or issue. Refused without `repo`.
 	Number *int `form:"number,omitempty" json:"number,omitempty"`
 
+	// Branch Of `repo`'s events, keep those naming this branch, as written. Refused without `repo`.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty"`
+
 	// Initiator Repeatable. Keep the events caused by any of them; `none` matches an event with no `attrs.initiator`. Refused with `type=request`.
 	Initiator *ServerEventInitiator `form:"initiator,omitempty" json:"initiator,omitempty"`
 
@@ -10266,6 +10269,20 @@ type ClientInterface interface {
 	// names. A repository of the same name on both forges matches both, and
 	// `attrs.forge` tells them apart. `number` narrows that to the events
 	// naming one pull request or issue, so it leaves out those that name none.
+	// `branch` narrows it to the events naming one branch, as written.
+	//
+	// A `system` event with `branch_status` as its `subject` is a change to
+	// the rolled-up status of a repository's default branch. Its `code` is
+	// `changed`, and `attrs` names the `forge`, `repo` and `branch`, the
+	// status it was (`from`) and became (`to`), and the `source` of the read
+	// that moved it: `webhook`, `poll` or `refresh` (any other read). Its `code` is
+	// `discarded` when a read was dropped because a read that began after it had
+	// already been written. `attrs` then names the `source` of the dropped
+	// read, the `keptSource` and `keptAt` of the one that stayed, and when the
+	// dropped read landed as `observedAt`. A read that leaves the status alone
+	// records nothing, and the first read of a branch records nothing, since
+	// it has no earlier status. An event holds names, statuses and times, never
+	// a check's name or output.
 	//
 	// `attrs.initiator` says who caused a forge write or an automation
 	// decision: `user` (somebody did it in the dashboard or over MCP),
@@ -13919,6 +13936,20 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // names. A repository of the same name on both forges matches both, and
 // `attrs.forge` tells them apart. `number` narrows that to the events
 // naming one pull request or issue, so it leaves out those that name none.
+// `branch` narrows it to the events naming one branch, as written.
+//
+// A `system` event with `branch_status` as its `subject` is a change to
+// the rolled-up status of a repository's default branch. Its `code` is
+// `changed`, and `attrs` names the `forge`, `repo` and `branch`, the
+// status it was (`from`) and became (`to`), and the `source` of the read
+// that moved it: `webhook`, `poll` or `refresh` (any other read). Its `code` is
+// `discarded` when a read was dropped because a read that began after it had
+// already been written. `attrs` then names the `source` of the dropped
+// read, the `keptSource` and `keptAt` of the one that stayed, and when the
+// dropped read landed as `observedAt`. A read that leaves the status alone
+// records nothing, and the first read of a branch records nothing, since
+// it has no earlier status. An event holds names, statuses and times, never
+// a check's name or output.
 //
 // `attrs.initiator` says who caused a forge write or an automation
 // decision: `user` (somebody did it in the dashboard or over MCP),
@@ -17063,6 +17094,18 @@ func NewListServerEventsRequest(server string, params *ListServerEventsParams) (
 
 		}
 
+		if params.Branch != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "branch", *params.Branch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Initiator != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "initiator", *params.Initiator, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
@@ -20161,6 +20204,20 @@ type ClientWithResponsesInterface interface {
 	// names. A repository of the same name on both forges matches both, and
 	// `attrs.forge` tells them apart. `number` narrows that to the events
 	// naming one pull request or issue, so it leaves out those that name none.
+	// `branch` narrows it to the events naming one branch, as written.
+	//
+	// A `system` event with `branch_status` as its `subject` is a change to
+	// the rolled-up status of a repository's default branch. Its `code` is
+	// `changed`, and `attrs` names the `forge`, `repo` and `branch`, the
+	// status it was (`from`) and became (`to`), and the `source` of the read
+	// that moved it: `webhook`, `poll` or `refresh` (any other read). Its `code` is
+	// `discarded` when a read was dropped because a read that began after it had
+	// already been written. `attrs` then names the `source` of the dropped
+	// read, the `keptSource` and `keptAt` of the one that stayed, and when the
+	// dropped read landed as `observedAt`. A read that leaves the status alone
+	// records nothing, and the first read of a branch records nothing, since
+	// it has no earlier status. An event holds names, statuses and times, never
+	// a check's name or output.
 	//
 	// `attrs.initiator` says who caused a forge write or an automation
 	// decision: `user` (somebody did it in the dashboard or over MCP),
@@ -27894,6 +27951,20 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // names. A repository of the same name on both forges matches both, and
 // `attrs.forge` tells them apart. `number` narrows that to the events
 // naming one pull request or issue, so it leaves out those that name none.
+// `branch` narrows it to the events naming one branch, as written.
+//
+// A `system` event with `branch_status` as its `subject` is a change to
+// the rolled-up status of a repository's default branch. Its `code` is
+// `changed`, and `attrs` names the `forge`, `repo` and `branch`, the
+// status it was (`from`) and became (`to`), and the `source` of the read
+// that moved it: `webhook`, `poll` or `refresh` (any other read). Its `code` is
+// `discarded` when a read was dropped because a read that began after it had
+// already been written. `attrs` then names the `source` of the dropped
+// read, the `keptSource` and `keptAt` of the one that stayed, and when the
+// dropped read landed as `observedAt`. A read that leaves the status alone
+// records nothing, and the first read of a branch records nothing, since
+// it has no earlier status. An event holds names, statuses and times, never
+// a check's name or output.
 //
 // `attrs.initiator` says who caused a forge write or an automation
 // decision: `user` (somebody did it in the dashboard or over MCP),
