@@ -34,7 +34,7 @@ jobs:
       # GITHUB_TOKEN-authored too -- no workflow fires on it, so this job
       # never re-runs to cut the actual tag. RELEASE_TOKEN (a real-identity
       # PAT) sidesteps both. See release-auto-merge.yml for the other half.
-      - uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         id: release
         continue-on-error: true
         with:
@@ -48,7 +48,7 @@ jobs:
       - name: Wait before retrying release-please
         if: steps.release.outcome == 'failure'
         run: sleep 30
-      - uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         if: steps.release.outcome == 'failure'
         with:
           config-file: release-please-config.json
