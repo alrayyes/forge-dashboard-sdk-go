@@ -7168,7 +7168,7 @@ type WebhookFactComparison struct {
 	DifferedFields []WebhookFactFieldDifference `json:"differedFields"`
 	Forge          Forge                        `json:"forge"`
 
-	// Kind The kind of fact. Open-ended, so a new kind is not a breaking change; today `check`, `push`, `review`, `comment`, `issueComment`, `release`, `releaseRemoved`, `advisory`, `branchRule`, `visibility`, `archived`, `pullRequestClosed`, `pullRequestMerged`, `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`, `issueClosed`, `issueReopened`, `issueLabels` and `issueTitle`.
+	// Kind The kind of fact. Open-ended, so a new kind is not a breaking change; today `check`, `push`, `review`, `comment`, `issueComment`, `release`, `releaseRemoved`, `advisory`, `branchRule`, `visibility`, `archived`, `pullRequestClosed`, `pullRequestMerged`, `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`, `issueClosed`, `issueReopened`, `issueLabels`, `issueTitle` and `commentList`. The last counts full reads of a thread set against the comments held from deliveries.
 	Kind string `json:"kind"`
 }
 
@@ -7177,7 +7177,7 @@ type WebhookFactFieldDifference struct {
 	// Differed How many comparisons of it differed.
 	Differed int `json:"differed"`
 
-	// Field What was compared. Open-ended; today `commit`, `release`, `severity`, `upToDate`, `visibility`, `labels`, `title`, `state`, `verdict`, `lastCommentAt`, `updatedAt`, `status` and `conclusion`.
+	// Field What was compared. Open-ended; today `commit`, `release`, `severity`, `upToDate`, `visibility`, `labels`, `title`, `state`, `verdict`, `lastCommentAt`, `updatedAt`, `status`, `conclusion`, `commentIds` and `commentCount`.
 	Field string `json:"field"`
 }
 
