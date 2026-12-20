@@ -4561,9 +4561,10 @@ type MainBranch struct {
 
 	// LatestRelease The repository's latest published release, for a link to its
 	// notes. Null when the repository has none, when its only releases
-	// are drafts or pre-releases, and for every Forgejo repository,
-	// whose latest release is a separate read per repository that the
-	// refresh does not make.
+	// are drafts or pre-releases. GitHub's comes with the row's own read.
+	// A Forgejo row's comes from the releases the server keeps for
+	// GET /api/v1/releases, so it is null until the repository's releases
+	// have been read once.
 	LatestRelease *MainBranchRelease `json:"latestRelease"`
 
 	// QueuedOnly True when the pipeline is waiting for a runner and nothing has
@@ -10125,8 +10126,9 @@ type ClientInterface interface {
 	//
 	// The server keeps the list. It reads each repository's releases from the
 	// forge once, then follows the forge's webhooks, so this request never
-	// reads a forge. A release published while no delivery could arrive is
-	// not picked up later. `summary` is the first line of text in the notes,
+	// reads a forge. A Forgejo repository is also read again after each full
+	// catch-up, which picks up a release published while no delivery could
+	// arrive; a GitHub one is not. `summary` is the first line of text in the notes,
 	// without Markdown marks; the notes themselves come from
 	// GET /api/v1/releases/details.
 	//
@@ -10148,8 +10150,8 @@ type ClientInterface interface {
 	// every call, never as part of GET /api/v1/main-branches' snapshot, so a
 	// release nobody opens costs no budget.
 	//
-	// GitHub answers with one GraphQL query. Only GitHub rows carry a latest
-	// release today, so a Forgejo repository is a 400.
+	// GitHub answers with one GraphQL query, Forgejo with one REST request.
+	// Forgejo releases carry no reactions, so both are zero there.
 	//
 	// The notes are Markdown exactly as the forge stores them (`format` is
 	// always `markdown`). The server neither converts nor sanitises them, so
@@ -13687,8 +13689,9 @@ func (c *Client) GetReferenceStates(ctx context.Context, body GetReferenceStates
 //
 // The server keeps the list. It reads each repository's releases from the
 // forge once, then follows the forge's webhooks, so this request never
-// reads a forge. A release published while no delivery could arrive is
-// not picked up later. `summary` is the first line of text in the notes,
+// reads a forge. A Forgejo repository is also read again after each full
+// catch-up, which picks up a release published while no delivery could
+// arrive; a GitHub one is not. `summary` is the first line of text in the notes,
 // without Markdown marks; the notes themselves come from
 // GET /api/v1/releases/details.
 //
@@ -13720,8 +13723,8 @@ func (c *Client) ListReleases(ctx context.Context, params *ListReleasesParams, r
 // every call, never as part of GET /api/v1/main-branches' snapshot, so a
 // release nobody opens costs no budget.
 //
-// GitHub answers with one GraphQL query. Only GitHub rows carry a latest
-// release today, so a Forgejo repository is a 400.
+// GitHub answers with one GraphQL query, Forgejo with one REST request.
+// Forgejo releases carry no reactions, so both are zero there.
 //
 // The notes are Markdown exactly as the forge stores them (`format` is
 // always `markdown`). The server neither converts nor sanitises them, so
@@ -20280,8 +20283,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// The server keeps the list. It reads each repository's releases from the
 	// forge once, then follows the forge's webhooks, so this request never
-	// reads a forge. A release published while no delivery could arrive is
-	// not picked up later. `summary` is the first line of text in the notes,
+	// reads a forge. A Forgejo repository is also read again after each full
+	// catch-up, which picks up a release published while no delivery could
+	// arrive; a GitHub one is not. `summary` is the first line of text in the notes,
 	// without Markdown marks; the notes themselves come from
 	// GET /api/v1/releases/details.
 	//
@@ -20305,8 +20309,8 @@ type ClientWithResponsesInterface interface {
 	// every call, never as part of GET /api/v1/main-branches' snapshot, so a
 	// release nobody opens costs no budget.
 	//
-	// GitHub answers with one GraphQL query. Only GitHub rows carry a latest
-	// release today, so a Forgejo repository is a 400.
+	// GitHub answers with one GraphQL query, Forgejo with one REST request.
+	// Forgejo releases carry no reactions, so both are zero there.
 	//
 	// The notes are Markdown exactly as the forge stores them (`format` is
 	// always `markdown`). The server neither converts nor sanitises them, so
@@ -28038,8 +28042,9 @@ func (c *ClientWithResponses) GetReferenceStatesWithResponse(ctx context.Context
 //
 // The server keeps the list. It reads each repository's releases from the
 // forge once, then follows the forge's webhooks, so this request never
-// reads a forge. A release published while no delivery could arrive is
-// not picked up later. `summary` is the first line of text in the notes,
+// reads a forge. A Forgejo repository is also read again after each full
+// catch-up, which picks up a release published while no delivery could
+// arrive; a GitHub one is not. `summary` is the first line of text in the notes,
 // without Markdown marks; the notes themselves come from
 // GET /api/v1/releases/details.
 //
@@ -28069,8 +28074,8 @@ func (c *ClientWithResponses) ListReleasesWithResponse(ctx context.Context, para
 // every call, never as part of GET /api/v1/main-branches' snapshot, so a
 // release nobody opens costs no budget.
 //
-// GitHub answers with one GraphQL query. Only GitHub rows carry a latest
-// release today, so a Forgejo repository is a 400.
+// GitHub answers with one GraphQL query, Forgejo with one REST request.
+// Forgejo releases carry no reactions, so both are zero there.
 //
 // The notes are Markdown exactly as the forge stores them (`format` is
 // always `markdown`). The server neither converts nor sanitises them, so
