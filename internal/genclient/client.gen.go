@@ -960,6 +960,27 @@ func (e ItemReferenceState) Valid() bool {
 	}
 }
 
+// Defines values for MainBranchVisibility.
+const (
+	MainBranchVisibilityInternal MainBranchVisibility = "internal"
+	MainBranchVisibilityPrivate  MainBranchVisibility = "private"
+	MainBranchVisibilityPublic   MainBranchVisibility = "public"
+)
+
+// Valid indicates whether the value is a known member of the MainBranchVisibility enum.
+func (e MainBranchVisibility) Valid() bool {
+	switch e {
+	case MainBranchVisibilityInternal:
+		return true
+	case MainBranchVisibilityPrivate:
+		return true
+	case MainBranchVisibilityPublic:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MainBranchStatus.
 const (
 	MainBranchStatusAwaitingApproval MainBranchStatus = "awaiting_approval"
@@ -1385,19 +1406,19 @@ func (e ReferenceStateState) Valid() bool {
 
 // Defines values for RepoStatusVisibility.
 const (
-	Internal RepoStatusVisibility = "internal"
-	Private  RepoStatusVisibility = "private"
-	Public   RepoStatusVisibility = "public"
+	RepoStatusVisibilityInternal RepoStatusVisibility = "internal"
+	RepoStatusVisibilityPrivate  RepoStatusVisibility = "private"
+	RepoStatusVisibilityPublic   RepoStatusVisibility = "public"
 )
 
 // Valid indicates whether the value is a known member of the RepoStatusVisibility enum.
 func (e RepoStatusVisibility) Valid() bool {
 	switch e {
-	case Internal:
+	case RepoStatusVisibilityInternal:
 		return true
-	case Private:
+	case RepoStatusVisibilityPrivate:
 		return true
-	case Public:
+	case RepoStatusVisibilityPublic:
 		return true
 	default:
 		return false
@@ -4530,6 +4551,14 @@ type MainBranch struct {
 	FinishedAt *time.Time `json:"finishedAt"`
 	Forge      Forge      `json:"forge"`
 
+	// Forks How many times the repository has been forked. Absent when it never
+	// has. Both forges tell the server of a fork as it happens. Nothing
+	// counts it as work.
+	//
+	//
+	// Examples: 86
+	Forks *int `json:"forks,omitempty"`
+
 	// FullName "owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.
 	FullName string `json:"fullName"`
 
@@ -4589,6 +4618,15 @@ type MainBranch struct {
 	// absence is not permission to write to a stale row's repository.
 	StaleSince *time.Time `json:"staleSince"`
 
+	// Stars How many people have starred the repository. Absent when none
+	// have. GitHub tells the server of a new or removed star as it
+	// happens. Forgejo sends nothing for one, so there it changes when
+	// the repository is next read. Nothing counts it as work.
+	//
+	//
+	// Examples: 1200
+	Stars *int `json:"stars,omitempty"`
+
 	// Status The result of the latest pipeline on a default branch's newest
 	// commit, across all its workflows. "failed" when any job failed,
 	// "running" when none failed and some are still queued or running,
@@ -4611,7 +4649,20 @@ type MainBranch struct {
 
 	// Url The repository's own page on its forge.
 	Url string `json:"url"`
+
+	// Visibility The repository's visibility, as Repo.visibility states it. Absent
+	// when the forge's read didn't say.
+	//
+	//
+	// Examples: public
+	Visibility *MainBranchVisibility `json:"visibility,omitempty"`
 }
+
+// MainBranchVisibility The repository's visibility, as Repo.visibility states it. Absent
+// when the forge's read didn't say.
+//
+// Examples: public
+type MainBranchVisibility string
 
 // MainBranchCommit The newest commit on the default branch.
 type MainBranchCommit struct {
