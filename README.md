@@ -1,7 +1,7 @@
 # forge-dashboard-sdk-go
 
 [![CI](https://github.com/alrayyes/forge-dashboard-sdk-go/actions/workflows/ci.yml/badge.svg)](https://github.com/alrayyes/forge-dashboard-sdk-go/actions/workflows/ci.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/alrayyes/forge-dashboard-sdk-go.svg)](https://pkg.go.dev/github.com/alrayyes/forge-dashboard-sdk-go)
+[![Go Reference](https://pkg.go.dev/badge/github.com/alrayyes/forge-dashboard-sdk-go/v14.svg)](https://pkg.go.dev/github.com/alrayyes/forge-dashboard-sdk-go/v14)
 [![Codecov](https://codecov.io/gh/alrayyes/forge-dashboard-sdk-go/graph/badge.svg)](https://codecov.io/gh/alrayyes/forge-dashboard-sdk-go)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -22,11 +22,17 @@ yourself.
 ## Installation
 
 ```sh
-go get github.com/alrayyes/forge-dashboard-sdk-go@latest
+go get github.com/alrayyes/forge-dashboard-sdk-go/v14@latest
 ```
 
-Pin an exact tagged version (`@v0.1.0`) once one exists, rather than tracking
-`@latest` in anything but a quick trial.
+The number at the end of the path is the SDK's major version, and Go needs it
+in the `go get` line and in every import
+([major version suffixes](https://go.dev/ref/mod#major-version-suffixes)). A
+new major gets a new path. Leave the number off and you get the last v1
+release.
+
+Keep an exact tagged version in your `go.mod`, and use `@latest` only to pick
+up a new one.
 
 ## Authentication
 
@@ -59,7 +65,7 @@ import (
 	"fmt"
 	"log"
 
-	forgedashboard "github.com/alrayyes/forge-dashboard-sdk-go"
+	forgedashboard "github.com/alrayyes/forge-dashboard-sdk-go/v14"
 )
 
 func main() {

@@ -3,7 +3,7 @@ package specinline_test
 import (
 	"testing"
 
-	"github.com/alrayyes/forge-dashboard-sdk-go/internal/specinline"
+	"github.com/alrayyes/forge-dashboard-sdk-go/v14/internal/specinline"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
