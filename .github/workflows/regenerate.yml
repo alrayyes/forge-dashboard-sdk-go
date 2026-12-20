@@ -83,6 +83,11 @@ jobs:
             ./scripts/classify-spec.sh /tmp/openapi-before.yaml openapi/openapi.yaml
             echo "COMMIT_MSG_EOF"
           } >> "$GITHUB_OUTPUT"
+      # Go rejects a v2+ tag whose module path lacks the matching /vN suffix,
+      # so a breaking regeneration moves it in the same commit.
+      - name: Move the module path to the next major
+        if: startsWith(steps.classify.outputs.message, 'feat(spec)!:')
+        run: ./scripts/major-suffix.sh bump-breaking
       - name: Open a pull request if anything changed
         # A regenerated SDK can touch every file in the repo -- real review,
         # not the Renovate/Dependabot self-merge exception

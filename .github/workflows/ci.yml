@@ -13,6 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # major-suffix.sh reads the commits since the last release tag.
+          fetch-depth: 0
+      # In this job because it is a required check: a release pull request
+      # whose module path lags behind its version can't merge.
+      - name: Module path suffix matches the next release
+        run: |
+          ./scripts/major-suffix.test.sh
+          ./scripts/major-suffix.sh check
       - name: go vet
         run: ./scripts/go-docker.sh go vet ./...
       - name: go mod tidy -diff
