@@ -3863,7 +3863,18 @@ type Issue struct {
 	// AuthorUrl The author's profile page on the forge, built by the server from the forge's own web address. Empty when there is nothing to link to, such as a deleted account.
 	AuthorUrl string    `json:"authorUrl"`
 	CreatedAt time.Time `json:"createdAt"`
-	Forge     Forge     `json:"forge"`
+
+	// DueOn The issue's due date as a calendar date, left out when it has none.
+	// Only a forge with due dates on issues sends it (Forgejo today);
+	// a milestone's due date is `milestone.dueOn`, never this. It is
+	// the date the forge holds, so show it as it is and don't convert it
+	// to another timezone. It comes with the issue list, so it costs the
+	// forge no request per issue.
+	//
+	//
+	// Examples: 2026-12-24
+	DueOn *openapi_types.Date `json:"dueOn,omitempty"`
+	Forge Forge               `json:"forge"`
 
 	// Housekeeping True for an issue a bot keeps open and rewrites, Renovate's
 	// "Dependency Dashboard", which is not work for a person. The
@@ -4889,6 +4900,7 @@ type MilestoneIssue struct {
 	// "closed by".
 	ClosedBy     *MilestoneIssueClosedBy `json:"closedBy"`
 	CreatedAt    time.Time               `json:"createdAt"`
+	DueOn        *openapi_types.Date     `json:"dueOn,omitempty"`
 	Forge        Forge                   `json:"forge"`
 	Housekeeping bool                    `json:"housekeeping"`
 	Labels       []Label                 `json:"labels"`
