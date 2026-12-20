@@ -3916,6 +3916,12 @@ type Issue struct {
 	// AuthorAvatarUrl The forge's own avatar URL for whoever filed the issue, passed through unchanged. The page loads it through GET /api/v1/images. Empty when the forge supplies none, such as a deleted account.
 	AuthorAvatarUrl string `json:"authorAvatarUrl"`
 
+	// AuthorIsBot Present and true when a bot wrote it. The forge says so, or its login is one the server knows as a bot, a Renovate account named in Settings included.
+	AuthorIsBot *bool `json:"authorIsBot,omitempty"`
+
+	// AuthorIsMe Whether the signed-in user wrote it, by the connected GitHub login or else the username saved in Settings for its forge. Absent when neither is known, so a client must not read it as false.
+	AuthorIsMe *bool `json:"authorIsMe,omitempty"`
+
 	// AuthorUrl The author's profile page on the forge, built by the server from the forge's own web address. Empty when there is nothing to link to, such as a deleted account.
 	AuthorUrl string    `json:"authorUrl"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -3930,7 +3936,10 @@ type Issue struct {
 	//
 	// Examples: 2026-12-24
 	DueOn *openapi_types.Date `json:"dueOn,omitempty"`
-	Forge Forge               `json:"forge"`
+
+	// FirstContribution Present and true when the forge says this is the author's first contribution to the repository. Forgejo reports nothing, so it is never present there.
+	FirstContribution *bool `json:"firstContribution,omitempty"`
+	Forge             Forge `json:"forge"`
 
 	// Housekeeping True for an issue a bot keeps open and rewrites, Renovate's
 	// "Dependency Dashboard", which is not work for a person. The
@@ -4977,7 +4986,13 @@ type MilestoneState string
 type MilestoneIssue struct {
 	Author          string `json:"author"`
 	AuthorAvatarUrl string `json:"authorAvatarUrl"`
-	AuthorUrl       string `json:"authorUrl"`
+
+	// AuthorIsBot Present and true when a bot wrote it. The forge says so, or its login is one the server knows as a bot, a Renovate account named in Settings included.
+	AuthorIsBot *bool `json:"authorIsBot,omitempty"`
+
+	// AuthorIsMe Whether the signed-in user wrote it, by the connected GitHub login or else the username saved in Settings for its forge. Absent when neither is known, so a client must not read it as false.
+	AuthorIsMe *bool  `json:"authorIsMe,omitempty"`
+	AuthorUrl  string `json:"authorUrl"`
 
 	// ClosedAt When the issue closed, or null while it is open.
 	ClosedAt *time.Time `json:"closedAt"`
@@ -4988,12 +5003,15 @@ type MilestoneIssue struct {
 	// closed. Forgejo's issue read carries no such field, so it is always
 	// null there, and a client then shows the issue as closed with no
 	// "closed by".
-	ClosedBy     *MilestoneIssueClosedBy `json:"closedBy"`
-	CreatedAt    time.Time               `json:"createdAt"`
-	DueOn        *openapi_types.Date     `json:"dueOn,omitempty"`
-	Forge        Forge                   `json:"forge"`
-	Housekeeping bool                    `json:"housekeeping"`
-	Labels       []Label                 `json:"labels"`
+	ClosedBy  *MilestoneIssueClosedBy `json:"closedBy"`
+	CreatedAt time.Time               `json:"createdAt"`
+	DueOn     *openapi_types.Date     `json:"dueOn,omitempty"`
+
+	// FirstContribution Present and true when the forge says this is the author's first contribution to the repository. Forgejo reports nothing, so it is never present there.
+	FirstContribution *bool   `json:"firstContribution,omitempty"`
+	Forge             Forge   `json:"forge"`
+	Housekeeping      bool    `json:"housekeeping"`
+	Labels            []Label `json:"labels"`
 
 	// Linked The open pull requests related to the issue, each with its
 	// relation, ordered by repository and number. Always present, and
@@ -5339,6 +5357,12 @@ type PullRequest struct {
 	// AuthorAvatarUrl The forge's own avatar URL for the author, passed through unchanged. The page loads it through GET /api/v1/images. Empty when the forge supplies none, such as a deleted account.
 	AuthorAvatarUrl string `json:"authorAvatarUrl"`
 
+	// AuthorIsBot Present and true when a bot wrote it. The forge says so, or its login is one the server knows as a bot, a Renovate account named in Settings included.
+	AuthorIsBot *bool `json:"authorIsBot,omitempty"`
+
+	// AuthorIsMe Whether the signed-in user wrote it, by the connected GitHub login or else the username saved in Settings for its forge. Absent when neither is known, so a client must not read it as false.
+	AuthorIsMe *bool `json:"authorIsMe,omitempty"`
+
 	// AuthorUrl The author's profile page on the forge, built by the server from the forge's own web address, so a client needs no rule per forge. A GitHub bot links to its app page. Empty when there is nothing to link to, such as a deleted account.
 	AuthorUrl string `json:"authorUrl"`
 
@@ -5641,8 +5665,11 @@ type PullRequest struct {
 	// FailingCi True when CI is failing and not only because a workflow run is
 	// held for approval: what the Failing CI quick filter lists, and
 	// what the menu pill's Failed number counts. Always present.
-	FailingCi bool  `json:"failingCi"`
-	Forge     Forge `json:"forge"`
+	FailingCi bool `json:"failingCi"`
+
+	// FirstContribution Present and true when the forge says this is the author's first contribution to the repository. Forgejo reports nothing, so it is never present there.
+	FirstContribution *bool `json:"firstContribution,omitempty"`
+	Forge             Forge `json:"forge"`
 
 	// GreenBehindBase True when this is a green dependency pull request that is behind
 	// its base branch with something left to merge, and isn't a draft or
