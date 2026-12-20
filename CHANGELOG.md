@@ -1,5 +1,12 @@
 # Changelog
 
+## [14.15.1](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v14.15.0...v14.15.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* add the major version suffix so go get can install releases ([#959](https://github.com/alrayyes/forge-dashboard-sdk-go/issues/959)) ([3599662](https://github.com/alrayyes/forge-dashboard-sdk-go/commit/35996628efc3e41f9a76750840ff260b33a70945)), refs [#958](https://github.com/alrayyes/forge-dashboard-sdk-go/issues/958)
+
 ## [14.15.0](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v14.14.0...v14.15.0) (2026-12-19)
 
 
