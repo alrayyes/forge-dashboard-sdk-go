@@ -1,4 +1,4 @@
-module github.com/alrayyes/forge-dashboard-sdk-go/v15
+module github.com/alrayyes/forge-dashboard-sdk-go/v16
 
 go 1.27.2
 
