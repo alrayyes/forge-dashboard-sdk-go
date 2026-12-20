@@ -2210,7 +2210,7 @@ type AllowedAction struct {
 		// the pull request's state. `dependabot_unavailable` is on
 		// a Dependabot pull request's `bot_rebase` and `bot_recreate` when the forge's
 		// credential can't send Dependabot commands (a GitHub App with no
-		// personal access token saved), and `rerun_unsupported` is on
+		// saved token and no usable linked account), and `rerun_unsupported` is on
 		// `rerun_checks` when the forge has no rerun route (a Forgejo
 		// older than version 17). `message` is the reason to show. A row
 		// names its forge kind, not its host, so either is set only when
@@ -3498,7 +3498,7 @@ type ForgeHealth struct {
 	// only when every host of the kind locks it.
 	ActionLock *ActionLock `json:"actionLock,omitempty"`
 
-	// Blocks What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no personal access token saved), with the same `message` as the block on a Dependabot pull request's `bot_rebase` and `bot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none.
+	// Blocks What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no saved token and no usable linked account), with the same `message` as the block on a Dependabot pull request's `bot_rebase` and `bot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none.
 	Blocks *[]struct {
 		// Code The same codes as `AllowedAction.blocked.code`. A client
 		// should show `message` for a code it doesn't know.
@@ -10773,10 +10773,10 @@ type ClientInterface interface {
 	// account or App installation by a label that carries no secret and no
 	// user id (`app:<installation id>`, `token:<short hash>`,
 	// `public:<name>`). Only the buckets of the caller's own
-	// credentials are returned. They are matched to the credentials
-	// the caller has saved, and a GitHub App installation id is a number the
-	// caller types in, so until the dashboard has one user, someone who saves
-	// another account's installation id sees that installation's counts. `budgets` are the rate limits each forge last
+	// credentials are returned. They are matched to the
+	// caller's App installations, saved token and Forgejo account. An
+	// installation is saved only when GitHub lists it for the caller's
+	// linked account. `budgets` are the rate limits each forge last
 	// reported, the same figures as `forges` on GET /api/v1/dashboard.
 	//
 	// Corresponds with GET /api/v1/stats/forge-api (the `GetForgeApiStats` operationId).
@@ -14587,10 +14587,10 @@ func (c *Client) VerifyForgejoInstance(ctx context.Context, body VerifyForgejoIn
 // account or App installation by a label that carries no secret and no
 // user id (`app:<installation id>`, `token:<short hash>`,
 // `public:<name>`). Only the buckets of the caller's own
-// credentials are returned. They are matched to the credentials
-// the caller has saved, and a GitHub App installation id is a number the
-// caller types in, so until the dashboard has one user, someone who saves
-// another account's installation id sees that installation's counts. `budgets` are the rate limits each forge last
+// credentials are returned. They are matched to the
+// caller's App installations, saved token and Forgejo account. An
+// installation is saved only when GitHub lists it for the caller's
+// linked account. `budgets` are the rate limits each forge last
 // reported, the same figures as `forges` on GET /api/v1/dashboard.
 //
 // Corresponds with GET /api/v1/stats/forge-api (the `GetForgeApiStats` operationId).
@@ -20944,10 +20944,10 @@ type ClientWithResponsesInterface interface {
 	// account or App installation by a label that carries no secret and no
 	// user id (`app:<installation id>`, `token:<short hash>`,
 	// `public:<name>`). Only the buckets of the caller's own
-	// credentials are returned. They are matched to the credentials
-	// the caller has saved, and a GitHub App installation id is a number the
-	// caller types in, so until the dashboard has one user, someone who saves
-	// another account's installation id sees that installation's counts. `budgets` are the rate limits each forge last
+	// credentials are returned. They are matched to the
+	// caller's App installations, saved token and Forgejo account. An
+	// installation is saved only when GitHub lists it for the caller's
+	// linked account. `budgets` are the rate limits each forge last
 	// reported, the same figures as `forges` on GET /api/v1/dashboard.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -28854,10 +28854,10 @@ func (c *ClientWithResponses) VerifyForgejoInstanceWithResponse(ctx context.Cont
 // account or App installation by a label that carries no secret and no
 // user id (`app:<installation id>`, `token:<short hash>`,
 // `public:<name>`). Only the buckets of the caller's own
-// credentials are returned. They are matched to the credentials
-// the caller has saved, and a GitHub App installation id is a number the
-// caller types in, so until the dashboard has one user, someone who saves
-// another account's installation id sees that installation's counts. `budgets` are the rate limits each forge last
+// credentials are returned. They are matched to the
+// caller's App installations, saved token and Forgejo account. An
+// installation is saved only when GitHub lists it for the caller's
+// linked account. `budgets` are the rate limits each forge last
 // reported, the same figures as `forges` on GET /api/v1/dashboard.
 //
 // Returns a wrapper object for the known response body format(s).
