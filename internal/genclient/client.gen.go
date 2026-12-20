@@ -6414,13 +6414,16 @@ type ReleaseCounts struct {
 	} `json:"repositories"`
 }
 
-// ReleaseDetails What the release dialog shows for a published release.
+// ReleaseDetails What the release dialog shows for a published release or pre-release.
 type ReleaseDetails struct {
 	// Name The release's title. Empty when the forge has none, and then the tag is the title.
 	Name string `json:"name"`
 
 	// Notes A pull request's description, or the release notes of a release pull request.
 	Notes DetailsBody `json:"notes"`
+
+	// Prerelease True for a pre-release, so a client can label it as one.
+	Prerelease bool `json:"prerelease"`
 
 	// PublishedAt When it was published, RFC 3339. Always set, since a release with no publish date is a 404 instead.
 	PublishedAt string `json:"publishedAt"`
@@ -7690,8 +7693,8 @@ type GetReleaseDetailsParams struct {
 	// answer is built from that delivery instead (title, link, publish
 	// date and notes, with no reactions, which no event reports), and
 	// `current` is true. A later delivery for the tag replaces it, and one
-	// that deleted the release, or left it a draft or a pre-release, is a
-	// 404. A forge that sends no release events has nothing held, so the
+	// that deleted the release, or left it a draft or unpublished, is a
+	// 404. A pre-release is held and answered like any other. A forge that sends no release events has nothing held, so the
 	// live read runs as before.
 	Cached *bool `form:"cached,omitempty" json:"cached,omitempty"`
 }
@@ -10183,8 +10186,9 @@ type ClientInterface interface {
 	// first 10 people while `count` is the full number.
 	//
 	// The error answers are those of GET /api/v1/pull-requests/details, with
-	// the same codes. A tag that has no published release is a 404, and so is a draft,
-	// a pre-release or a release with no publish date.
+	// the same codes. A pre-release is answered like a release, with
+	// `prerelease` true. A tag that has no published release is a 404, and so
+	// is a draft or a release with no publish date.
 	//
 	// Corresponds with GET /api/v1/releases/details (the `GetReleaseDetails` operationId).
 	GetReleaseDetails(ctx context.Context, params *GetReleaseDetailsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13756,8 +13760,9 @@ func (c *Client) ListReleases(ctx context.Context, params *ListReleasesParams, r
 // first 10 people while `count` is the full number.
 //
 // The error answers are those of GET /api/v1/pull-requests/details, with
-// the same codes. A tag that has no published release is a 404, and so is a draft,
-// a pre-release or a release with no publish date.
+// the same codes. A pre-release is answered like a release, with
+// `prerelease` true. A tag that has no published release is a 404, and so
+// is a draft or a release with no publish date.
 //
 // Corresponds with GET /api/v1/releases/details (the `GetReleaseDetails` operationId).
 func (c *Client) GetReleaseDetails(ctx context.Context, params *GetReleaseDetailsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -20342,8 +20347,9 @@ type ClientWithResponsesInterface interface {
 	// first 10 people while `count` is the full number.
 	//
 	// The error answers are those of GET /api/v1/pull-requests/details, with
-	// the same codes. A tag that has no published release is a 404, and so is a draft,
-	// a pre-release or a release with no publish date.
+	// the same codes. A pre-release is answered like a release, with
+	// `prerelease` true. A tag that has no published release is a 404, and so
+	// is a draft or a release with no publish date.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -28107,8 +28113,9 @@ func (c *ClientWithResponses) ListReleasesWithResponse(ctx context.Context, para
 // first 10 people while `count` is the full number.
 //
 // The error answers are those of GET /api/v1/pull-requests/details, with
-// the same codes. A tag that has no published release is a 404, and so is a draft,
-// a pre-release or a release with no publish date.
+// the same codes. A pre-release is answered like a release, with
+// `prerelease` true. A tag that has no published release is a 404, and so
+// is a draft or a release with no publish date.
 //
 // Returns a wrapper object for the known response body format(s).
 //
