@@ -1707,6 +1707,42 @@ func (e GetMilestoneIssuesParamsState) Valid() bool {
 	}
 }
 
+// Defines values for ListReleasesParamsStatus.
+const (
+	Prerelease ListReleasesParamsStatus = "prerelease"
+	Published  ListReleasesParamsStatus = "published"
+)
+
+// Valid indicates whether the value is a known member of the ListReleasesParamsStatus enum.
+func (e ListReleasesParamsStatus) Valid() bool {
+	switch e {
+	case Prerelease:
+		return true
+	case Published:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListReleasesParamsSort.
+const (
+	Newest     ListReleasesParamsSort = "newest"
+	Repository ListReleasesParamsSort = "repository"
+)
+
+// Valid indicates whether the value is a known member of the ListReleasesParamsSort enum.
+func (e ListReleasesParamsSort) Valid() bool {
+	switch e {
+	case Newest:
+		return true
+	case Repository:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListServerEventsParamsInitiator.
 const (
 	ListServerEventsParamsInitiatorAutoMerge        ListServerEventsParamsInitiator = "auto_merge"
@@ -5206,6 +5242,28 @@ type ProviderStatus struct {
 // ProviderStatusIndicator The status page's overall level. It covers every GitHub component, including ones the dashboard doesn't use, so read incidents and components for what concerns this service. A word the page sends that isn't listed here is reported as `minor`.
 type ProviderStatusIndicator string
 
+// PublishedRelease defines model for PublishedRelease.
+type PublishedRelease struct {
+	Forge Forge `json:"forge"`
+
+	// Id The forge's id for the release, which stays when its tag changes.
+	Id     int64 `json:"id"`
+	Latest bool  `json:"latest"`
+
+	// Name The release's title, empty when it has none.
+	Name        string    `json:"name"`
+	Prerelease  bool      `json:"prerelease"`
+	PublishedAt time.Time `json:"publishedAt"`
+
+	// Repo "owner/repo".
+	Repo string `json:"repo"`
+
+	// Summary The first line of text in the notes, empty when there is none.
+	Summary string `json:"summary"`
+	Tag     string `json:"tag"`
+	Url     string `json:"url"`
+}
+
 // PullRequest defines model for PullRequest.
 type PullRequest struct {
 	// AllowedActions The actions this pull request offers, worked out on the server
@@ -6286,6 +6344,24 @@ type ReferenceStatesRequest struct {
 	Items []ReferenceRef `json:"items"`
 }
 
+// ReleaseCounts defines model for ReleaseCounts.
+type ReleaseCounts struct {
+	Forgejo int `json:"forgejo"`
+	Github  int `json:"github"`
+
+	// Latest What `latest=true` would list.
+	Latest     int `json:"latest"`
+	Prerelease int `json:"prerelease"`
+	Published  int `json:"published"`
+
+	// Repositories Every repository with a release, by name.
+	Repositories []struct {
+		Count int    `json:"count"`
+		Forge Forge  `json:"forge"`
+		Repo  string `json:"repo"`
+	} `json:"repositories"`
+}
+
 // ReleaseDetails What the release dialog shows for a published release.
 type ReleaseDetails struct {
 	// Name The release's title. Empty when the forge has none, and then the tag is the title.
@@ -6310,6 +6386,40 @@ type ReleaseDetails struct {
 
 	// Url The release's page on the forge.
 	Url string `json:"url"`
+}
+
+// ReleaseForge defines model for ReleaseForge.
+type ReleaseForge struct {
+	Forge Forge `json:"forge"`
+
+	// LastReadAt When the server last got releases from this forge, by reading them
+	// or by webhook. Absent when it never has.
+	LastReadAt *time.Time `json:"lastReadAt,omitempty"`
+
+	// Readable False when the dashboard's last refresh couldn't read the forge, or
+	// a repository's releases couldn't be read from it.
+	Readable bool `json:"readable"`
+}
+
+// Releases defines model for Releases.
+type Releases struct {
+	// All Releases with no filter at all.
+	All    int           `json:"all"`
+	Counts ReleaseCounts `json:"counts"`
+
+	// Filling True while a repository's first read has neither finished nor
+	// failed, so a short list is not mistaken for a repository with no
+	// releases.
+	Filling bool `json:"filling"`
+
+	// Forges Each forge that has a repository on the list or being read.
+	Forges   []ReleaseForge     `json:"forges"`
+	Page     int                `json:"page"`
+	PerPage  int                `json:"perPage"`
+	Releases []PublishedRelease `json:"releases"`
+
+	// Total Releases matching every filter.
+	Total int `json:"total"`
 }
 
 // RepoIgnoreRequest Which repo to ignore, and in which scope(s). At least one
@@ -7475,6 +7585,42 @@ type GetPullRequestRerunnableParams struct {
 	// Number Matching a PullRequest.number from GET /api/v1/dashboard.
 	Number int `form:"number" json:"number"`
 }
+
+// ListReleasesParams defines parameters for ListReleases.
+type ListReleasesParams struct {
+	// Status `published` leaves pre-releases out, `prerelease` lists only them.
+	Status *ListReleasesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Forge  *Forge                    `form:"forge,omitempty" json:"forge,omitempty"`
+
+	// Repository "owner/repo". Only that repository's releases.
+	Repository *string `form:"repository,omitempty" json:"repository,omitempty"`
+
+	// Latest Only each repository's latest release.
+	Latest *bool `form:"latest,omitempty" json:"latest,omitempty"`
+
+	// PublishedAfter Only releases published at or after this time.
+	PublishedAfter *time.Time `form:"publishedAfter,omitempty" json:"publishedAfter,omitempty"`
+
+	// PublishedBefore Only releases published before this time.
+	PublishedBefore *time.Time `form:"publishedBefore,omitempty" json:"publishedBefore,omitempty"`
+
+	// Q Text to find, ignoring case, in the repository, tag or title.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Sort `newest` lists the last published first. `repository` groups by
+	// repository name, newest first within each.
+	Sort *ListReleasesParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Page A page past the last is empty.
+	Page    *int `form:"page,omitempty" json:"page,omitempty"`
+	PerPage *int `form:"perPage,omitempty" json:"perPage,omitempty"`
+}
+
+// ListReleasesParamsStatus defines parameters for ListReleases.
+type ListReleasesParamsStatus string
+
+// ListReleasesParamsSort defines parameters for ListReleases.
+type ListReleasesParamsSort string
 
 // GetReleaseDetailsParams defines parameters for GetReleaseDetails.
 type GetReleaseDetailsParams struct {
@@ -9944,6 +10090,29 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/references/states (the `GetReferenceStates` operationId).
 	GetReferenceStates(ctx context.Context, body GetReferenceStatesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListReleases List the published releases of every repository
+	//
+	// Every published release and pre-release of the connected repositories,
+	// filtered, sorted and paged by the server. Drafts are never listed. A
+	// repository ignored for pull requests, or no longer tracked, is left out.
+	//
+	// The server keeps the list. It reads each repository's releases from the
+	// forge once, then follows the forge's webhooks, so this request never
+	// reads a forge. A release published while no delivery could arrive is
+	// not picked up later. `summary` is the first line of text in the notes,
+	// without Markdown marks; the notes themselves come from
+	// GET /api/v1/releases/details.
+	//
+	// `latest` marks each repository's newest published release that isn't a
+	// pre-release, by publish date.
+	//
+	// Each figure in `counts` is over the releases the other filters leave,
+	// so it says how many choosing that option would list. `total` is how
+	// many match every filter, `all` how many there are with none.
+	//
+	// Corresponds with GET /api/v1/releases (the `ListReleases` operationId).
+	ListReleases(ctx context.Context, params *ListReleasesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetReleaseDetails Read a published release's title and notes, on demand
 	//
@@ -13484,6 +13653,39 @@ func (c *Client) GetReferenceStates(ctx context.Context, body GetReferenceStates
 	return c.Client.Do(req)
 }
 
+// ListReleases List the published releases of every repository
+//
+// Every published release and pre-release of the connected repositories,
+// filtered, sorted and paged by the server. Drafts are never listed. A
+// repository ignored for pull requests, or no longer tracked, is left out.
+//
+// The server keeps the list. It reads each repository's releases from the
+// forge once, then follows the forge's webhooks, so this request never
+// reads a forge. A release published while no delivery could arrive is
+// not picked up later. `summary` is the first line of text in the notes,
+// without Markdown marks; the notes themselves come from
+// GET /api/v1/releases/details.
+//
+// `latest` marks each repository's newest published release that isn't a
+// pre-release, by publish date.
+//
+// Each figure in `counts` is over the releases the other filters leave,
+// so it says how many choosing that option would list. `total` is how
+// many match every filter, `all` how many there are with none.
+//
+// Corresponds with GET /api/v1/releases (the `ListReleases` operationId).
+func (c *Client) ListReleases(ctx context.Context, params *ListReleasesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListReleasesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetReleaseDetails Read a published release's title and notes, on demand
 //
 // What the release dialog on the Main branches page shows for a
@@ -16715,6 +16917,168 @@ func NewGetReferenceStatesRequestWithBody(server string, contentType string, bod
 	return req, nil
 }
 
+// NewListReleasesRequest constructs an http.Request for the ListReleases method
+func NewListReleasesRequest(server string, params *ListReleasesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/releases")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Forge != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "forge", *params.Forge, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Repository != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "repository", *params.Repository, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Latest != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "latest", *params.Latest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PublishedAfter != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "publishedAfter", *params.PublishedAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PublishedBefore != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "publishedBefore", *params.PublishedBefore, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PerPage != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "perPage", *params.PerPage, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetReleaseDetailsRequest constructs an http.Request for the GetReleaseDetails method
 func NewGetReleaseDetailsRequest(server string, params *GetReleaseDetailsParams) (*http.Request, error) {
 	var err error
@@ -19881,6 +20245,31 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/references/states (the `GetReferenceStates` operationId).
 	GetReferenceStatesWithResponse(ctx context.Context, body GetReferenceStatesJSONRequestBody, reqEditors ...RequestEditorFn) (*GetReferenceStatesResponse, error)
+
+	// ListReleasesWithResponse List the published releases of every repository
+	//
+	// Every published release and pre-release of the connected repositories,
+	// filtered, sorted and paged by the server. Drafts are never listed. A
+	// repository ignored for pull requests, or no longer tracked, is left out.
+	//
+	// The server keeps the list. It reads each repository's releases from the
+	// forge once, then follows the forge's webhooks, so this request never
+	// reads a forge. A release published while no delivery could arrive is
+	// not picked up later. `summary` is the first line of text in the notes,
+	// without Markdown marks; the notes themselves come from
+	// GET /api/v1/releases/details.
+	//
+	// `latest` marks each repository's newest published release that isn't a
+	// pre-release, by publish date.
+	//
+	// Each figure in `counts` is over the releases the other filters leave,
+	// so it says how many choosing that option would list. `total` is how
+	// many match every filter, `all` how many there are with none.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/releases (the `ListReleases` operationId).
+	ListReleasesWithResponse(ctx context.Context, params *ListReleasesParams, reqEditors ...RequestEditorFn) (*ListReleasesResponse, error)
 
 	// GetReleaseDetailsWithResponse Read a published release's title and notes, on demand
 	//
@@ -23901,6 +24290,68 @@ func (r GetReferenceStatesResponse) ContentType() string {
 	return ""
 }
 
+type ListReleasesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Releases
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListReleasesResponse) GetJSON200() *Releases {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListReleasesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListReleasesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListReleasesResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ListReleasesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListReleasesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListReleasesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListReleasesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetReleaseDetailsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -27553,6 +28004,37 @@ func (c *ClientWithResponses) GetReferenceStatesWithResponse(ctx context.Context
 	return ParseGetReferenceStatesResponse(rsp)
 }
 
+// ListReleasesWithResponse List the published releases of every repository
+//
+// Every published release and pre-release of the connected repositories,
+// filtered, sorted and paged by the server. Drafts are never listed. A
+// repository ignored for pull requests, or no longer tracked, is left out.
+//
+// The server keeps the list. It reads each repository's releases from the
+// forge once, then follows the forge's webhooks, so this request never
+// reads a forge. A release published while no delivery could arrive is
+// not picked up later. `summary` is the first line of text in the notes,
+// without Markdown marks; the notes themselves come from
+// GET /api/v1/releases/details.
+//
+// `latest` marks each repository's newest published release that isn't a
+// pre-release, by publish date.
+//
+// Each figure in `counts` is over the releases the other filters leave,
+// so it says how many choosing that option would list. `total` is how
+// many match every filter, `all` how many there are with none.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/releases (the `ListReleases` operationId).
+func (c *ClientWithResponses) ListReleasesWithResponse(ctx context.Context, params *ListReleasesParams, reqEditors ...RequestEditorFn) (*ListReleasesResponse, error) {
+	rsp, err := c.ListReleases(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListReleasesResponse(rsp)
+}
+
 // GetReleaseDetailsWithResponse Read a published release's title and notes, on demand
 //
 // What the release dialog on the Main branches page shows for a
@@ -31116,6 +31598,53 @@ func ParseGetReferenceStatesResponse(rsp *http.Response) (*GetReferenceStatesRes
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListReleasesResponse parses an HTTP response from a ListReleasesWithResponse call
+func ParseListReleasesResponse(rsp *http.Response) (*ListReleasesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListReleasesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Releases
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 
