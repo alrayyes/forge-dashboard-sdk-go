@@ -4659,6 +4659,12 @@ type MainBranch struct {
 	// whose only trouble is a cancelled run reads as cancelled in both.
 	Status MainBranchStatus `json:"status"`
 
+	// Unreleased What the default branch holds beyond `latestRelease`, the release
+	// it is counted from. Absent when the branch holds nothing more, when
+	// there is no release, and for a Forgejo row, which isn't compared
+	// yet. Kept with the row, so reading it costs no forge request.
+	Unreleased *MainBranchUnreleased `json:"unreleased,omitempty"`
+
 	// Url The repository's own page on its forge.
 	Url string `json:"url"`
 
@@ -4768,6 +4774,20 @@ type MainBranchRun struct {
 // `runs` or whose job list was cut short (`jobsTruncated`). A branch
 // whose only trouble is a cancelled run reads as cancelled in both.
 type MainBranchStatus string
+
+// MainBranchUnreleased The commits on a default branch that aren't in its latest release.
+type MainBranchUnreleased struct {
+	// Commits How many commits the branch is ahead of the release's tag. 0 when unknown is true.
+	Commits int `json:"commits"`
+
+	// OldestCommittedAt When the oldest of those commits was committed, or null when the forge didn't say.
+	OldestCommittedAt *time.Time `json:"oldestCommittedAt"`
+
+	// Unknown True when the forge couldn't be asked and nothing read earlier
+	// answers for this release, so the branch may be ahead by any number.
+	// Absent otherwise.
+	Unknown *bool `json:"unknown,omitempty"`
+}
 
 // MainBranches Every default branch the page lists, in no particular order. There is
 // no tally: a client counts the rows it holds, so the filter pills and
@@ -8374,7 +8394,8 @@ type ClientInterface interface {
 	// than the board asks for, with the level it has (`none` or `read`).
 	// The server's app is checked too when the server has its key. Its list
 	// is read with its name, so it is kept as long as the name is.
-	// Optional ones (`workflows`, `vulnerability_alerts`) are listed with
+	// Optional ones (`workflows`, `vulnerability_alerts`,
+	// `secret_scanning_alerts`) are listed with
 	// `optional: true`, and a client doesn't warn about them. An empty list
 	// means nothing is missing. It is `null` when permissions could not be
 	// checked: the server has no key for its app, or GitHub could not be
@@ -8557,7 +8578,8 @@ type ClientInterface interface {
 	// OAuth on install. Repository permissions: read and write for
 	// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 	// and `workflows`; read for `checks`, `statuses`, `administration`,
-	// `vulnerability_alerts` and `metadata`. The suggested `name` is
+	// `vulnerability_alerts`, `secret_scanning_alerts` and `metadata`. The
+	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
 	// `hook_attributes.url` is the board's GitHub webhook address.
@@ -8602,7 +8624,8 @@ type ClientInterface interface {
 	// OAuth on install. Repository permissions: read and write for
 	// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 	// and `workflows`; read for `checks`, `statuses`, `administration`,
-	// `vulnerability_alerts` and `metadata`. The suggested `name` is
+	// `vulnerability_alerts`, `secret_scanning_alerts` and `metadata`. The
+	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
 	// `hook_attributes.url` is the board's GitHub webhook address.
@@ -11328,7 +11351,8 @@ func (c *Client) RemoveGitHubApp(ctx context.Context, reqEditors ...RequestEdito
 // than the board asks for, with the level it has (`none` or `read`).
 // The server's app is checked too when the server has its key. Its list
 // is read with its name, so it is kept as long as the name is.
-// Optional ones (`workflows`, `vulnerability_alerts`) are listed with
+// Optional ones (`workflows`, `vulnerability_alerts`,
+// `secret_scanning_alerts`) are listed with
 // `optional: true`, and a client doesn't warn about them. An empty list
 // means nothing is missing. It is `null` when permissions could not be
 // checked: the server has no key for its app, or GitHub could not be
@@ -11551,7 +11575,8 @@ func (c *Client) FinishGitHubAppManifest(ctx context.Context, params *FinishGitH
 // OAuth on install. Repository permissions: read and write for
 // `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 // and `workflows`; read for `checks`, `statuses`, `administration`,
-// `vulnerability_alerts` and `metadata`. The suggested `name` is
+// `vulnerability_alerts`, `secret_scanning_alerts` and `metadata`. The
+// suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
 // `hook_attributes.url` is the board's GitHub webhook address.
@@ -11606,7 +11631,8 @@ func (c *Client) StartGitHubAppManifestWithBody(ctx context.Context, contentType
 // OAuth on install. Repository permissions: read and write for
 // `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 // and `workflows`; read for `checks`, `statuses`, `administration`,
-// `vulnerability_alerts` and `metadata`. The suggested `name` is
+// `vulnerability_alerts`, `secret_scanning_alerts` and `metadata`. The
+// suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
 // `hook_attributes.url` is the board's GitHub webhook address.
@@ -18499,7 +18525,8 @@ type ClientWithResponsesInterface interface {
 	// than the board asks for, with the level it has (`none` or `read`).
 	// The server's app is checked too when the server has its key. Its list
 	// is read with its name, so it is kept as long as the name is.
-	// Optional ones (`workflows`, `vulnerability_alerts`) are listed with
+	// Optional ones (`workflows`, `vulnerability_alerts`,
+	// `secret_scanning_alerts`) are listed with
 	// `optional: true`, and a client doesn't warn about them. An empty list
 	// means nothing is missing. It is `null` when permissions could not be
 	// checked: the server has no key for its app, or GitHub could not be
@@ -18686,7 +18713,8 @@ type ClientWithResponsesInterface interface {
 	// OAuth on install. Repository permissions: read and write for
 	// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 	// and `workflows`; read for `checks`, `statuses`, `administration`,
-	// `vulnerability_alerts` and `metadata`. The suggested `name` is
+	// `vulnerability_alerts`, `secret_scanning_alerts` and `metadata`. The
+	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
 	// `hook_attributes.url` is the board's GitHub webhook address.
@@ -18731,7 +18759,8 @@ type ClientWithResponsesInterface interface {
 	// OAuth on install. Repository permissions: read and write for
 	// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 	// and `workflows`; read for `checks`, `statuses`, `administration`,
-	// `vulnerability_alerts` and `metadata`. The suggested `name` is
+	// `vulnerability_alerts`, `secret_scanning_alerts` and `metadata`. The
+	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
 	// `hook_attributes.url` is the board's GitHub webhook address.
@@ -25893,7 +25922,8 @@ func (c *ClientWithResponses) RemoveGitHubAppWithResponse(ctx context.Context, r
 // than the board asks for, with the level it has (`none` or `read`).
 // The server's app is checked too when the server has its key. Its list
 // is read with its name, so it is kept as long as the name is.
-// Optional ones (`workflows`, `vulnerability_alerts`) are listed with
+// Optional ones (`workflows`, `vulnerability_alerts`,
+// `secret_scanning_alerts`) are listed with
 // `optional: true`, and a client doesn't warn about them. An empty list
 // means nothing is missing. It is `null` when permissions could not be
 // checked: the server has no key for its app, or GitHub could not be
@@ -26104,7 +26134,8 @@ func (c *ClientWithResponses) FinishGitHubAppManifestWithResponse(ctx context.Co
 // OAuth on install. Repository permissions: read and write for
 // `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 // and `workflows`; read for `checks`, `statuses`, `administration`,
-// `vulnerability_alerts` and `metadata`. The suggested `name` is
+// `vulnerability_alerts`, `secret_scanning_alerts` and `metadata`. The
+// suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
 // `hook_attributes.url` is the board's GitHub webhook address.
@@ -26155,7 +26186,8 @@ func (c *ClientWithResponses) StartGitHubAppManifestWithBodyWithResponse(ctx con
 // OAuth on install. Repository permissions: read and write for
 // `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 // and `workflows`; read for `checks`, `statuses`, `administration`,
-// `vulnerability_alerts` and `metadata`. The suggested `name` is
+// `vulnerability_alerts`, `secret_scanning_alerts` and `metadata`. The
+// suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
 // `hook_attributes.url` is the board's GitHub webhook address.
