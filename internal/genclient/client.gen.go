@@ -3975,9 +3975,14 @@ type Issue struct {
 	ReferencedByPullRequests []LinkedPullRequest `json:"referencedByPullRequests"`
 
 	// Repo Examples: alrayyes/hush-hush
-	Repo      string    `json:"repo"`
-	Title     string    `json:"title"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	Repo string `json:"repo"`
+
+	// SubIssues How many of an issue's sub-issues are closed. Left out for an issue
+	// with none, and for a forge without sub-issues (Forgejo). It comes with
+	// the issue list, so it costs the forge no request per issue.
+	SubIssues *SubIssueProgress `json:"subIssues,omitempty"`
+	Title     string            `json:"title"`
+	UpdatedAt time.Time         `json:"updatedAt"`
 
 	// Url The real issue URL on its own forge.
 	Url string `json:"url"`
@@ -5001,9 +5006,14 @@ type MilestoneIssue struct {
 	Number    int                  `json:"number"`
 	Repo      string               `json:"repo"`
 	State     MilestoneIssueState  `json:"state"`
-	Title     string               `json:"title"`
-	UpdatedAt time.Time            `json:"updatedAt"`
-	Url       string               `json:"url"`
+
+	// SubIssues How many of an issue's sub-issues are closed. Left out for an issue
+	// with none, and for a forge without sub-issues (Forgejo). It comes with
+	// the issue list, so it costs the forge no request per issue.
+	SubIssues *SubIssueProgress `json:"subIssues,omitempty"`
+	Title     string            `json:"title"`
+	UpdatedAt time.Time         `json:"updatedAt"`
+	Url       string            `json:"url"`
 }
 
 // MilestoneIssueState defines model for MilestoneIssue.State.
@@ -7229,6 +7239,19 @@ type Status struct {
 // started has not finished. `ready`: it has, or there was nothing to
 // read. `stopping`: the server has begun to shut down.
 type StatusPhase string
+
+// SubIssueProgress How many of an issue's sub-issues are closed. Left out for an issue
+// with none, and for a forge without sub-issues (Forgejo). It comes with
+// the issue list, so it costs the forge no request per issue.
+type SubIssueProgress struct {
+	// Done Sub-issues that are closed, for whatever reason.
+	//
+	// Examples: 3
+	Done int `json:"done"`
+
+	// Total Examples: 7
+	Total int `json:"total"`
+}
 
 // UpdateRequest defines model for UpdateRequest.
 type UpdateRequest struct {
