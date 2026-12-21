@@ -3975,7 +3975,10 @@ type Issue struct {
 	// blocker that is closed doesn't count. It comes with the issue list, so
 	// it costs the forge no request per issue.
 	BlockedBy *BlockedBy `json:"blockedBy,omitempty"`
-	CreatedAt time.Time  `json:"createdAt"`
+
+	// CommentCount How many comments the issue has. Absent where the forge doesn't say (Forgejo today), so a client must not read it as zero.
+	CommentCount *int      `json:"commentCount,omitempty"`
+	CreatedAt    time.Time `json:"createdAt"`
 
 	// DueOn The issue's due date as a calendar date, left out when it has none.
 	// Only a forge with due dates on issues sends it (Forgejo today);
@@ -4000,6 +4003,15 @@ type Issue struct {
 	// the server leaves it out of `issues` as well.
 	Housekeeping bool    `json:"housekeeping"`
 	Labels       []Label `json:"labels"`
+
+	// LastCommentAt When the newest comment on the issue was written (RFC 3339). Absent when it has no comment, and on Forgejo, which doesn't send it yet. It comes with the issue list, so it costs the forge no request per issue.
+	LastCommentAt *time.Time `json:"lastCommentAt,omitempty"`
+
+	// LastCommentBy The login of whoever wrote the issue's newest comment. Absent when it has no comment, when the commenter's account is deleted, and on Forgejo, which doesn't send it yet.
+	LastCommentBy *string `json:"lastCommentBy,omitempty"`
+
+	// LastCommentIsMe Whether the signed-in user wrote the newest comment, compared like authorIsMe. Absent when there is no comment or neither login is known, so a client must not read it as false.
+	LastCommentIsMe *bool `json:"lastCommentIsMe,omitempty"`
 
 	// LinkedPullRequests The open pull requests that will close the issue when they merge,
 	// the other side of a pull request's `closesIssues`, ordered by
@@ -5112,15 +5124,27 @@ type MilestoneIssue struct {
 	// closed. Forgejo's issue read carries no such field, so it is always
 	// null there, and a client then shows the issue as closed with no
 	// "closed by".
-	ClosedBy  *MilestoneIssueClosedBy `json:"closedBy"`
-	CreatedAt time.Time               `json:"createdAt"`
-	DueOn     *openapi_types.Date     `json:"dueOn,omitempty"`
+	ClosedBy *MilestoneIssueClosedBy `json:"closedBy"`
+
+	// CommentCount How many comments the issue has. Absent where the forge doesn't say (Forgejo today), so a client must not read it as zero.
+	CommentCount *int                `json:"commentCount,omitempty"`
+	CreatedAt    time.Time           `json:"createdAt"`
+	DueOn        *openapi_types.Date `json:"dueOn,omitempty"`
 
 	// FirstContribution Present and true when the forge says this is the author's first contribution to the repository. Forgejo reports nothing, so it is never present there.
 	FirstContribution *bool   `json:"firstContribution,omitempty"`
 	Forge             Forge   `json:"forge"`
 	Housekeeping      bool    `json:"housekeeping"`
 	Labels            []Label `json:"labels"`
+
+	// LastCommentAt When the newest comment on the issue was written (RFC 3339). Absent when it has no comment, and on Forgejo, which doesn't send it yet.
+	LastCommentAt *time.Time `json:"lastCommentAt,omitempty"`
+
+	// LastCommentBy The login of whoever wrote the issue's newest comment. Absent when it has no comment, when the commenter's account is deleted, and on Forgejo, which doesn't send it yet.
+	LastCommentBy *string `json:"lastCommentBy,omitempty"`
+
+	// LastCommentIsMe Whether the signed-in user wrote the newest comment, compared like authorIsMe. Absent when there is no comment or neither login is known, so a client must not read it as false.
+	LastCommentIsMe *bool `json:"lastCommentIsMe,omitempty"`
 
 	// Linked The open pull requests related to the issue, each with its
 	// relation, ordered by repository and number. Always present, and
