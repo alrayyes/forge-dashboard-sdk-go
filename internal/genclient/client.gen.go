@@ -981,6 +981,24 @@ func (e MainBranchVisibility) Valid() bool {
 	}
 }
 
+// Defines values for MainBranchDeploymentState.
+const (
+	MainBranchDeploymentStateFailed  MainBranchDeploymentState = "failed"
+	MainBranchDeploymentStateSuccess MainBranchDeploymentState = "success"
+)
+
+// Valid indicates whether the value is a known member of the MainBranchDeploymentState enum.
+func (e MainBranchDeploymentState) Valid() bool {
+	switch e {
+	case MainBranchDeploymentStateFailed:
+		return true
+	case MainBranchDeploymentStateSuccess:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MainBranchStatus.
 const (
 	MainBranchStatusAwaitingApproval MainBranchStatus = "awaiting_approval"
@@ -4542,6 +4560,12 @@ type MainBranch struct {
 	// Commit The newest commit, or null when the forge reported none (an empty repository, or no run on Forgejo to name one from).
 	Commit *MainBranchCommit `json:"commit"`
 
+	// Deployments Where the repository is deployed, one entry per environment, failed
+	// ones first. Absent when there are none, when the read was refused
+	// and for a Forgejo row. Kept with the row, so reading it costs no
+	// forge request.
+	Deployments *[]MainBranchDeployment `json:"deployments,omitempty"`
+
 	// DurationSeconds How long the pipeline ran, from its first job starting to its last
 	// finishing. On GitHub it is the run that finished last, alone, since
 	// a commit's workflows run on their own schedules and days can pass
@@ -4703,6 +4727,32 @@ type MainBranchCommit struct {
 	// Url The commit's page on its forge. Absent when unknown.
 	Url *string `json:"url,omitempty"`
 }
+
+// MainBranchDeployment The newest finished deployment to one environment of a repository.
+type MainBranchDeployment struct {
+	// At When the forge last reported on the deployment, or null when it didn't say.
+	At          *time.Time `json:"at"`
+	Environment string     `json:"environment"`
+
+	// Live What the environment still runs after a failure. Only on a failed deployment.
+	Live *struct {
+		Sha string  `json:"sha"`
+		Tag *string `json:"tag,omitempty"`
+	} `json:"live,omitempty"`
+
+	// Sha The deployed commit, shortened to seven characters.
+	Sha   string                    `json:"sha"`
+	State MainBranchDeploymentState `json:"state"`
+
+	// Tag The tag that was deployed. Absent when a branch or a bare commit was.
+	Tag *string `json:"tag,omitempty"`
+
+	// Url The deployment's log page. Only an http or https address is ever sent.
+	Url *string `json:"url,omitempty"`
+}
+
+// MainBranchDeploymentState defines model for MainBranchDeployment.State.
+type MainBranchDeploymentState string
 
 // MainBranchRelease A repository's latest published release.
 type MainBranchRelease struct {
