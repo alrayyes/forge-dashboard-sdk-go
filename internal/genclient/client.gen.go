@@ -2465,6 +2465,33 @@ type AutoUpdateUnavailable struct {
 // AutoUpdateUnavailableCode defines model for AutoUpdateUnavailable.Code.
 type AutoUpdateUnavailableCode string
 
+// BlockedBy What still blocks an issue. Left out for an issue nothing open blocks,
+// and for a forge without issue dependencies (Forgejo, for now). A
+// blocker that is closed doesn't count. It comes with the issue list, so
+// it costs the forge no request per issue.
+type BlockedBy struct {
+	// Blockers The first open blockers the forge named, at most three. Fewer than
+	// `open` when there are more, or when a closed blocker came first, so
+	// a client says "and 1 more" from the difference.
+	Blockers *[]Blocker `json:"blockers,omitempty"`
+
+	// Open Blockers still open, listed or not.
+	//
+	// Examples: 2
+	Open int `json:"open"`
+}
+
+// Blocker One issue that blocks another, in any repository.
+type Blocker struct {
+	// Number Examples: 46
+	Number int `json:"number"`
+
+	// Repo The blocker's repository, as `owner/name`.
+	//
+	// Examples: alrayyes/forge-dashboard
+	Repo string `json:"repo"`
+}
+
 // BotRequest defines model for BotRequest.
 type BotRequest struct {
 	// AcknowledgedAt When the server first saw Dependabot's thumbs-up on the
@@ -3941,8 +3968,14 @@ type Issue struct {
 	AuthorIsMe *bool `json:"authorIsMe,omitempty"`
 
 	// AuthorUrl The author's profile page on the forge, built by the server from the forge's own web address. Empty when there is nothing to link to, such as a deleted account.
-	AuthorUrl string    `json:"authorUrl"`
-	CreatedAt time.Time `json:"createdAt"`
+	AuthorUrl string `json:"authorUrl"`
+
+	// BlockedBy What still blocks an issue. Left out for an issue nothing open blocks,
+	// and for a forge without issue dependencies (Forgejo, for now). A
+	// blocker that is closed doesn't count. It comes with the issue list, so
+	// it costs the forge no request per issue.
+	BlockedBy *BlockedBy `json:"blockedBy,omitempty"`
+	CreatedAt time.Time  `json:"createdAt"`
 
 	// DueOn The issue's due date as a calendar date, left out when it has none.
 	// Only a forge with due dates on issues sends it (Forgejo today);
@@ -5063,6 +5096,12 @@ type MilestoneIssue struct {
 	// AuthorIsMe Whether the signed-in user wrote it, by the connected GitHub login or else the username saved in Settings for its forge. Absent when neither is known, so a client must not read it as false.
 	AuthorIsMe *bool  `json:"authorIsMe,omitempty"`
 	AuthorUrl  string `json:"authorUrl"`
+
+	// BlockedBy What still blocks an issue. Left out for an issue nothing open blocks,
+	// and for a forge without issue dependencies (Forgejo, for now). A
+	// blocker that is closed doesn't count. It comes with the issue list, so
+	// it costs the forge no request per issue.
+	BlockedBy *BlockedBy `json:"blockedBy,omitempty"`
 
 	// ClosedAt When the issue closed, or null while it is open.
 	ClosedAt *time.Time `json:"closedAt"`
