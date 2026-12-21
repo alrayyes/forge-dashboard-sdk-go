@@ -2210,7 +2210,7 @@ type AllowedAction struct {
 		// the pull request's state. `dependabot_unavailable` is on
 		// a Dependabot pull request's `bot_rebase` and `bot_recreate` when the forge's
 		// credential can't send Dependabot commands (a GitHub App with no
-		// saved token and no usable linked account), and `rerun_unsupported` is on
+		// usable linked account), and `rerun_unsupported` is on
 		// `rerun_checks` when the forge has no rerun route (a Forgejo
 		// older than version 17). `message` is the reason to show. A row
 		// names its forge kind, not its host, so either is set only when
@@ -3498,7 +3498,7 @@ type ForgeHealth struct {
 	// only when every host of the kind locks it.
 	ActionLock *ActionLock `json:"actionLock,omitempty"`
 
-	// Blocks What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no saved token and no usable linked account), with the same `message` as the block on a Dependabot pull request's `bot_rebase` and `bot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none.
+	// Blocks What this forge's credential can't do, whether or not a pull request is on the board. `dependabot_unavailable` is listed when a "@dependabot" comment sent through the credential would be refused (a GitHub App with no usable linked account), with the same `message` as the block on a Dependabot pull request's `bot_rebase` and `bot_recreate`. Each host carries its own, and it reflects the credential, not whether the forge answered. Omitted when there is none.
 	Blocks *[]struct {
 		// Code The same codes as `AllowedAction.blocked.code`. A client
 		// should show `message` for a code it doesn't know.
@@ -6819,9 +6819,7 @@ type SessionUser struct {
 type SessionUserKind string
 
 // SettingsRequest Changes the signed-in user's saved GitHub/Forgejo configuration. A
-// property left out keeps what is saved, and an empty value clears it,
-// except a blank `githubToken`, which keeps the saved token.
-// `githubToken` only posts comments for a GitHub App connection.
+// property left out keeps what is saved, and an empty value clears it.
 // The forges are connected with OAuth and the GitHub App, not through
 // this request.
 // Theme isn't settable here at all — see PUT /api/v1/settings/theme.
@@ -6846,8 +6844,7 @@ type SettingsRequest struct {
 	// password, query string or fragment, or has another scheme, is a
 	// 400 naming `forgejoUrl`, and nothing is saved. The error never
 	// repeats the URL.
-	ForgejoUrl  *string `json:"forgejoUrl,omitempty"`
-	GithubToken *string `json:"githubToken,omitempty"`
+	ForgejoUrl *string `json:"forgejoUrl,omitempty"`
 
 	// HideDependencyDashboard Replaces the saved choice; omitting the property keeps it. See
 	// SettingsResponse.hideDependencyDashboard.
@@ -6870,10 +6867,8 @@ type SettingsRequest struct {
 }
 
 // SettingsResponse The signed-in user's own GitHub/Forgejo configuration. Never
-// includes a forge token's value — only whether one is currently
-// saved, so the UI can show a "Configured" badge without the secret
-// ever reaching the browser. The webhook token and secret stay on the
-// server too: the receivers read them from the store, and the browser
+// includes a forge token's value. The webhook token and secret stay on the
+// server: the receivers read them from the store, and the browser
 // never needs them.
 type SettingsResponse struct {
 	// BotAuthors The logins that are a dependency bot on the user's forges beyond
@@ -6957,10 +6952,6 @@ type SettingsResponse struct {
 	// GithubSignInEnabled `forgejoSignInEnabled` for the linked GitHub account.
 	GithubSignInEnabled *bool `json:"githubSignInEnabled,omitempty"`
 
-	// GithubTokenSet Whether a GitHub token is currently saved. It only posts
-	// comments for a GitHub App connection.
-	GithubTokenSet bool `json:"githubTokenSet"`
-
 	// HideDependencyDashboard Whether the user hides the bot-kept "Dependency Dashboard" issue
 	// everywhere: the server leaves a `housekeeping` issue out of the
 	// `issues` of GET /api/v1/dashboard and its stream, and out of every
@@ -7031,8 +7022,8 @@ type SettingsResponseTheme string
 
 // SettingsSummary The signed-in user's settings as `GET /api/v1/settings/summary` and the
 // `get_settings` MCP tool return them: every field of
-// SettingsResponse, plus `webhookConfigured`. No forge token appears,
-// only whether one is set. Field meanings are those of the same-named
+// SettingsResponse, plus `webhookConfigured`. No forge token appears.
+// Field meanings are those of the same-named
 // SettingsResponse properties.
 type SettingsSummary struct {
 	BotAuthors              []string `json:"botAuthors"`
@@ -7061,7 +7052,6 @@ type SettingsSummary struct {
 	GithubOAuthConnected      bool                 `json:"githubOAuthConnected"`
 	GithubOAuthNeedsSignIn    *bool                `json:"githubOAuthNeedsSignIn,omitempty"`
 	GithubSignInEnabled       *bool                `json:"githubSignInEnabled,omitempty"`
-	GithubTokenSet            bool                 `json:"githubTokenSet"`
 	HideDependencyDashboard   bool                 `json:"hideDependencyDashboard"`
 	IgnoredTitleCounts        []*int               `json:"ignoredTitleCounts"`
 	IgnoredTitles             []string             `json:"ignoredTitles"`
@@ -8901,10 +8891,10 @@ type ClientInterface interface {
 	// Posts `body` as a comment on the named issue. The dialog's "Close with
 	// a comment" calls this first and Close second, so when the second call
 	// fails the page knows the comment is already there and offers only the
-	// close again. On GitHub, with the App as the credential and a personal
-	// token saved beside it, the comment is posted as that person. With no
-	// token saved, a `body` starting with `@dependabot ` is posted as the
-	// linked GitHub account, and any other comment as the App.
+	// close again. On GitHub, with the App as the credential, a `body`
+	// starting with `@dependabot ` is posted as the linked GitHub account, and
+	// any other comment as the App. With no linked account the Dependabot
+	// actions are locked.
 	//
 	// Once the forge accepts, the dashboard reads the issue's repository
 	// again. That read runs after this answers.
@@ -8928,10 +8918,10 @@ type ClientInterface interface {
 	// Posts `body` as a comment on the named issue. The dialog's "Close with
 	// a comment" calls this first and Close second, so when the second call
 	// fails the page knows the comment is already there and offers only the
-	// close again. On GitHub, with the App as the credential and a personal
-	// token saved beside it, the comment is posted as that person. With no
-	// token saved, a `body` starting with `@dependabot ` is posted as the
-	// linked GitHub account, and any other comment as the App.
+	// close again. On GitHub, with the App as the credential, a `body`
+	// starting with `@dependabot ` is posted as the linked GitHub account, and
+	// any other comment as the App. With no linked account the Dependabot
+	// actions are locked.
 	//
 	// Once the forge accepts, the dashboard reads the issue's repository
 	// again. That read runs after this answers.
@@ -10626,16 +10616,13 @@ type ClientInterface interface {
 	//
 	// Changes only the fields the request sends. An omitted field, or one
 	// sent as `null`, keeps what is saved; an empty string, an empty list
-	// or `false` clears it. A blank token is the exception: it keeps the
-	// saved one too, since the browser is never shown the current value.
-	// `githubToken` is the only token a save takes. A GitHub App
-	// connection posts its comments with it, so Dependabot accepts its
-	// commands, and nothing is read with it. The dashboard reads a
+	// or `false` clears it. No save takes a token. The dashboard reads a
 	// forge through the account linked with OAuth
 	// (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-	// save changes those.
+	// save changes those. A GitHub App connection posts Dependabot
+	// commands as the linked GitHub account.
 	//
-	// When the save changes the token or `forgejoUrl`, the
+	// When the save changes `forgejoUrl`, the
 	// dashboard rebuilds its forge connections and starts refreshing from
 	// them. Any other save keeps the running
 	// connections, and open dashboard streams are told the new choices.
@@ -10667,16 +10654,13 @@ type ClientInterface interface {
 	//
 	// Changes only the fields the request sends. An omitted field, or one
 	// sent as `null`, keeps what is saved; an empty string, an empty list
-	// or `false` clears it. A blank token is the exception: it keeps the
-	// saved one too, since the browser is never shown the current value.
-	// `githubToken` is the only token a save takes. A GitHub App
-	// connection posts its comments with it, so Dependabot accepts its
-	// commands, and nothing is read with it. The dashboard reads a
+	// or `false` clears it. No save takes a token. The dashboard reads a
 	// forge through the account linked with OAuth
 	// (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-	// save changes those.
+	// save changes those. A GitHub App connection posts Dependabot
+	// commands as the linked GitHub account.
 	//
-	// When the save changes the token or `forgejoUrl`, the
+	// When the save changes `forgejoUrl`, the
 	// dashboard rebuilds its forge connections and starts refreshing from
 	// them. Any other save keeps the running
 	// connections, and open dashboard streams are told the new choices.
@@ -10828,7 +10812,7 @@ type ClientInterface interface {
 	// user id (`app:<installation id>`, `token:<short hash>`,
 	// `public:<name>`). Only the buckets of the caller's own
 	// credentials are returned. They are matched to the
-	// caller's App installations, saved token and Forgejo account. An
+	// caller's App installations and Forgejo account. An
 	// installation is saved only when GitHub lists it for the caller's
 	// linked account. `budgets` are the rate limits each forge last
 	// reported, the same figures as `forges` on GET /api/v1/dashboard.
@@ -11998,10 +11982,10 @@ func (c *Client) ListClosedIssues(ctx context.Context, reqEditors ...RequestEdit
 // Posts `body` as a comment on the named issue. The dialog's "Close with
 // a comment" calls this first and Close second, so when the second call
 // fails the page knows the comment is already there and offers only the
-// close again. On GitHub, with the App as the credential and a personal
-// token saved beside it, the comment is posted as that person. With no
-// token saved, a `body` starting with `@dependabot ` is posted as the
-// linked GitHub account, and any other comment as the App.
+// close again. On GitHub, with the App as the credential, a `body`
+// starting with `@dependabot ` is posted as the linked GitHub account, and
+// any other comment as the App. With no linked account the Dependabot
+// actions are locked.
 //
 // Once the forge accepts, the dashboard reads the issue's repository
 // again. That read runs after this answers.
@@ -12035,10 +12019,10 @@ func (c *Client) CommentOnIssueWithBody(ctx context.Context, contentType string,
 // Posts `body` as a comment on the named issue. The dialog's "Close with
 // a comment" calls this first and Close second, so when the second call
 // fails the page knows the comment is already there and offers only the
-// close again. On GitHub, with the App as the credential and a personal
-// token saved beside it, the comment is posted as that person. With no
-// token saved, a `body` starting with `@dependabot ` is posted as the
-// linked GitHub account, and any other comment as the App.
+// close again. On GitHub, with the App as the credential, a `body`
+// starting with `@dependabot ` is posted as the linked GitHub account, and
+// any other comment as the App. With no linked account the Dependabot
+// actions are locked.
 //
 // Once the forge accepts, the dashboard reads the issue's repository
 // again. That read runs after this answers.
@@ -14363,16 +14347,13 @@ func (c *Client) GetSettings(ctx context.Context, reqEditors ...RequestEditorFn)
 //
 // Changes only the fields the request sends. An omitted field, or one
 // sent as `null`, keeps what is saved; an empty string, an empty list
-// or `false` clears it. A blank token is the exception: it keeps the
-// saved one too, since the browser is never shown the current value.
-// `githubToken` is the only token a save takes. A GitHub App
-// connection posts its comments with it, so Dependabot accepts its
-// commands, and nothing is read with it. The dashboard reads a
+// or `false` clears it. No save takes a token. The dashboard reads a
 // forge through the account linked with OAuth
 // (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-// save changes those.
+// save changes those. A GitHub App connection posts Dependabot
+// commands as the linked GitHub account.
 //
-// When the save changes the token or `forgejoUrl`, the
+// When the save changes `forgejoUrl`, the
 // dashboard rebuilds its forge connections and starts refreshing from
 // them. Any other save keeps the running
 // connections, and open dashboard streams are told the new choices.
@@ -14414,16 +14395,13 @@ func (c *Client) PutSettingsWithBody(ctx context.Context, contentType string, bo
 //
 // Changes only the fields the request sends. An omitted field, or one
 // sent as `null`, keeps what is saved; an empty string, an empty list
-// or `false` clears it. A blank token is the exception: it keeps the
-// saved one too, since the browser is never shown the current value.
-// `githubToken` is the only token a save takes. A GitHub App
-// connection posts its comments with it, so Dependabot accepts its
-// commands, and nothing is read with it. The dashboard reads a
+// or `false` clears it. No save takes a token. The dashboard reads a
 // forge through the account linked with OAuth
 // (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-// save changes those.
+// save changes those. A GitHub App connection posts Dependabot
+// commands as the linked GitHub account.
 //
-// When the save changes the token or `forgejoUrl`, the
+// When the save changes `forgejoUrl`, the
 // dashboard rebuilds its forge connections and starts refreshing from
 // them. Any other save keeps the running
 // connections, and open dashboard streams are told the new choices.
@@ -14646,7 +14624,7 @@ func (c *Client) VerifyForgejoInstance(ctx context.Context, body VerifyForgejoIn
 // user id (`app:<installation id>`, `token:<short hash>`,
 // `public:<name>`). Only the buckets of the caller's own
 // credentials are returned. They are matched to the
-// caller's App installations, saved token and Forgejo account. An
+// caller's App installations and Forgejo account. An
 // installation is saved only when GitHub lists it for the caller's
 // linked account. `budgets` are the rate limits each forge last
 // reported, the same figures as `forges` on GET /api/v1/dashboard.
@@ -19044,10 +19022,10 @@ type ClientWithResponsesInterface interface {
 	// Posts `body` as a comment on the named issue. The dialog's "Close with
 	// a comment" calls this first and Close second, so when the second call
 	// fails the page knows the comment is already there and offers only the
-	// close again. On GitHub, with the App as the credential and a personal
-	// token saved beside it, the comment is posted as that person. With no
-	// token saved, a `body` starting with `@dependabot ` is posted as the
-	// linked GitHub account, and any other comment as the App.
+	// close again. On GitHub, with the App as the credential, a `body`
+	// starting with `@dependabot ` is posted as the linked GitHub account, and
+	// any other comment as the App. With no linked account the Dependabot
+	// actions are locked.
 	//
 	// Once the forge accepts, the dashboard reads the issue's repository
 	// again. That read runs after this answers.
@@ -19071,10 +19049,10 @@ type ClientWithResponsesInterface interface {
 	// Posts `body` as a comment on the named issue. The dialog's "Close with
 	// a comment" calls this first and Close second, so when the second call
 	// fails the page knows the comment is already there and offers only the
-	// close again. On GitHub, with the App as the credential and a personal
-	// token saved beside it, the comment is posted as that person. With no
-	// token saved, a `body` starting with `@dependabot ` is posted as the
-	// linked GitHub account, and any other comment as the App.
+	// close again. On GitHub, with the App as the credential, a `body`
+	// starting with `@dependabot ` is posted as the linked GitHub account, and
+	// any other comment as the App. With no linked account the Dependabot
+	// actions are locked.
 	//
 	// Once the forge accepts, the dashboard reads the issue's repository
 	// again. That read runs after this answers.
@@ -20801,16 +20779,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Changes only the fields the request sends. An omitted field, or one
 	// sent as `null`, keeps what is saved; an empty string, an empty list
-	// or `false` clears it. A blank token is the exception: it keeps the
-	// saved one too, since the browser is never shown the current value.
-	// `githubToken` is the only token a save takes. A GitHub App
-	// connection posts its comments with it, so Dependabot accepts its
-	// commands, and nothing is read with it. The dashboard reads a
+	// or `false` clears it. No save takes a token. The dashboard reads a
 	// forge through the account linked with OAuth
 	// (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-	// save changes those.
+	// save changes those. A GitHub App connection posts Dependabot
+	// commands as the linked GitHub account.
 	//
-	// When the save changes the token or `forgejoUrl`, the
+	// When the save changes `forgejoUrl`, the
 	// dashboard rebuilds its forge connections and starts refreshing from
 	// them. Any other save keeps the running
 	// connections, and open dashboard streams are told the new choices.
@@ -20842,16 +20817,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Changes only the fields the request sends. An omitted field, or one
 	// sent as `null`, keeps what is saved; an empty string, an empty list
-	// or `false` clears it. A blank token is the exception: it keeps the
-	// saved one too, since the browser is never shown the current value.
-	// `githubToken` is the only token a save takes. A GitHub App
-	// connection posts its comments with it, so Dependabot accepts its
-	// commands, and nothing is read with it. The dashboard reads a
+	// or `false` clears it. No save takes a token. The dashboard reads a
 	// forge through the account linked with OAuth
 	// (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-	// save changes those.
+	// save changes those. A GitHub App connection posts Dependabot
+	// commands as the linked GitHub account.
 	//
-	// When the save changes the token or `forgejoUrl`, the
+	// When the save changes `forgejoUrl`, the
 	// dashboard rebuilds its forge connections and starts refreshing from
 	// them. Any other save keeps the running
 	// connections, and open dashboard streams are told the new choices.
@@ -21007,7 +20979,7 @@ type ClientWithResponsesInterface interface {
 	// user id (`app:<installation id>`, `token:<short hash>`,
 	// `public:<name>`). Only the buckets of the caller's own
 	// credentials are returned. They are matched to the
-	// caller's App installations, saved token and Forgejo account. An
+	// caller's App installations and Forgejo account. An
 	// installation is saved only when GitHub lists it for the caller's
 	// linked account. `budgets` are the rate limits each forge last
 	// reported, the same figures as `forges` on GET /api/v1/dashboard.
@@ -26525,10 +26497,10 @@ func (c *ClientWithResponses) ListClosedIssuesWithResponse(ctx context.Context, 
 // Posts `body` as a comment on the named issue. The dialog's "Close with
 // a comment" calls this first and Close second, so when the second call
 // fails the page knows the comment is already there and offers only the
-// close again. On GitHub, with the App as the credential and a personal
-// token saved beside it, the comment is posted as that person. With no
-// token saved, a `body` starting with `@dependabot ` is posted as the
-// linked GitHub account, and any other comment as the App.
+// close again. On GitHub, with the App as the credential, a `body`
+// starting with `@dependabot ` is posted as the linked GitHub account, and
+// any other comment as the App. With no linked account the Dependabot
+// actions are locked.
 //
 // Once the forge accepts, the dashboard reads the issue's repository
 // again. That read runs after this answers.
@@ -26558,10 +26530,10 @@ func (c *ClientWithResponses) CommentOnIssueWithBodyWithResponse(ctx context.Con
 // Posts `body` as a comment on the named issue. The dialog's "Close with
 // a comment" calls this first and Close second, so when the second call
 // fails the page knows the comment is already there and offers only the
-// close again. On GitHub, with the App as the credential and a personal
-// token saved beside it, the comment is posted as that person. With no
-// token saved, a `body` starting with `@dependabot ` is posted as the
-// linked GitHub account, and any other comment as the App.
+// close again. On GitHub, with the App as the credential, a `body`
+// starting with `@dependabot ` is posted as the linked GitHub account, and
+// any other comment as the App. With no linked account the Dependabot
+// actions are locked.
 //
 // Once the forge accepts, the dashboard reads the issue's repository
 // again. That read runs after this answers.
@@ -28666,16 +28638,13 @@ func (c *ClientWithResponses) GetSettingsWithResponse(ctx context.Context, reqEd
 //
 // Changes only the fields the request sends. An omitted field, or one
 // sent as `null`, keeps what is saved; an empty string, an empty list
-// or `false` clears it. A blank token is the exception: it keeps the
-// saved one too, since the browser is never shown the current value.
-// `githubToken` is the only token a save takes. A GitHub App
-// connection posts its comments with it, so Dependabot accepts its
-// commands, and nothing is read with it. The dashboard reads a
+// or `false` clears it. No save takes a token. The dashboard reads a
 // forge through the account linked with OAuth
 // (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-// save changes those.
+// save changes those. A GitHub App connection posts Dependabot
+// commands as the linked GitHub account.
 //
-// When the save changes the token or `forgejoUrl`, the
+// When the save changes `forgejoUrl`, the
 // dashboard rebuilds its forge connections and starts refreshing from
 // them. Any other save keeps the running
 // connections, and open dashboard streams are told the new choices.
@@ -28713,16 +28682,13 @@ func (c *ClientWithResponses) PutSettingsWithBodyWithResponse(ctx context.Contex
 //
 // Changes only the fields the request sends. An omitted field, or one
 // sent as `null`, keeps what is saved; an empty string, an empty list
-// or `false` clears it. A blank token is the exception: it keeps the
-// saved one too, since the browser is never shown the current value.
-// `githubToken` is the only token a save takes. A GitHub App
-// connection posts its comments with it, so Dependabot accepts its
-// commands, and nothing is read with it. The dashboard reads a
+// or `false` clears it. No save takes a token. The dashboard reads a
 // forge through the account linked with OAuth
 // (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-// save changes those.
+// save changes those. A GitHub App connection posts Dependabot
+// commands as the linked GitHub account.
 //
-// When the save changes the token or `forgejoUrl`, the
+// When the save changes `forgejoUrl`, the
 // dashboard rebuilds its forge connections and starts refreshing from
 // them. Any other save keeps the running
 // connections, and open dashboard streams are told the new choices.
@@ -28921,7 +28887,7 @@ func (c *ClientWithResponses) VerifyForgejoInstanceWithResponse(ctx context.Cont
 // user id (`app:<installation id>`, `token:<short hash>`,
 // `public:<name>`). Only the buckets of the caller's own
 // credentials are returned. They are matched to the
-// caller's App installations, saved token and Forgejo account. An
+// caller's App installations and Forgejo account. An
 // installation is saved only when GitHub lists it for the caller's
 // linked account. `budgets` are the rate limits each forge last
 // reported, the same figures as `forges` on GET /api/v1/dashboard.
