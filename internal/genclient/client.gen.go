@@ -8632,7 +8632,7 @@ type ClientInterface interface {
 	// The server's app is checked too when the server has its key. Its list
 	// is read with its name, so it is kept as long as the name is.
 	// Optional ones (`workflows`, `vulnerability_alerts`,
-	// `secret_scanning_alerts`, `repository_advisories`, `deployments`) are listed with
+	// `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
 	// `optional: true`, and a client doesn't warn about them. An empty list
 	// means nothing is missing. It is `null` when permissions could not be
 	// checked: the server has no key for its app, or GitHub could not be
@@ -8816,7 +8816,7 @@ type ClientInterface interface {
 	// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 	// and `workflows`; read for `checks`, `statuses`, `administration`,
 	// `vulnerability_alerts`, `secret_scanning_alerts`,
-	// `repository_advisories`, `deployments` and `metadata`. The
+	// `repository_advisories`, `security_events`, `deployments` and `metadata`. The
 	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
@@ -8863,7 +8863,7 @@ type ClientInterface interface {
 	// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 	// and `workflows`; read for `checks`, `statuses`, `administration`,
 	// `vulnerability_alerts`, `secret_scanning_alerts`,
-	// `repository_advisories`, `deployments` and `metadata`. The
+	// `repository_advisories`, `security_events`, `deployments` and `metadata`. The
 	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
@@ -11609,7 +11609,7 @@ func (c *Client) RemoveGitHubApp(ctx context.Context, reqEditors ...RequestEdito
 // The server's app is checked too when the server has its key. Its list
 // is read with its name, so it is kept as long as the name is.
 // Optional ones (`workflows`, `vulnerability_alerts`,
-// `secret_scanning_alerts`, `repository_advisories`, `deployments`) are listed with
+// `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
 // `optional: true`, and a client doesn't warn about them. An empty list
 // means nothing is missing. It is `null` when permissions could not be
 // checked: the server has no key for its app, or GitHub could not be
@@ -11833,7 +11833,7 @@ func (c *Client) FinishGitHubAppManifest(ctx context.Context, params *FinishGitH
 // `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 // and `workflows`; read for `checks`, `statuses`, `administration`,
 // `vulnerability_alerts`, `secret_scanning_alerts`,
-// `repository_advisories`, `deployments` and `metadata`. The
+// `repository_advisories`, `security_events`, `deployments` and `metadata`. The
 // suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
@@ -11890,7 +11890,7 @@ func (c *Client) StartGitHubAppManifestWithBody(ctx context.Context, contentType
 // `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 // and `workflows`; read for `checks`, `statuses`, `administration`,
 // `vulnerability_alerts`, `secret_scanning_alerts`,
-// `repository_advisories`, `deployments` and `metadata`. The
+// `repository_advisories`, `security_events`, `deployments` and `metadata`. The
 // suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
@@ -18840,7 +18840,7 @@ type ClientWithResponsesInterface interface {
 	// The server's app is checked too when the server has its key. Its list
 	// is read with its name, so it is kept as long as the name is.
 	// Optional ones (`workflows`, `vulnerability_alerts`,
-	// `secret_scanning_alerts`, `repository_advisories`, `deployments`) are listed with
+	// `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
 	// `optional: true`, and a client doesn't warn about them. An empty list
 	// means nothing is missing. It is `null` when permissions could not be
 	// checked: the server has no key for its app, or GitHub could not be
@@ -19028,7 +19028,7 @@ type ClientWithResponsesInterface interface {
 	// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 	// and `workflows`; read for `checks`, `statuses`, `administration`,
 	// `vulnerability_alerts`, `secret_scanning_alerts`,
-	// `repository_advisories`, `deployments` and `metadata`. The
+	// `repository_advisories`, `security_events`, `deployments` and `metadata`. The
 	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
@@ -19075,7 +19075,7 @@ type ClientWithResponsesInterface interface {
 	// `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 	// and `workflows`; read for `checks`, `statuses`, `administration`,
 	// `vulnerability_alerts`, `secret_scanning_alerts`,
-	// `repository_advisories`, `deployments` and `metadata`. The
+	// `repository_advisories`, `security_events`, `deployments` and `metadata`. The
 	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
@@ -26307,7 +26307,7 @@ func (c *ClientWithResponses) RemoveGitHubAppWithResponse(ctx context.Context, r
 // The server's app is checked too when the server has its key. Its list
 // is read with its name, so it is kept as long as the name is.
 // Optional ones (`workflows`, `vulnerability_alerts`,
-// `secret_scanning_alerts`, `repository_advisories`, `deployments`) are listed with
+// `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
 // `optional: true`, and a client doesn't warn about them. An empty list
 // means nothing is missing. It is `null` when permissions could not be
 // checked: the server has no key for its app, or GitHub could not be
@@ -26519,7 +26519,7 @@ func (c *ClientWithResponses) FinishGitHubAppManifestWithResponse(ctx context.Co
 // `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 // and `workflows`; read for `checks`, `statuses`, `administration`,
 // `vulnerability_alerts`, `secret_scanning_alerts`,
-// `repository_advisories`, `deployments` and `metadata`. The
+// `repository_advisories`, `security_events`, `deployments` and `metadata`. The
 // suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
@@ -26572,7 +26572,7 @@ func (c *ClientWithResponses) StartGitHubAppManifestWithBodyWithResponse(ctx con
 // `contents`, `issues`, `pull_requests`, `repository_hooks`, `actions`
 // and `workflows`; read for `checks`, `statuses`, `administration`,
 // `vulnerability_alerts`, `secret_scanning_alerts`,
-// `repository_advisories`, `deployments` and `metadata`. The
+// `repository_advisories`, `security_events`, `deployments` and `metadata`. The
 // suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
