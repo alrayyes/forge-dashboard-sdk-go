@@ -4951,6 +4951,86 @@ type MainBranches struct {
 	GeneratedAt time.Time `json:"generatedAt"`
 }
 
+// MemoryOwner One large in-memory store.
+type MemoryOwner struct {
+	// Approximate True when `bytes` is an estimate, false when it is counted exactly.
+	Approximate bool `json:"approximate"`
+
+	// Bytes What the store holds, in bytes.
+	Bytes int64 `json:"bytes"`
+
+	// Entries How many items the store holds.
+	Entries int `json:"entries"`
+
+	// Name Which store, such as `snapshot`, `job_logs` or `images`.
+	Name string `json:"name"`
+}
+
+// MemoryRuntime The Go runtime's memory figures, read from `runtime/metrics`.
+type MemoryRuntime struct {
+	// GcCycles Collections finished since the process started.
+	GcCycles int64 `json:"gcCycles"`
+
+	// GogcPercent The GC target percentage. Negative when collection by growth is off.
+	GogcPercent int64 `json:"gogcPercent"`
+
+	// HeadroomBytes `heapInUseBytes` less `heapLiveBytes`: garbage waiting for a collection plus span slack. The heap holds this much beyond live data.
+	HeadroomBytes int64 `json:"headroomBytes"`
+
+	// HeapFreeBytes Heap memory the runtime holds and has not returned to the system.
+	HeapFreeBytes int64 `json:"heapFreeBytes"`
+
+	// HeapGoalBytes The heap size at which the next collection starts.
+	HeapGoalBytes int64 `json:"heapGoalBytes"`
+
+	// HeapInUseBytes Heap spans in use: objects plus the space left in those spans.
+	HeapInUseBytes int64 `json:"heapInUseBytes"`
+
+	// HeapLiveBytes The heap the last collection found reachable. Compare the owners against this.
+	HeapLiveBytes int64 `json:"heapLiveBytes"`
+
+	// HeapObjects Objects on the heap, live or not yet swept.
+	HeapObjects int64 `json:"heapObjects"`
+
+	// HeapReleasedBytes Heap memory handed back to the system.
+	HeapReleasedBytes int64 `json:"heapReleasedBytes"`
+
+	// LastGcAt When the latest collection finished. The zero time before the first.
+	LastGcAt time.Time `json:"lastGcAt"`
+
+	// LastGcPauseSeconds The stop-the-world time of the latest collection, in seconds.
+	LastGcPauseSeconds float32 `json:"lastGcPauseSeconds"`
+
+	// OtherSysBytes The rest of what the runtime mapped: its own metadata, profiling and bookkeeping.
+	OtherSysBytes int64 `json:"otherSysBytes"`
+
+	// ResidentBytes `totalSysBytes` less `heapReleasedBytes`: an upper bound on what the runtime keeps in physical memory, to set beside the container's own reading.
+	ResidentBytes int64 `json:"residentBytes"`
+
+	// SoftLimitBytes The Go soft memory limit, 0 when there is none.
+	SoftLimitBytes int64 `json:"softLimitBytes"`
+
+	// StackBytes Memory used by goroutine and thread stacks.
+	StackBytes int64 `json:"stackBytes"`
+
+	// TotalSysBytes Everything the runtime has mapped, released memory included.
+	TotalSysBytes int64 `json:"totalSysBytes"`
+}
+
+// MemoryStats defines model for MemoryStats.
+type MemoryStats struct {
+	GeneratedAt time.Time `json:"generatedAt"`
+
+	// Owners The large in-memory stores, biggest first.
+	Owners []MemoryOwner `json:"owners"`
+
+	// OwnersBytes The sum of `bytes` over `owners`.
+	OwnersBytes int64 `json:"ownersBytes"`
+
+	// Runtime The Go runtime's memory figures, read from `runtime/metrics`.
+	Runtime MemoryRuntime `json:"runtime"`
+}
+
 // MentionedIssue One issue or pull request a pull request mentions or references
 // without closing it. The number is an issue's or a pull request's,
 // which the forge's address tells apart.
@@ -10989,6 +11069,30 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/stats/forge-api (the `GetForgeApiStats` operationId).
 	GetForgeApiStats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetMemoryStats What the server holds in memory
+	//
+	// Reports the Go runtime's memory figures and the size of each large
+	// in-memory store, so a memory reading can be traced to what holds it.
+	//
+	// `runtime` is read from `runtime/metrics`: the live heap after the
+	// last collection, heap objects, the heap in use and released, stacks,
+	// collections finished, the latest pause and the soft limit.
+	// `headroomBytes` is the heap in use less the live heap, the part
+	// a collection could still free or that is lost to span slack.
+	// `residentBytes` bounds what the runtime keeps in physical memory.
+	//
+	// `owners` lists the large stores the server keeps, biggest first, each
+	// with its entry count and bytes. A store counted exactly says so with
+	// `approximate: false`. Others are estimates from a size per entry, and
+	// compare against `heapLiveBytes` to see how much the list explains.
+	// Stores of other packages that are not listed are part of the gap.
+	//
+	// The reading is of memory the process already has. It forces no
+	// collection and calls no forge.
+	//
+	// Corresponds with GET /api/v1/stats/memory (the `GetMemoryStats` operationId).
+	GetMemoryStats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetWebhookFactStats How often reads agreed and differed with webhook facts
 	//
 	// What a webhook delivery says is compared with a later read of the
@@ -14813,6 +14917,40 @@ func (c *Client) GetForgeApiStats(ctx context.Context, reqEditors ...RequestEdit
 	return c.Client.Do(req)
 }
 
+// GetMemoryStats What the server holds in memory
+//
+// Reports the Go runtime's memory figures and the size of each large
+// in-memory store, so a memory reading can be traced to what holds it.
+//
+// `runtime` is read from `runtime/metrics`: the live heap after the
+// last collection, heap objects, the heap in use and released, stacks,
+// collections finished, the latest pause and the soft limit.
+// `headroomBytes` is the heap in use less the live heap, the part
+// a collection could still free or that is lost to span slack.
+// `residentBytes` bounds what the runtime keeps in physical memory.
+//
+// `owners` lists the large stores the server keeps, biggest first, each
+// with its entry count and bytes. A store counted exactly says so with
+// `approximate: false`. Others are estimates from a size per entry, and
+// compare against `heapLiveBytes` to see how much the list explains.
+// Stores of other packages that are not listed are part of the gap.
+//
+// The reading is of memory the process already has. It forces no
+// collection and calls no forge.
+//
+// Corresponds with GET /api/v1/stats/memory (the `GetMemoryStats` operationId).
+func (c *Client) GetMemoryStats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMemoryStatsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetWebhookFactStats How often reads agreed and differed with webhook facts
 //
 // What a webhook delivery says is compared with a later read of the
@@ -18191,6 +18329,33 @@ func NewGetForgeApiStatsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetMemoryStatsRequest constructs an http.Request for the GetMemoryStats method
+func NewGetMemoryStatsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/stats/memory")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetWebhookFactStatsRequest constructs an http.Request for the GetWebhookFactStats method
 func NewGetWebhookFactStatsRequest(server string) (*http.Request, error) {
 	var err error
@@ -21161,6 +21326,32 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/stats/forge-api (the `GetForgeApiStats` operationId).
 	GetForgeApiStatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetForgeApiStatsResponse, error)
+
+	// GetMemoryStatsWithResponse What the server holds in memory
+	//
+	// Reports the Go runtime's memory figures and the size of each large
+	// in-memory store, so a memory reading can be traced to what holds it.
+	//
+	// `runtime` is read from `runtime/metrics`: the live heap after the
+	// last collection, heap objects, the heap in use and released, stacks,
+	// collections finished, the latest pause and the soft limit.
+	// `headroomBytes` is the heap in use less the live heap, the part
+	// a collection could still free or that is lost to span slack.
+	// `residentBytes` bounds what the runtime keeps in physical memory.
+	//
+	// `owners` lists the large stores the server keeps, biggest first, each
+	// with its entry count and bytes. A store counted exactly says so with
+	// `approximate: false`. Others are estimates from a size per entry, and
+	// compare against `heapLiveBytes` to see how much the list explains.
+	// Stores of other packages that are not listed are part of the gap.
+	//
+	// The reading is of memory the process already has. It forces no
+	// collection and calls no forge.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/stats/memory (the `GetMemoryStats` operationId).
+	GetMemoryStatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMemoryStatsResponse, error)
 
 	// GetWebhookFactStatsWithResponse How often reads agreed and differed with webhook facts
 	//
@@ -25499,6 +25690,54 @@ func (r GetForgeApiStatsResponse) ContentType() string {
 	return ""
 }
 
+type GetMemoryStatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MemoryStats
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMemoryStatsResponse) GetJSON200() *MemoryStats {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMemoryStatsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMemoryStatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMemoryStatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMemoryStatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMemoryStatsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetWebhookFactStatsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -29078,6 +29317,38 @@ func (c *ClientWithResponses) GetForgeApiStatsWithResponse(ctx context.Context, 
 	return ParseGetForgeApiStatsResponse(rsp)
 }
 
+// GetMemoryStatsWithResponse What the server holds in memory
+//
+// Reports the Go runtime's memory figures and the size of each large
+// in-memory store, so a memory reading can be traced to what holds it.
+//
+// `runtime` is read from `runtime/metrics`: the live heap after the
+// last collection, heap objects, the heap in use and released, stacks,
+// collections finished, the latest pause and the soft limit.
+// `headroomBytes` is the heap in use less the live heap, the part
+// a collection could still free or that is lost to span slack.
+// `residentBytes` bounds what the runtime keeps in physical memory.
+//
+// `owners` lists the large stores the server keeps, biggest first, each
+// with its entry count and bytes. A store counted exactly says so with
+// `approximate: false`. Others are estimates from a size per entry, and
+// compare against `heapLiveBytes` to see how much the list explains.
+// Stores of other packages that are not listed are part of the gap.
+//
+// The reading is of memory the process already has. It forces no
+// collection and calls no forge.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/stats/memory (the `GetMemoryStats` operationId).
+func (c *ClientWithResponses) GetMemoryStatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMemoryStatsResponse, error) {
+	rsp, err := c.GetMemoryStats(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMemoryStatsResponse(rsp)
+}
+
 // GetWebhookFactStatsWithResponse How often reads agreed and differed with webhook facts
 //
 // What a webhook delivery says is compared with a later read of the
@@ -32560,6 +32831,39 @@ func ParseGetForgeApiStatsResponse(rsp *http.Response) (*GetForgeApiStatsRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ForgeApiStats
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMemoryStatsResponse parses an HTTP response from a GetMemoryStatsWithResponse call
+func ParseGetMemoryStatsResponse(rsp *http.Response) (*GetMemoryStatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMemoryStatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MemoryStats
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
