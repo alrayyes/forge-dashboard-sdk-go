@@ -4054,7 +4054,7 @@ type Issue struct {
 	// it costs the forge no request per issue.
 	BlockedBy *BlockedBy `json:"blockedBy,omitempty"`
 
-	// CommentCount How many comments the issue has. Absent where the forge doesn't say (Forgejo today), so a client must not read it as zero.
+	// CommentCount How many comments the issue has. Absent where the forge doesn't say (on Forgejo, until its comments are read; see `lastCommentAt`), so a client must not read it as zero.
 	CommentCount *int      `json:"commentCount,omitempty"`
 	CreatedAt    time.Time `json:"createdAt"`
 
@@ -4082,10 +4082,10 @@ type Issue struct {
 	Housekeeping bool    `json:"housekeeping"`
 	Labels       []Label `json:"labels"`
 
-	// LastCommentAt When the newest comment on the issue was written (RFC 3339). Absent when it has no comment, and on Forgejo, which doesn't send it yet. It comes with the issue list, so it costs the forge no request per issue.
+	// LastCommentAt When the newest comment on the issue was written (RFC 3339). Absent when it has no comment, and on Forgejo while its comments are unread (see `lastCommentAt`). On GitHub it comes with the issue list, so it costs no request per issue. On Forgejo it costs one read per issue, within the refresh's budget of 10 across a repository's pull requests and issues.
 	LastCommentAt *time.Time `json:"lastCommentAt,omitempty"`
 
-	// LastCommentBy The login of whoever wrote the issue's newest comment. Absent when it has no comment, when the commenter's account is deleted, and on Forgejo, which doesn't send it yet.
+	// LastCommentBy The login of whoever wrote the issue's newest comment. Absent when it has no comment, when the commenter's account is deleted, and on Forgejo while its comments are unread (see `lastCommentAt`).
 	LastCommentBy *string `json:"lastCommentBy,omitempty"`
 
 	// LastCommentIsMe Whether the signed-in user wrote the newest comment, compared like authorIsMe. Absent when there is no comment or neither login is known, so a client must not read it as false.
@@ -5369,7 +5369,7 @@ type MilestoneIssue struct {
 	// "closed by".
 	ClosedBy *MilestoneIssueClosedBy `json:"closedBy"`
 
-	// CommentCount How many comments the issue has. Absent where the forge doesn't say (Forgejo today), so a client must not read it as zero.
+	// CommentCount How many comments the issue has. Absent where the forge doesn't say (on Forgejo, until its comments are read; see `lastCommentAt`), so a client must not read it as zero.
 	CommentCount *int                `json:"commentCount,omitempty"`
 	CreatedAt    time.Time           `json:"createdAt"`
 	DueOn        *openapi_types.Date `json:"dueOn,omitempty"`
@@ -5380,10 +5380,10 @@ type MilestoneIssue struct {
 	Housekeeping      bool    `json:"housekeeping"`
 	Labels            []Label `json:"labels"`
 
-	// LastCommentAt When the newest comment on the issue was written (RFC 3339). Absent when it has no comment, and on Forgejo, which doesn't send it yet.
+	// LastCommentAt When the newest comment on the issue was written (RFC 3339). Absent when it has no comment, and on Forgejo while its comments are unread (see `lastCommentAt`).
 	LastCommentAt *time.Time `json:"lastCommentAt,omitempty"`
 
-	// LastCommentBy The login of whoever wrote the issue's newest comment. Absent when it has no comment, when the commenter's account is deleted, and on Forgejo, which doesn't send it yet.
+	// LastCommentBy The login of whoever wrote the issue's newest comment. Absent when it has no comment, when the commenter's account is deleted, and on Forgejo while its comments are unread (see `lastCommentAt`).
 	LastCommentBy *string `json:"lastCommentBy,omitempty"`
 
 	// LastCommentIsMe Whether the signed-in user wrote the newest comment, compared like authorIsMe. Absent when there is no comment or neither login is known, so a client must not read it as false.
@@ -6009,7 +6009,7 @@ type PullRequest struct {
 	// so one aimed elsewhere always lists none.
 	ClosesIssues []ClosingIssue `json:"closesIssues"`
 
-	// CommentCount How many comments the pull request has, conversation and review together (the review ones from the first 30 threads). Absent where the forge doesn't say who wrote the newest one (Forgejo today), so a client must not read it as zero.
+	// CommentCount How many comments the pull request has, conversation and review together (the review ones from the first 30 threads). Absent where the forge doesn't say who wrote the newest one (on Forgejo, a pull request with line comments or a draft), so a client must not read it as zero.
 	CommentCount *int `json:"commentCount,omitempty"`
 
 	// ConflictConfirmed Forgejo only, and only with mergeStatus "conflicting". True when a
@@ -6110,15 +6110,18 @@ type PullRequest struct {
 	// in the comment pill's tip. On GitHub it comes from the pull
 	// request query, the newest conversation comment and the newest
 	// comment of each of the first 30 review threads, so it costs no
-	// request. Forgejo's pull request payload carries only a count, and
-	// a timestamp would take a request per pull request, so Forgejo
-	// leaves the field out. GitHub returns the oldest 30
+	// request. Forgejo's pull request payload carries only a count, so
+	// the newest conversation comment is read from the forge: one request,
+	// at most 10 a refresh across a repository's pull requests and issues,
+	// kept until the item changes. A pull request with line comments, or a
+	// draft, leaves the field out, since Forgejo gives no time for line
+	// comments. GitHub returns the oldest 30
 	// review threads, so on a pull request with more than 30 a newer
 	// comment in a later thread is missed and the time can read older
 	// than the truth.
 	LastCommentAt *time.Time `json:"lastCommentAt,omitempty"`
 
-	// LastCommentBy The login of whoever wrote the newest comment, the one `lastCommentAt` dates. Absent when there is no comment, when the commenter's account is deleted, and on Forgejo, which doesn't send it yet.
+	// LastCommentBy The login of whoever wrote the newest comment, the one `lastCommentAt` dates. Absent when there is no comment, when the commenter's account is deleted, and on Forgejo while its comments are unread (see `lastCommentAt`).
 	LastCommentBy *string `json:"lastCommentBy,omitempty"`
 
 	// LastCommentIsMe Whether the signed-in user wrote the newest comment, compared like authorIsMe. Absent when there is no comment or neither login is known, so a client must not read it as false.
