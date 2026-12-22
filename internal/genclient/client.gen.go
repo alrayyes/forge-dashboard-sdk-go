@@ -3372,6 +3372,30 @@ type DetailsStale struct {
 	ResetsAt *time.Time `json:"resetsAt,omitempty"`
 }
 
+// DiskCache defines model for DiskCache.
+type DiskCache struct {
+	// Bytes What those files take on disk.
+	Bytes int64 `json:"bytes"`
+
+	// Enabled False when the cache is off or its directory could not be used, so requests go without it.
+	Enabled bool `json:"enabled"`
+
+	// Entries How many files it holds.
+	Entries int `json:"entries"`
+
+	// Hits Lookups it answered since the server started.
+	Hits int `json:"hits"`
+
+	// MaxBytes The cap it evicts down to, least recently used first.
+	MaxBytes int64 `json:"maxBytes"`
+
+	// Misses Lookups it could not answer since the server started.
+	Misses int `json:"misses"`
+
+	// Name Which cache, such as `thumbnails`.
+	Name string `json:"name"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	// Code A stable name for the refusal, present where a client acts on it.
@@ -5089,7 +5113,9 @@ type MemoryRuntime struct {
 
 // MemoryStats defines model for MemoryStats.
 type MemoryStats struct {
-	GeneratedAt time.Time `json:"generatedAt"`
+	// DiskCaches The caches kept on disk, such as the resized thumbnails. Their bytes are not memory and are not in `ownersBytes`. Empty when none is configured.
+	DiskCaches  []DiskCache `json:"diskCaches"`
+	GeneratedAt time.Time   `json:"generatedAt"`
 
 	// Owners The large in-memory stores, biggest first.
 	Owners []MemoryOwner `json:"owners"`
