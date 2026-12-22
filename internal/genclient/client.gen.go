@@ -978,6 +978,24 @@ func (e ItemReferenceState) Valid() bool {
 	}
 }
 
+// Defines values for ListedMilestoneState.
+const (
+	ListedMilestoneStateClosed ListedMilestoneState = "closed"
+	ListedMilestoneStateOpen   ListedMilestoneState = "open"
+)
+
+// Valid indicates whether the value is a known member of the ListedMilestoneState enum.
+func (e ListedMilestoneState) Valid() bool {
+	switch e {
+	case ListedMilestoneStateClosed:
+		return true
+	case ListedMilestoneStateOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MainBranchVisibility.
 const (
 	MainBranchVisibilityInternal MainBranchVisibility = "internal"
@@ -1737,6 +1755,24 @@ const (
 func (e DisconnectGitHub200JSONResponseBodyRevoked) Valid() bool {
 	switch e {
 	case False:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListMilestonesParamsState.
+const (
+	ListMilestonesParamsStateClosed ListMilestonesParamsState = "closed"
+	ListMilestonesParamsStateOpen   ListMilestonesParamsState = "open"
+)
+
+// Valid indicates whether the value is a known member of the ListMilestonesParamsState enum.
+func (e ListMilestonesParamsState) Valid() bool {
+	switch e {
+	case ListMilestonesParamsStateClosed:
+		return true
+	case ListMilestonesParamsStateOpen:
 		return true
 	default:
 		return false
@@ -4552,6 +4588,40 @@ type LinkedPullRequest struct {
 	Title *string `json:"title,omitempty"`
 }
 
+// ListedMilestone defines model for ListedMilestone.
+type ListedMilestone struct {
+	// ClosedCount Closed issues in the milestone, pull requests not counted.
+	ClosedCount int `json:"closedCount"`
+
+	// Description The milestone's description as written, empty when it has none.
+	Description string `json:"description"`
+
+	// DueOn The due date as a calendar date, or null when there is none. Show it
+	// as it is; don't convert it to another timezone.
+	DueOn *openapi_types.Date `json:"dueOn"`
+	Forge Forge               `json:"forge"`
+
+	// Number The number in the milestone's own address, as on `Milestone`.
+	Number int `json:"number"`
+
+	// OpenCount Open issues in the milestone, pull requests not counted.
+	OpenCount int `json:"openCount"`
+
+	// Repo "owner/repo".
+	Repo  string               `json:"repo"`
+	State ListedMilestoneState `json:"state"`
+	Title string               `json:"title"`
+
+	// UpdatedAt When the forge last changed the milestone or its counts.
+	UpdatedAt time.Time `json:"updatedAt"`
+
+	// Url The milestone's page on its forge.
+	Url string `json:"url"`
+}
+
+// ListedMilestoneState defines model for ListedMilestone.State.
+type ListedMilestoneState string
+
 // MainBranch One tracked repository and the CI status of its default branch.
 type MainBranch struct {
 	// Advisories The open dependency advisories on a repository's default branch, read
@@ -5224,6 +5294,19 @@ type Milestone struct {
 // MilestoneState defines model for Milestone.State.
 type MilestoneState string
 
+// MilestoneForge defines model for MilestoneForge.
+type MilestoneForge struct {
+	Forge Forge `json:"forge"`
+
+	// LastReadAt When the server last got milestones from this forge, by reading
+	// them or by webhook. Absent when it never has.
+	LastReadAt *time.Time `json:"lastReadAt,omitempty"`
+
+	// Readable False when the dashboard's last refresh couldn't read the forge, or
+	// a repository's milestones couldn't be read from it.
+	Readable bool `json:"readable"`
+}
+
 // MilestoneIssue An `Issue` as the Issues overview draws it, with the same fields and
 // meanings, re-listed here: every `Issue` field is repeated except the
 // three pull request lists, and a contract test fails when `Issue` gains
@@ -5436,6 +5519,18 @@ type MilestoneIssues struct {
 
 // MilestoneIssuesMilestoneState defines model for MilestoneIssues.Milestone.State.
 type MilestoneIssuesMilestoneState string
+
+// MilestoneList defines model for MilestoneList.
+type MilestoneList struct {
+	// Filling True while a repository's first read has neither finished nor
+	// failed, so a short list is not mistaken for a repository with no
+	// milestones.
+	Filling bool `json:"filling"`
+
+	// Forges Each forge that has a repository on the list or being read.
+	Forges     []MilestoneForge  `json:"forges"`
+	Milestones []ListedMilestone `json:"milestones"`
+}
 
 // NavCounts `countsByKind` under older names, kept while an open page still reads
 // them. A new client reads `countsByKind`.
@@ -7824,6 +7919,20 @@ type StartMergeStackJob409JSONResponseBody struct {
 	union json.RawMessage
 }
 
+// ListMilestonesParams defines parameters for ListMilestones.
+type ListMilestonesParams struct {
+	Forge *Forge `form:"forge,omitempty" json:"forge,omitempty"`
+
+	// Repository "owner/repo". Only that repository's milestones.
+	Repository *string `form:"repository,omitempty" json:"repository,omitempty"`
+
+	// State Only milestones in this state. Both when absent.
+	State *ListMilestonesParamsState `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// ListMilestonesParamsState defines parameters for ListMilestones.
+type ListMilestonesParamsState string
+
 // GetMilestoneIssuesParams defines parameters for GetMilestoneIssues.
 type GetMilestoneIssuesParams struct {
 	// Cursor A `nextCursor` from an earlier answer for this same repository,
@@ -9477,6 +9586,35 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/merge-stack-jobs/{id} (the `GetMergeStackJob` operationId).
 	GetMergeStackJob(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMilestones List the milestones of every repository, open and closed
+	//
+	// Every milestone of the connected repositories, open and closed, with the
+	// facts to show it: title, description, state, due date, how many issues
+	// are open and closed, and when it last changed. A repository ignored for
+	// pull requests, or no longer tracked, is left out. A milestone with no
+	// open issues is listed with its closed count. The server states facts
+	// only: whether a milestone is overdue or done is for the caller to
+	// decide from `dueOn` and the counts.
+	//
+	// The server keeps the list. It reads each repository's milestones from
+	// the forge once, then keeps them current, so this request never reads a
+	// forge. GitHub sends a webhook for a milestone created, edited, closed,
+	// reopened or deleted, which is applied as it arrives, and for the issues
+	// in it, which moves the counts after a short delay. Forgejo has no
+	// webhook for a milestone itself, only for an issue or pull request
+	// gaining or losing one. Any issue or pull request event of a Forgejo
+	// repository, and a milestone event, marks its list stale, and the list
+	// is read again within a minute or two. A Forgejo milestone edited,
+	// closed or deleted with no issue activity near it is picked up by the
+	// full read each repository gets about every hour. `forges[].lastReadAt`
+	// says how recent the list is.
+	//
+	// `openCount` and `closedCount` count issues only, pull requests not
+	// included, as the milestone's issues list does.
+	//
+	// Corresponds with GET /api/v1/milestones (the `ListMilestones` operationId).
+	ListMilestones(ctx context.Context, params *ListMilestonesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMilestoneIssues Read one milestone's issues, open and closed, on demand
 	//
@@ -12705,6 +12843,45 @@ func (c *Client) StartMergeStackJob(ctx context.Context, body StartMergeStackJob
 // Corresponds with GET /api/v1/merge-stack-jobs/{id} (the `GetMergeStackJob` operationId).
 func (c *Client) GetMergeStackJob(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMergeStackJobRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMilestones List the milestones of every repository, open and closed
+//
+// Every milestone of the connected repositories, open and closed, with the
+// facts to show it: title, description, state, due date, how many issues
+// are open and closed, and when it last changed. A repository ignored for
+// pull requests, or no longer tracked, is left out. A milestone with no
+// open issues is listed with its closed count. The server states facts
+// only: whether a milestone is overdue or done is for the caller to
+// decide from `dueOn` and the counts.
+//
+// The server keeps the list. It reads each repository's milestones from
+// the forge once, then keeps them current, so this request never reads a
+// forge. GitHub sends a webhook for a milestone created, edited, closed,
+// reopened or deleted, which is applied as it arrives, and for the issues
+// in it, which moves the counts after a short delay. Forgejo has no
+// webhook for a milestone itself, only for an issue or pull request
+// gaining or losing one. Any issue or pull request event of a Forgejo
+// repository, and a milestone event, marks its list stale, and the list
+// is read again within a minute or two. A Forgejo milestone edited,
+// closed or deleted with no issue activity near it is picked up by the
+// full read each repository gets about every hour. `forges[].lastReadAt`
+// says how recent the list is.
+//
+// `openCount` and `closedCount` count issues only, pull requests not
+// included, as the milestone's issues list does.
+//
+// Corresponds with GET /api/v1/milestones (the `ListMilestones` operationId).
+func (c *Client) ListMilestones(ctx context.Context, params *ListMilestonesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMilestonesRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -16296,6 +16473,84 @@ func NewGetMergeStackJobRequest(server string, id string) (*http.Request, error)
 	return req, nil
 }
 
+// NewListMilestonesRequest constructs an http.Request for the ListMilestones method
+func NewListMilestonesRequest(server string, params *ListMilestonesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/milestones")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Forge != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "forge", *params.Forge, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Repository != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "repository", *params.Repository, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetMilestoneIssuesRequest constructs an http.Request for the GetMilestoneIssues method
 func NewGetMilestoneIssuesRequest(server string, forge Forge, owner string, repo string, number int, params *GetMilestoneIssuesParams) (*http.Request, error) {
 	var err error
@@ -19705,6 +19960,37 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/merge-stack-jobs/{id} (the `GetMergeStackJob` operationId).
 	GetMergeStackJobWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetMergeStackJobResponse, error)
+
+	// ListMilestonesWithResponse List the milestones of every repository, open and closed
+	//
+	// Every milestone of the connected repositories, open and closed, with the
+	// facts to show it: title, description, state, due date, how many issues
+	// are open and closed, and when it last changed. A repository ignored for
+	// pull requests, or no longer tracked, is left out. A milestone with no
+	// open issues is listed with its closed count. The server states facts
+	// only: whether a milestone is overdue or done is for the caller to
+	// decide from `dueOn` and the counts.
+	//
+	// The server keeps the list. It reads each repository's milestones from
+	// the forge once, then keeps them current, so this request never reads a
+	// forge. GitHub sends a webhook for a milestone created, edited, closed,
+	// reopened or deleted, which is applied as it arrives, and for the issues
+	// in it, which moves the counts after a short delay. Forgejo has no
+	// webhook for a milestone itself, only for an issue or pull request
+	// gaining or losing one. Any issue or pull request event of a Forgejo
+	// repository, and a milestone event, marks its list stale, and the list
+	// is read again within a minute or two. A Forgejo milestone edited,
+	// closed or deleted with no issue activity near it is picked up by the
+	// full read each repository gets about every hour. `forges[].lastReadAt`
+	// says how recent the list is.
+	//
+	// `openCount` and `closedCount` count issues only, pull requests not
+	// included, as the milestone's issues list does.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/milestones (the `ListMilestones` operationId).
+	ListMilestonesWithResponse(ctx context.Context, params *ListMilestonesParams, reqEditors ...RequestEditorFn) (*ListMilestonesResponse, error)
 
 	// GetMilestoneIssuesWithResponse Read one milestone's issues, open and closed, on demand
 	//
@@ -23126,6 +23412,68 @@ func (r GetMergeStackJobResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetMergeStackJobResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMilestonesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MilestoneList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMilestonesResponse) GetJSON200() *MilestoneList {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListMilestonesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMilestonesResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListMilestonesResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMilestonesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMilestonesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMilestonesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMilestonesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -27329,6 +27677,43 @@ func (c *ClientWithResponses) GetMergeStackJobWithResponse(ctx context.Context, 
 	return ParseGetMergeStackJobResponse(rsp)
 }
 
+// ListMilestonesWithResponse List the milestones of every repository, open and closed
+//
+// Every milestone of the connected repositories, open and closed, with the
+// facts to show it: title, description, state, due date, how many issues
+// are open and closed, and when it last changed. A repository ignored for
+// pull requests, or no longer tracked, is left out. A milestone with no
+// open issues is listed with its closed count. The server states facts
+// only: whether a milestone is overdue or done is for the caller to
+// decide from `dueOn` and the counts.
+//
+// The server keeps the list. It reads each repository's milestones from
+// the forge once, then keeps them current, so this request never reads a
+// forge. GitHub sends a webhook for a milestone created, edited, closed,
+// reopened or deleted, which is applied as it arrives, and for the issues
+// in it, which moves the counts after a short delay. Forgejo has no
+// webhook for a milestone itself, only for an issue or pull request
+// gaining or losing one. Any issue or pull request event of a Forgejo
+// repository, and a milestone event, marks its list stale, and the list
+// is read again within a minute or two. A Forgejo milestone edited,
+// closed or deleted with no issue activity near it is picked up by the
+// full read each repository gets about every hour. `forges[].lastReadAt`
+// says how recent the list is.
+//
+// `openCount` and `closedCount` count issues only, pull requests not
+// included, as the milestone's issues list does.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/milestones (the `ListMilestones` operationId).
+func (c *ClientWithResponses) ListMilestonesWithResponse(ctx context.Context, params *ListMilestonesParams, reqEditors ...RequestEditorFn) (*ListMilestonesResponse, error) {
+	rsp, err := c.ListMilestones(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMilestonesResponse(rsp)
+}
+
 // GetMilestoneIssuesWithResponse Read one milestone's issues, open and closed, on demand
 //
 // What the milestone dialog lists: the issues in one milestone of one
@@ -30798,6 +31183,53 @@ func ParseGetMergeStackJobResponse(rsp *http.Response) (*GetMergeStackJobRespons
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMilestonesResponse parses an HTTP response from a ListMilestonesWithResponse call
+func ParseListMilestonesResponse(rsp *http.Response) (*ListMilestonesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMilestonesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MilestoneList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 
