@@ -5888,6 +5888,9 @@ type PullRequest struct {
 	// so one aimed elsewhere always lists none.
 	ClosesIssues []ClosingIssue `json:"closesIssues"`
 
+	// CommentCount How many comments the pull request has, conversation and review together (the review ones from the first 30 threads). Absent where the forge doesn't say who wrote the newest one (Forgejo today), so a client must not read it as zero.
+	CommentCount *int `json:"commentCount,omitempty"`
+
 	// ConflictConfirmed Forgejo only, and only with mergeStatus "conflicting". True when a
 	// merge or update of this pull request was refused naming a
 	// conflict. False when no refusal has, and the status is only the
@@ -5993,6 +5996,12 @@ type PullRequest struct {
 	// comment in a later thread is missed and the time can read older
 	// than the truth.
 	LastCommentAt *time.Time `json:"lastCommentAt,omitempty"`
+
+	// LastCommentBy The login of whoever wrote the newest comment, the one `lastCommentAt` dates. Absent when there is no comment, when the commenter's account is deleted, and on Forgejo, which doesn't send it yet.
+	LastCommentBy *string `json:"lastCommentBy,omitempty"`
+
+	// LastCommentIsMe Whether the signed-in user wrote the newest comment, compared like authorIsMe. Absent when there is no comment or neither login is known, so a client must not read it as false.
+	LastCommentIsMe *bool `json:"lastCommentIsMe,omitempty"`
 
 	// MentionsIssues The issues and pull requests the title or description mentions
 	// without closing them, in order of first appearance and without
