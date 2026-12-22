@@ -819,6 +819,24 @@ func (e IssueDetailsState) Valid() bool {
 	}
 }
 
+// Defines values for IssueLinkState.
+const (
+	IssueLinkStateClosed IssueLinkState = "closed"
+	IssueLinkStateOpen   IssueLinkState = "open"
+)
+
+// Valid indicates whether the value is a known member of the IssueLinkState enum.
+func (e IssueLinkState) Valid() bool {
+	switch e {
+	case IssueLinkStateClosed:
+		return true
+	case IssueLinkStateOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IssuePullRequestState.
 const (
 	IssuePullRequestStateClosed IssuePullRequestState = "closed"
@@ -4105,6 +4123,12 @@ type IssueCommentRequest struct {
 
 // IssueDetails What the issue dialog shows.
 type IssueDetails struct {
+	// Blockers The open issues blocking this one, at most the first 50. A closed
+	// blocker blocks nothing and is left out. Left out when nothing open
+	// blocks the issue, for a pull request, and on a forge without issue
+	// dependencies (Forgejo, for now).
+	Blockers *[]IssueLink `json:"blockers,omitempty"`
+
 	// CloseReasonSupported Whether closing this issue can record a `reason` (`completed` or
 	// `not_planned`, see `POST /api/v1/issues/close`). False when the
 	// forge has no such thing, and always false when `kind` is
@@ -4198,6 +4222,17 @@ type IssueDetails struct {
 	// dialog draws its status from this, so an issue closed or reopened
 	// while the dialog is open shows the change.
 	State IssueDetailsState `json:"state"`
+
+	// SubIssueProgress How many of an issue's sub-issues are closed. Left out for an issue
+	// with none, and for a forge without sub-issues (Forgejo). It comes with
+	// the issue list, so it costs the forge no request per issue.
+	SubIssueProgress *SubIssueProgress `json:"subIssueProgress,omitempty"`
+
+	// SubIssues The issue's sub-issues, open and closed, at most the first 50. Left
+	// out for an issue with none, for a pull request, and on a forge
+	// without sub-issues (Forgejo). `subIssueProgress` counts all of
+	// them, so a client says when the list is shorter.
+	SubIssues *[]IssueLink `json:"subIssues,omitempty"`
 }
 
 // IssueDetailsKind What the number turned out to be. A forge shares one number space
@@ -4211,6 +4246,25 @@ type IssueDetailsKind string
 // dialog draws its status from this, so an issue closed or reopened
 // while the dialog is open shows the change.
 type IssueDetailsState string
+
+// IssueLink An issue named in another one's dialog: a sub-issue or a blocker, in any
+// repository.
+type IssueLink struct {
+	// BlockedBy What still blocks an issue. Left out for an issue nothing open blocks,
+	// and for a forge without issue dependencies (Forgejo, for now). A
+	// blocker that is closed doesn't count. It comes with the issue list, so
+	// it costs the forge no request per issue.
+	BlockedBy *BlockedBy `json:"blockedBy,omitempty"`
+	Number    int        `json:"number"`
+
+	// Repo The issue's repository, as `owner/name`.
+	Repo  string         `json:"repo"`
+	State IssueLinkState `json:"state"`
+	Title string         `json:"title"`
+}
+
+// IssueLinkState defines model for IssueLink.State.
+type IssueLinkState string
 
 // IssuePullRequest Present only when `kind` is `pullRequest`: what the header of a pull
 // request needs when the board has no row for it, because it is closed,
