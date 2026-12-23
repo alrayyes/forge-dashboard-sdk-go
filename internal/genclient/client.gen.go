@@ -4145,6 +4145,13 @@ type Issue struct {
 	// Repo Examples: alrayyes/hush-hush
 	Repo string `json:"repo"`
 
+	// ShippedIn The releases whose notes name this issue, oldest first, so the
+	// first is the one that shipped it and the rest are backports. Always
+	// present, and empty when no release names it yet. Read from the
+	// releases the server already holds, never from a forge read of its
+	// own.
+	ShippedIn []ShippedRelease `json:"shippedIn"`
+
 	// SubIssues How many of an issue's sub-issues are closed. Left out for an issue
 	// with none, and for a forge without sub-issues (Forgejo). It comes with
 	// the issue list, so it costs the forge no request per issue.
@@ -4289,6 +4296,14 @@ type IssueDetails struct {
 	// keyword counts as `closes` only in a pull request, and the base
 	// branch isn't checked; in an issue it is a `mentions`.
 	References []ItemReference `json:"references"`
+
+	// ShippedIn The releases whose notes name this item, oldest first, so the
+	// first is the one that shipped it and the rest are backports. A
+	// reference is a `#NUMBER`, an `owner/repo#NUMBER` or a link to it
+	// on the same forge. Always present, and empty when no release names
+	// it yet. Read from the releases the server already holds, never from
+	// a forge read of its own.
+	ShippedIn []ShippedRelease `json:"shippedIn"`
 
 	// Stale Set on a details answer when the forge couldn't be read just now and
 	// the content is the last read, kept from before. The same for every
@@ -5425,7 +5440,11 @@ type MilestoneIssue struct {
 	Milestone *Milestone           `json:"milestone"`
 	Number    int                  `json:"number"`
 	Repo      string               `json:"repo"`
-	State     MilestoneIssueState  `json:"state"`
+
+	// ShippedIn The releases whose notes name this issue, oldest first, as on `Issue`.
+	// Always present, and empty when none does.
+	ShippedIn []ShippedRelease    `json:"shippedIn"`
+	State     MilestoneIssueState `json:"state"`
 
 	// SubIssues How many of an issue's sub-issues are closed. Left out for an issue
 	// with none, and for a forge without sub-issues (Forgejo). It comes with
@@ -6366,6 +6385,13 @@ type PullRequest struct {
 	// "unknown".
 	RunAwaitingApproval ApprovalWait `json:"runAwaitingApproval"`
 
+	// ShippedIn The releases whose notes name this pull request, oldest first, so the
+	// first is the one that shipped it and the rest are backports. Always
+	// present, and empty when no release names it yet. Read from the
+	// releases the server already holds, never from a forge read of its
+	// own.
+	ShippedIn []ShippedRelease `json:"shippedIn"`
+
 	// Stack Where this pull request sits in a stack of pull requests, or
 	// null when it is in none. A stack is worked out on the server:
 	// pull request B is stacked on A when B's base branch is A's head
@@ -6571,6 +6597,14 @@ type PullRequestDetails struct {
 	// `reviewCommentCount` is a lower bound. GitHub only, past the first
 	// 100 threads; always false on Forgejo, where every review is read.
 	ReviewCommentsTruncated bool `json:"reviewCommentsTruncated"`
+
+	// ShippedIn The releases whose notes name this pull request, oldest first, so the
+	// first is the one that shipped it and the rest are backports. A
+	// reference is a `#NUMBER`, an `owner/repo#NUMBER` or a link to it
+	// on the same forge. Always present, and empty when no release names
+	// it yet. Read from the releases the server already holds, never from
+	// a forge read of its own.
+	ShippedIn []ShippedRelease `json:"shippedIn"`
 
 	// Stale Set on a details answer when the forge couldn't be read just now and
 	// the content is the last read, kept from before. The same for every
@@ -7598,6 +7632,18 @@ type SharedFailure struct {
 // because an earlier read was still running. "timeout", "dns" and
 // "resources": the forge's `failure.fault`.
 type SharedFailureSignals string
+
+// ShippedRelease A release that names an issue or pull request in its notes.
+type ShippedRelease struct {
+	// Name The release title. Empty when the forge has none.
+	Name        string    `json:"name"`
+	Prerelease  bool      `json:"prerelease"`
+	PublishedAt time.Time `json:"publishedAt"`
+	Tag         string    `json:"tag"`
+
+	// Url The release page on the forge.
+	Url string `json:"url"`
+}
 
 // SignInReturnTo The page a sign-in comes back to: `setup` is the first-login page
 // (`/setup`), `settings` is Settings, Connections
