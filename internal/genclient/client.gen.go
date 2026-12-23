@@ -4924,8 +4924,16 @@ type MainBranchCommit struct {
 // MainBranchDeployment The newest finished deployment to one environment of a repository.
 type MainBranchDeployment struct {
 	// At When the forge last reported on the deployment, or null when it didn't say.
-	At          *time.Time `json:"at"`
-	Environment string     `json:"environment"`
+	At *time.Time `json:"at"`
+
+	// Behind How many commits the default branch holds beyond what the
+	// environment runs: the deployed commit, or for a failed deployment
+	// the one still live (`live`). Absent when the environment is on the
+	// head, when nothing is known to be live and when the forge couldn't
+	// compare, so a client never shows a missing count as zero. Compared
+	// again only when either commit moves.
+	Behind      *int   `json:"behind,omitempty"`
+	Environment string `json:"environment"`
 
 	// Live What the environment still runs after a failure. Only on a failed deployment.
 	Live *struct {
