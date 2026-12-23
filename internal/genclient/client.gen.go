@@ -3132,6 +3132,10 @@ type ConnectionAuthorizeResponse struct {
 // ignored repos, drafts and hidden pull requests whatever `includeDrafts`
 // and `includeHidden` ask for. Always present, with zeros when there is
 // nothing. Main branches aren't counted: a client counts the rows.
+// `leakedSecrets` is the one fact about them: how many open leaked
+// secrets the followed repositories have, for the key on the Branches
+// link. It is a count only; the alerts are served to a signed-in session
+// alone, and MCP's `get_dashboard` sends zero.
 type CountsByKind struct {
 	// Dependency The numbers for one group of pull requests. `running`, `queued`,
 	// `failed`,
@@ -3143,6 +3147,13 @@ type CountsByKind struct {
 	// counted nowhere. All ten are always present.
 	Dependency NavPullRequestCount `json:"dependency"`
 	Issues     NavIssueCount       `json:"issues"`
+
+	// LeakedSecrets Open leaked secrets across the followed repositories. Zero where
+	// the forge has no secret scanning or the permission isn't granted.
+	// Read from the webhook-fed advisory cache, so it costs the forge
+	// nothing between deliveries, and it follows a delivery on the next
+	// snapshot.
+	LeakedSecrets int `json:"leakedSecrets"`
 
 	// Regular The numbers for one group of pull requests. `running`, `queued`,
 	// `failed`,
@@ -3179,6 +3190,10 @@ type Dashboard struct {
 	// ignored repos, drafts and hidden pull requests whatever `includeDrafts`
 	// and `includeHidden` ask for. Always present, with zeros when there is
 	// nothing. Main branches aren't counted: a client counts the rows.
+	// `leakedSecrets` is the one fact about them: how many open leaked
+	// secrets the followed repositories have, for the key on the Branches
+	// link. It is a count only; the alerts are served to a signed-in session
+	// alone, and MCP's `get_dashboard` sends zero.
 	CountsByKind CountsByKind `json:"countsByKind"`
 
 	// FirstRefreshDone False from process start until this viewer's first refresh has
