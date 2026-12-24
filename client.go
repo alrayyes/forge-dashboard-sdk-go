@@ -16,7 +16,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/alrayyes/forge-dashboard-sdk-go/v18/internal/genclient"
+	"github.com/alrayyes/forge-dashboard-sdk-go/v19/internal/genclient"
 )
 
 // TokenEnvVar is the environment variable New falls back to when no
