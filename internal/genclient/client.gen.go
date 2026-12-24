@@ -7715,7 +7715,11 @@ type SetupGitHub struct {
 	Configured bool `json:"configured"`
 
 	// InstallUrl Where the App is installed (`github.com/apps/<slug>/installations/new`). Empty when the App's slug is unknown.
-	InstallUrl               string              `json:"installUrl"`
+	InstallUrl string `json:"installUrl"`
+
+	// Installations What GitHub lists for the authorized account, or what this server has
+	// saved when it could not be asked. With no account authorized, it is
+	// what this server has saved.
 	Installations            []SetupInstallation `json:"installations"`
 	InstallationsUnavailable bool                `json:"installationsUnavailable"`
 
@@ -8866,17 +8870,18 @@ type ClientInterface interface {
 	// DisconnectGitHub Unlink the GitHub account
 	//
 	// Asks GitHub to revoke the App's grant for the linked user, if there is
-	// one (the access and refresh token both stop working), then removes
-	// everything saved for GitHub: the token pair, every GitHub App
-	// installation and the GitHub token. There is no
-	// fallback, and it works with or without a sign-in. The dashboard stops
-	// reading GitHub at once, and a pending sign-in can no longer finish. If
-	// GitHub is unreachable or refuses the revocation, everything is removed
-	// all the same and the answer is 200 with `revoked: false`; nothing is
-	// retried. Forgejo, the webhook token and secret, and the choices made per
-	// repository stay. The App stays installed on GitHub and webhooks
-	// registered there stay too. Passkey sign-in is unaffected. A link
-	// allowed to sign in can't be disconnected while it is the only way in.
+	// one (the access and refresh token both stop working), then unlinks the
+	// account: the token pair and the sign-in opt-in are removed. The App's
+	// saved installations stay, so the dashboard keeps reading their
+	// repositories, and what it read for GitHub stays with them. With no
+	// installation saved, what was read for GitHub is removed too. A pending
+	// sign-in can no longer finish. If GitHub is unreachable or refuses the
+	// revocation, the account is unlinked all the same and the answer is 200
+	// with `revoked: false`; nothing is retried. Forgejo, the webhook token
+	// and secret, and the choices made per repository stay. The App stays
+	// installed on GitHub and webhooks registered there stay too. Passkey
+	// sign-in is unaffected. A link allowed to sign in can't be disconnected
+	// while it is the only way in.
 	//
 	// Corresponds with DELETE /api/v1/connections/github (the `DisconnectGitHub` operationId).
 	DisconnectGitHub(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10316,7 +10321,8 @@ type ClientInterface interface {
 	// A read the forge rate-limits or can't reach answers 200 with the last
 	// read kept for the item, when there is one, marked by `stale` (why, and
 	// when a rate limit lifts) with `readAt` the time of that earlier read.
-	// The kept reads of a forge are removed when it is disconnected.
+	// The kept reads of a forge are removed when it is disconnected. GitHub's
+	// stay while an App installation is saved.
 	//
 	// Corresponds with GET /api/v1/pull-requests/details (the `GetPullRequestDetails` operationId).
 	GetPullRequestDetails(ctx context.Context, params *GetPullRequestDetailsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11924,17 +11930,18 @@ func (c *Client) GetCheckLog(ctx context.Context, params *GetCheckLogParams, req
 // DisconnectGitHub Unlink the GitHub account
 //
 // Asks GitHub to revoke the App's grant for the linked user, if there is
-// one (the access and refresh token both stop working), then removes
-// everything saved for GitHub: the token pair, every GitHub App
-// installation and the GitHub token. There is no
-// fallback, and it works with or without a sign-in. The dashboard stops
-// reading GitHub at once, and a pending sign-in can no longer finish. If
-// GitHub is unreachable or refuses the revocation, everything is removed
-// all the same and the answer is 200 with `revoked: false`; nothing is
-// retried. Forgejo, the webhook token and secret, and the choices made per
-// repository stay. The App stays installed on GitHub and webhooks
-// registered there stay too. Passkey sign-in is unaffected. A link
-// allowed to sign in can't be disconnected while it is the only way in.
+// one (the access and refresh token both stop working), then unlinks the
+// account: the token pair and the sign-in opt-in are removed. The App's
+// saved installations stay, so the dashboard keeps reading their
+// repositories, and what it read for GitHub stays with them. With no
+// installation saved, what was read for GitHub is removed too. A pending
+// sign-in can no longer finish. If GitHub is unreachable or refuses the
+// revocation, the account is unlinked all the same and the answer is 200
+// with `revoked: false`; nothing is retried. Forgejo, the webhook token
+// and secret, and the choices made per repository stay. The App stays
+// installed on GitHub and webhooks registered there stay too. Passkey
+// sign-in is unaffected. A link allowed to sign in can't be disconnected
+// while it is the only way in.
 //
 // Corresponds with DELETE /api/v1/connections/github (the `DisconnectGitHub` operationId).
 func (c *Client) DisconnectGitHub(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13834,7 +13841,8 @@ func (c *Client) ListClosedPullRequests(ctx context.Context, params *ListClosedP
 // A read the forge rate-limits or can't reach answers 200 with the last
 // read kept for the item, when there is one, marked by `stale` (why, and
 // when a rate limit lifts) with `readAt` the time of that earlier read.
-// The kept reads of a forge are removed when it is disconnected.
+// The kept reads of a forge are removed when it is disconnected. GitHub's
+// stay while an App installation is saved.
 //
 // Corresponds with GET /api/v1/pull-requests/details (the `GetPullRequestDetails` operationId).
 func (c *Client) GetPullRequestDetails(ctx context.Context, params *GetPullRequestDetailsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -19512,17 +19520,18 @@ type ClientWithResponsesInterface interface {
 	// DisconnectGitHubWithResponse Unlink the GitHub account
 	//
 	// Asks GitHub to revoke the App's grant for the linked user, if there is
-	// one (the access and refresh token both stop working), then removes
-	// everything saved for GitHub: the token pair, every GitHub App
-	// installation and the GitHub token. There is no
-	// fallback, and it works with or without a sign-in. The dashboard stops
-	// reading GitHub at once, and a pending sign-in can no longer finish. If
-	// GitHub is unreachable or refuses the revocation, everything is removed
-	// all the same and the answer is 200 with `revoked: false`; nothing is
-	// retried. Forgejo, the webhook token and secret, and the choices made per
-	// repository stay. The App stays installed on GitHub and webhooks
-	// registered there stay too. Passkey sign-in is unaffected. A link
-	// allowed to sign in can't be disconnected while it is the only way in.
+	// one (the access and refresh token both stop working), then unlinks the
+	// account: the token pair and the sign-in opt-in are removed. The App's
+	// saved installations stay, so the dashboard keeps reading their
+	// repositories, and what it read for GitHub stays with them. With no
+	// installation saved, what was read for GitHub is removed too. A pending
+	// sign-in can no longer finish. If GitHub is unreachable or refuses the
+	// revocation, the account is unlinked all the same and the answer is 200
+	// with `revoked: false`; nothing is retried. Forgejo, the webhook token
+	// and secret, and the choices made per repository stay. The App stays
+	// installed on GitHub and webhooks registered there stay too. Passkey
+	// sign-in is unaffected. A link allowed to sign in can't be disconnected
+	// while it is the only way in.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -20994,7 +21003,8 @@ type ClientWithResponsesInterface interface {
 	// A read the forge rate-limits or can't reach answers 200 with the last
 	// read kept for the item, when there is one, marked by `stale` (why, and
 	// when a rate limit lifts) with `readAt` the time of that earlier read.
-	// The kept reads of a forge are removed when it is disconnected.
+	// The kept reads of a forge are removed when it is disconnected. GitHub's
+	// stay while an App installation is saved.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -27294,17 +27304,18 @@ func (c *ClientWithResponses) GetCheckLogWithResponse(ctx context.Context, param
 // DisconnectGitHubWithResponse Unlink the GitHub account
 //
 // Asks GitHub to revoke the App's grant for the linked user, if there is
-// one (the access and refresh token both stop working), then removes
-// everything saved for GitHub: the token pair, every GitHub App
-// installation and the GitHub token. There is no
-// fallback, and it works with or without a sign-in. The dashboard stops
-// reading GitHub at once, and a pending sign-in can no longer finish. If
-// GitHub is unreachable or refuses the revocation, everything is removed
-// all the same and the answer is 200 with `revoked: false`; nothing is
-// retried. Forgejo, the webhook token and secret, and the choices made per
-// repository stay. The App stays installed on GitHub and webhooks
-// registered there stay too. Passkey sign-in is unaffected. A link
-// allowed to sign in can't be disconnected while it is the only way in.
+// one (the access and refresh token both stop working), then unlinks the
+// account: the token pair and the sign-in opt-in are removed. The App's
+// saved installations stay, so the dashboard keeps reading their
+// repositories, and what it read for GitHub stays with them. With no
+// installation saved, what was read for GitHub is removed too. A pending
+// sign-in can no longer finish. If GitHub is unreachable or refuses the
+// revocation, the account is unlinked all the same and the answer is 200
+// with `revoked: false`; nothing is retried. Forgejo, the webhook token
+// and secret, and the choices made per repository stay. The App stays
+// installed on GitHub and webhooks registered there stay too. Passkey
+// sign-in is unaffected. A link allowed to sign in can't be disconnected
+// while it is the only way in.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -29052,7 +29063,8 @@ func (c *ClientWithResponses) ListClosedPullRequestsWithResponse(ctx context.Con
 // A read the forge rate-limits or can't reach answers 200 with the last
 // read kept for the item, when there is one, marked by `stale` (why, and
 // when a rate limit lifts) with `readAt` the time of that earlier read.
-// The kept reads of a forge are removed when it is disconnected.
+// The kept reads of a forge are removed when it is disconnected. GitHub's
+// stay while an App installation is saved.
 //
 // Returns a wrapper object for the known response body format(s).
 //
