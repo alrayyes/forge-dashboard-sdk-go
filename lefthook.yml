@@ -19,6 +19,9 @@ commit-msg:
 pre-push:
   parallel: false
   commands:
+    # The dead-code report's own cases. The report itself runs in CI only.
+    deadcode-report-test:
+      run: ./scripts/test-deadcode-report
     gitleaks:
       run: scripts/hook-tool.sh gitleaks git --redact --no-banner
     go-mod-tidy:
