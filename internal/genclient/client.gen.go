@@ -2511,9 +2511,10 @@ type AutoUpdateUnavailable struct {
 type AutoUpdateUnavailableCode string
 
 // BlockedBy What still blocks an issue. Left out for an issue nothing open blocks,
-// and for a forge without issue dependencies (Forgejo, for now). A
-// blocker that is closed doesn't count. It comes with the issue list, so
-// it costs the forge no request per issue.
+// and in a repository with dependencies turned off. A blocker that is
+// closed doesn't count. On GitHub it comes with the issue list. Forgejo
+// takes a read per issue, kept while an issue without dependencies is
+// unchanged.
 type BlockedBy struct {
 	// Blockers The first open blockers the forge named, at most three. Fewer than
 	// `open` when there are more, or when a closed blocker came first, so
@@ -4106,9 +4107,10 @@ type Issue struct {
 	AuthorUrl string `json:"authorUrl"`
 
 	// BlockedBy What still blocks an issue. Left out for an issue nothing open blocks,
-	// and for a forge without issue dependencies (Forgejo, for now). A
-	// blocker that is closed doesn't count. It comes with the issue list, so
-	// it costs the forge no request per issue.
+	// and in a repository with dependencies turned off. A blocker that is
+	// closed doesn't count. On GitHub it comes with the issue list. Forgejo
+	// takes a read per issue, kept while an issue without dependencies is
+	// unchanged.
 	BlockedBy *BlockedBy `json:"blockedBy,omitempty"`
 
 	// CommentCount How many comments the issue has. Absent where the forge doesn't say (on Forgejo, until its comments are read; see `lastCommentAt`), so a client must not read it as zero.
@@ -4249,8 +4251,9 @@ type IssueCommentRequest struct {
 type IssueDetails struct {
 	// Blockers The open issues blocking this one, at most the first 50. A closed
 	// blocker blocks nothing and is left out. Left out when nothing open
-	// blocks the issue, for a pull request, and on a forge without issue
-	// dependencies (Forgejo, for now).
+	// blocks the issue, for a pull request, and in a repository with
+	// dependencies turned off. On Forgejo, a blocker the token may not see
+	// is left out.
 	Blockers *[]IssueLink `json:"blockers,omitempty"`
 
 	// CloseReasonSupported Whether closing this issue can record a `reason` (`completed` or
@@ -4383,9 +4386,10 @@ type IssueDetailsState string
 // repository.
 type IssueLink struct {
 	// BlockedBy What still blocks an issue. Left out for an issue nothing open blocks,
-	// and for a forge without issue dependencies (Forgejo, for now). A
-	// blocker that is closed doesn't count. It comes with the issue list, so
-	// it costs the forge no request per issue.
+	// and in a repository with dependencies turned off. A blocker that is
+	// closed doesn't count. On GitHub it comes with the issue list. Forgejo
+	// takes a read per issue, kept while an issue without dependencies is
+	// unchanged.
 	BlockedBy *BlockedBy `json:"blockedBy,omitempty"`
 	Number    int        `json:"number"`
 
@@ -5462,9 +5466,10 @@ type MilestoneIssue struct {
 	AuthorUrl  string `json:"authorUrl"`
 
 	// BlockedBy What still blocks an issue. Left out for an issue nothing open blocks,
-	// and for a forge without issue dependencies (Forgejo, for now). A
-	// blocker that is closed doesn't count. It comes with the issue list, so
-	// it costs the forge no request per issue.
+	// and in a repository with dependencies turned off. A blocker that is
+	// closed doesn't count. On GitHub it comes with the issue list. Forgejo
+	// takes a read per issue, kept while an issue without dependencies is
+	// unchanged.
 	BlockedBy *BlockedBy `json:"blockedBy,omitempty"`
 
 	// ClosedAt When the issue closed, or null while it is open.
@@ -8057,6 +8062,7 @@ type FinishGitHubConnectionParams struct {
 type FinishGitHubInstallationParams struct {
 	InstallationId *int64  `form:"installation_id,omitempty" json:"installation_id,omitempty"`
 	SetupAction    *string `form:"setup_action,omitempty" json:"setup_action,omitempty"`
+	State          *string `form:"state,omitempty" json:"state,omitempty"`
 }
 
 // GetDashboardParams defines parameters for GetDashboard.
@@ -9313,12 +9319,12 @@ type ClientInterface interface {
 	// ID is stored as an installation only when it is in the connected
 	// user's own `GET /user/installations`, read with the linked account's
 	// token. Otherwise nothing is stored, and neither is it when GitHub is
-	// disconnected while it is being checked. This redirect carries no
-	// `state` that `returnTo` could be held with, so the board decides where
-	// it ends. A board that has finished setup, with an installation saved or
-	// Forgejo linked, redirects to `/settings.html#connections`, with
-	// `?error=<code>&forge=github` when nothing was stored. A board still in
-	// first-time setup redirects to `/setup`, with `?error=<code>` when
+	// disconnected while it is being checked. The setup page opens once,
+	// so only an install started there returns to it: its install link adds
+	// `state=setup`, which GitHub hands back, and that redirects to
+	// `/setup`, with `?error=<code>` when nothing was stored. Every other
+	// return, such as an install started on GitHub's own site, redirects to
+	// `/settings.html#connections`, with `?error=<code>&forge=github` when
 	// nothing was stored. An owner who may not install
 	// the App sends a request to the organisation's owners instead, and
 	// GitHub then sends the browser here with `setup_action=request` and no
@@ -12483,12 +12489,12 @@ func (c *Client) FinishGitHubConnection(ctx context.Context, params *FinishGitHu
 // ID is stored as an installation only when it is in the connected
 // user's own `GET /user/installations`, read with the linked account's
 // token. Otherwise nothing is stored, and neither is it when GitHub is
-// disconnected while it is being checked. This redirect carries no
-// `state` that `returnTo` could be held with, so the board decides where
-// it ends. A board that has finished setup, with an installation saved or
-// Forgejo linked, redirects to `/settings.html#connections`, with
-// `?error=<code>&forge=github` when nothing was stored. A board still in
-// first-time setup redirects to `/setup`, with `?error=<code>` when
+// disconnected while it is being checked. The setup page opens once,
+// so only an install started there returns to it: its install link adds
+// `state=setup`, which GitHub hands back, and that redirects to
+// `/setup`, with `?error=<code>` when nothing was stored. Every other
+// return, such as an install started on GitHub's own site, redirects to
+// `/settings.html#connections`, with `?error=<code>&forge=github` when
 // nothing was stored. An owner who may not install
 // the App sends a request to the organisation's owners instead, and
 // GitHub then sends the browser here with `setup_action=request` and no
@@ -16332,6 +16338,18 @@ func NewFinishGitHubInstallationRequest(server string, params *FinishGitHubInsta
 
 		}
 
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -19973,12 +19991,12 @@ type ClientWithResponsesInterface interface {
 	// ID is stored as an installation only when it is in the connected
 	// user's own `GET /user/installations`, read with the linked account's
 	// token. Otherwise nothing is stored, and neither is it when GitHub is
-	// disconnected while it is being checked. This redirect carries no
-	// `state` that `returnTo` could be held with, so the board decides where
-	// it ends. A board that has finished setup, with an installation saved or
-	// Forgejo linked, redirects to `/settings.html#connections`, with
-	// `?error=<code>&forge=github` when nothing was stored. A board still in
-	// first-time setup redirects to `/setup`, with `?error=<code>` when
+	// disconnected while it is being checked. The setup page opens once,
+	// so only an install started there returns to it: its install link adds
+	// `state=setup`, which GitHub hands back, and that redirects to
+	// `/setup`, with `?error=<code>` when nothing was stored. Every other
+	// return, such as an install started on GitHub's own site, redirects to
+	// `/settings.html#connections`, with `?error=<code>&forge=github` when
 	// nothing was stored. An owner who may not install
 	// the App sends a request to the organisation's owners instead, and
 	// GitHub then sends the browser here with `setup_action=request` and no
@@ -27823,12 +27841,12 @@ func (c *ClientWithResponses) FinishGitHubConnectionWithResponse(ctx context.Con
 // ID is stored as an installation only when it is in the connected
 // user's own `GET /user/installations`, read with the linked account's
 // token. Otherwise nothing is stored, and neither is it when GitHub is
-// disconnected while it is being checked. This redirect carries no
-// `state` that `returnTo` could be held with, so the board decides where
-// it ends. A board that has finished setup, with an installation saved or
-// Forgejo linked, redirects to `/settings.html#connections`, with
-// `?error=<code>&forge=github` when nothing was stored. A board still in
-// first-time setup redirects to `/setup`, with `?error=<code>` when
+// disconnected while it is being checked. The setup page opens once,
+// so only an install started there returns to it: its install link adds
+// `state=setup`, which GitHub hands back, and that redirects to
+// `/setup`, with `?error=<code>` when nothing was stored. Every other
+// return, such as an install started on GitHub's own site, redirects to
+// `/settings.html#connections`, with `?error=<code>&forge=github` when
 // nothing was stored. An owner who may not install
 // the App sends a request to the organisation's owners instead, and
 // GitHub then sends the browser here with `setup_action=request` and no
