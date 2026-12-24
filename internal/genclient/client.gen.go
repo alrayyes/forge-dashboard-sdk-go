@@ -3461,8 +3461,11 @@ type DiskCache struct {
 type Error struct {
 	// Code A stable name for the refusal, present where a client acts on it.
 	// `passkey_required` means the session began with a forge sign-in,
-	// which can't disconnect a forge, or add a passkey while one is
-	// registered.
+	// which can't disconnect a forge, add a passkey while one is
+	// registered, or remove the last one.
+	// `last_way_in` means the change would leave no way to sign in, and
+	// `ways_in_unreadable` that the ways in couldn't be read, so the
+	// change is worth trying again.
 	// `stream_unknown` means the stream a watch named is gone, as after
 	// a restart: open a new stream and watch again.
 	// `installation_permission` is a read a GitHub App installation
@@ -6905,8 +6908,11 @@ type RateLimitBudgetName string
 type RateLimitedError struct {
 	// Code A stable name for the refusal, present where a client acts on it.
 	// `passkey_required` means the session began with a forge sign-in,
-	// which can't disconnect a forge, or add a passkey while one is
-	// registered.
+	// which can't disconnect a forge, add a passkey while one is
+	// registered, or remove the last one.
+	// `last_way_in` means the change would leave no way to sign in, and
+	// `ways_in_unreadable` that the ways in couldn't be read, so the
+	// change is worth trying again.
 	// `stream_unknown` means the stream a watch named is gone, as after
 	// a restart: open a new stream and watch again.
 	// `installation_permission` is a read a GitHub App installation
@@ -7364,16 +7370,20 @@ type SessionUser struct {
 	DisplayName string `json:"displayName"`
 
 	// Kind How the session began. A `forge` session started with a connected
-	// forge account and can't disconnect a forge, or add a passkey while one
-	// is registered. A request with a personal API token and no cookie
+	// forge account and can't disconnect a forge or add a passkey while one
+	// is registered, or remove the last passkey. A request with a personal API token and no cookie
 	// reports `passkey`, since a token can do both.
-	Kind     SessionUserKind `json:"kind"`
-	Username string          `json:"username"`
+	Kind SessionUserKind `json:"kind"`
+
+	// SignedInWith The name of the forge a `forge` session started with, to show as it
+	// is. Absent for a passkey session.
+	SignedInWith *string `json:"signedInWith,omitempty"`
+	Username     string  `json:"username"`
 }
 
 // SessionUserKind How the session began. A `forge` session started with a connected
-// forge account and can't disconnect a forge, or add a passkey while one
-// is registered. A request with a personal API token and no cookie
+// forge account and can't disconnect a forge or add a passkey while one
+// is registered, or remove the last passkey. A request with a personal API token and no cookie
 // reports `passkey`, since a token can do both.
 type SessionUserKind string
 
@@ -8865,7 +8875,8 @@ type ClientInterface interface {
 	// all the same and the answer is 200 with `revoked: false`; nothing is
 	// retried. Forgejo, the webhook token and secret, and the choices made per
 	// repository stay. The App stays installed on GitHub and webhooks
-	// registered there stay too. Passkey sign-in is unaffected.
+	// registered there stay too. Passkey sign-in is unaffected. A link
+	// allowed to sign in can't be disconnected while it is the only way in.
 	//
 	// Corresponds with DELETE /api/v1/connections/github (the `DisconnectGitHub` operationId).
 	DisconnectGitHub(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8927,6 +8938,8 @@ type ClientInterface interface {
 	// could not be reached, so the grant may still be live and is worth
 	// checking on GitHub; `null` when no revocation was tried: there was no
 	// sign-in, or no app in effect to revoke it as).
+	//
+	// Refused with 409 while that sign-in is the only way in.
 	//
 	// A 500 means the change may already be applied: the app and its
 	// grants can be gone while a later step, such as rebuilding the
@@ -9011,7 +9024,8 @@ type ClientInterface interface {
 	// revocation still makes the change (`revoked: false`). Saving the same
 	// `appId` again, with a new secret or key, keeps the sign-in and the
 	// installations. The webhook secret already saved for the same app is
-	// kept.
+	// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+	// the only way in.
 	//
 	// A 500 means the change may already be applied: the app can be saved
 	// and in effect while a later step failed. Read `GET` to see, and send
@@ -9055,7 +9069,8 @@ type ClientInterface interface {
 	// revocation still makes the change (`revoked: false`). Saving the same
 	// `appId` again, with a new secret or key, keeps the sign-in and the
 	// installations. The webhook secret already saved for the same app is
-	// kept.
+	// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+	// the only way in.
 	//
 	// A 500 means the change may already be applied: the app can be saved
 	// and in effect while a later step failed. Read `GET` to see, and send
@@ -9102,6 +9117,8 @@ type ClientInterface interface {
 	// Where the browser goes was fixed when the attempt started
 	// (`returnTo`); nothing in this request can change it. A `setup` attempt
 	// goes to `/setup`, a `settings` one to `/settings.html#connections`.
+	// `error=last_way_in` means the new app would end the only way to sign
+	// in, so it was not stored: it exists on GitHub only.
 	// A state that is missing, unknown, used, expired or another session's
 	// goes to `/setup?error=app_invalid_state`, and the app is not touched.
 	// Any other failure stores nothing and goes to the page the attempt
@@ -9164,6 +9181,10 @@ type ClientInterface interface {
 	// `GET /api/v1/connections/github/app`); otherwise the webhook is
 	// inactive and nothing else changes.
 	//
+	// Refused while an app is in effect and its GitHub sign-in is the only
+	// way in, since the new app would end it: better here than after the app
+	// exists on GitHub.
+	//
 	// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 	// A signed-in browser session only: a personal API token is refused
 	// with 403.
@@ -9210,6 +9231,10 @@ type ClientInterface interface {
 	// the board's address is one GitHub can reach (`publicAddress` of
 	// `GET /api/v1/connections/github/app`); otherwise the webhook is
 	// inactive and nothing else changes.
+	//
+	// Refused while an app is in effect and its GitHub sign-in is the only
+	// way in, since the new app would end it: better here than after the app
+	// exists on GitHub.
 	//
 	// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 	// A signed-in browser session only: a personal API token is refused
@@ -11908,7 +11933,8 @@ func (c *Client) GetCheckLog(ctx context.Context, params *GetCheckLogParams, req
 // all the same and the answer is 200 with `revoked: false`; nothing is
 // retried. Forgejo, the webhook token and secret, and the choices made per
 // repository stay. The App stays installed on GitHub and webhooks
-// registered there stay too. Passkey sign-in is unaffected.
+// registered there stay too. Passkey sign-in is unaffected. A link
+// allowed to sign in can't be disconnected while it is the only way in.
 //
 // Corresponds with DELETE /api/v1/connections/github (the `DisconnectGitHub` operationId).
 func (c *Client) DisconnectGitHub(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12000,6 +12026,8 @@ func (c *Client) StartGitHubConnection(ctx context.Context, body StartGitHubConn
 // could not be reached, so the grant may still be live and is worth
 // checking on GitHub; `null` when no revocation was tried: there was no
 // sign-in, or no app in effect to revoke it as).
+//
+// Refused with 409 while that sign-in is the only way in.
 //
 // A 500 means the change may already be applied: the app and its
 // grants can be gone while a later step, such as rebuilding the
@@ -12104,7 +12132,8 @@ func (c *Client) GetGitHubApp(ctx context.Context, reqEditors ...RequestEditorFn
 // revocation still makes the change (`revoked: false`). Saving the same
 // `appId` again, with a new secret or key, keeps the sign-in and the
 // installations. The webhook secret already saved for the same app is
-// kept.
+// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+// the only way in.
 //
 // A 500 means the change may already be applied: the app can be saved
 // and in effect while a later step failed. Read `GET` to see, and send
@@ -12158,7 +12187,8 @@ func (c *Client) SaveGitHubAppWithBody(ctx context.Context, contentType string, 
 // revocation still makes the change (`revoked: false`). Saving the same
 // `appId` again, with a new secret or key, keeps the sign-in and the
 // installations. The webhook secret already saved for the same app is
-// kept.
+// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+// the only way in.
 //
 // A 500 means the change may already be applied: the app can be saved
 // and in effect while a later step failed. Read `GET` to see, and send
@@ -12215,6 +12245,8 @@ func (c *Client) SaveGitHubApp(ctx context.Context, body SaveGitHubAppJSONReques
 // Where the browser goes was fixed when the attempt started
 // (`returnTo`); nothing in this request can change it. A `setup` attempt
 // goes to `/setup`, a `settings` one to `/settings.html#connections`.
+// `error=last_way_in` means the new app would end the only way to sign
+// in, so it was not stored: it exists on GitHub only.
 // A state that is missing, unknown, used, expired or another session's
 // goes to `/setup?error=app_invalid_state`, and the app is not touched.
 // Any other failure stores nothing and goes to the page the attempt
@@ -12287,6 +12319,10 @@ func (c *Client) FinishGitHubAppManifest(ctx context.Context, params *FinishGitH
 // `GET /api/v1/connections/github/app`); otherwise the webhook is
 // inactive and nothing else changes.
 //
+// Refused while an app is in effect and its GitHub sign-in is the only
+// way in, since the new app would end it: better here than after the app
+// exists on GitHub.
+//
 // Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 // A signed-in browser session only: a personal API token is refused
 // with 403.
@@ -12343,6 +12379,10 @@ func (c *Client) StartGitHubAppManifestWithBody(ctx context.Context, contentType
 // the board's address is one GitHub can reach (`publicAddress` of
 // `GET /api/v1/connections/github/app`); otherwise the webhook is
 // inactive and nothing else changes.
+//
+// Refused while an app is in effect and its GitHub sign-in is the only
+// way in, since the new app would end it: better here than after the app
+// exists on GitHub.
 //
 // Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 // A signed-in browser session only: a personal API token is refused
@@ -19481,7 +19521,8 @@ type ClientWithResponsesInterface interface {
 	// all the same and the answer is 200 with `revoked: false`; nothing is
 	// retried. Forgejo, the webhook token and secret, and the choices made per
 	// repository stay. The App stays installed on GitHub and webhooks
-	// registered there stay too. Passkey sign-in is unaffected.
+	// registered there stay too. Passkey sign-in is unaffected. A link
+	// allowed to sign in can't be disconnected while it is the only way in.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -19545,6 +19586,8 @@ type ClientWithResponsesInterface interface {
 	// could not be reached, so the grant may still be live and is worth
 	// checking on GitHub; `null` when no revocation was tried: there was no
 	// sign-in, or no app in effect to revoke it as).
+	//
+	// Refused with 409 while that sign-in is the only way in.
 	//
 	// A 500 means the change may already be applied: the app and its
 	// grants can be gone while a later step, such as rebuilding the
@@ -19633,7 +19676,8 @@ type ClientWithResponsesInterface interface {
 	// revocation still makes the change (`revoked: false`). Saving the same
 	// `appId` again, with a new secret or key, keeps the sign-in and the
 	// installations. The webhook secret already saved for the same app is
-	// kept.
+	// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+	// the only way in.
 	//
 	// A 500 means the change may already be applied: the app can be saved
 	// and in effect while a later step failed. Read `GET` to see, and send
@@ -19677,7 +19721,8 @@ type ClientWithResponsesInterface interface {
 	// revocation still makes the change (`revoked: false`). Saving the same
 	// `appId` again, with a new secret or key, keeps the sign-in and the
 	// installations. The webhook secret already saved for the same app is
-	// kept.
+	// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+	// the only way in.
 	//
 	// A 500 means the change may already be applied: the app can be saved
 	// and in effect while a later step failed. Read `GET` to see, and send
@@ -19724,6 +19769,8 @@ type ClientWithResponsesInterface interface {
 	// Where the browser goes was fixed when the attempt started
 	// (`returnTo`); nothing in this request can change it. A `setup` attempt
 	// goes to `/setup`, a `settings` one to `/settings.html#connections`.
+	// `error=last_way_in` means the new app would end the only way to sign
+	// in, so it was not stored: it exists on GitHub only.
 	// A state that is missing, unknown, used, expired or another session's
 	// goes to `/setup?error=app_invalid_state`, and the app is not touched.
 	// Any other failure stores nothing and goes to the page the attempt
@@ -19788,6 +19835,10 @@ type ClientWithResponsesInterface interface {
 	// `GET /api/v1/connections/github/app`); otherwise the webhook is
 	// inactive and nothing else changes.
 	//
+	// Refused while an app is in effect and its GitHub sign-in is the only
+	// way in, since the new app would end it: better here than after the app
+	// exists on GitHub.
+	//
 	// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 	// A signed-in browser session only: a personal API token is refused
 	// with 403.
@@ -19834,6 +19885,10 @@ type ClientWithResponsesInterface interface {
 	// the board's address is one GitHub can reach (`publicAddress` of
 	// `GET /api/v1/connections/github/app`); otherwise the webhook is
 	// inactive and nothing else changes.
+	//
+	// Refused while an app is in effect and its GitHub sign-in is the only
+	// way in, since the new app would end it: better here than after the app
+	// exists on GitHub.
 	//
 	// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 	// A signed-in browser session only: a personal API token is refused
@@ -22667,6 +22722,10 @@ type DisconnectGitHubResponse struct {
 	JSON401 *Error
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -22687,6 +22746,16 @@ func (r DisconnectGitHubResponse) GetJSON401() *Error {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r DisconnectGitHubResponse) GetJSON403() *Error {
 	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DisconnectGitHubResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DisconnectGitHubResponse) GetJSON503() *Error {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -22782,8 +22851,12 @@ type RemoveGitHubAppResponse struct {
 	JSON401 *Error
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -22801,9 +22874,19 @@ func (r RemoveGitHubAppResponse) GetJSON403() *Error {
 	return r.JSON403
 }
 
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RemoveGitHubAppResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r RemoveGitHubAppResponse) GetJSON500() *Error {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RemoveGitHubAppResponse) GetJSON503() *Error {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -22914,6 +22997,8 @@ type SaveGitHubAppResponse struct {
 	JSON500 *Error
 	// JSON502 the response for an HTTP 502 `application/json` response
 	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -22949,6 +23034,11 @@ func (r SaveGitHubAppResponse) GetJSON500() *Error {
 // GetJSON502 returns the response for an HTTP 502 `application/json` response
 func (r SaveGitHubAppResponse) GetJSON502() *Error {
 	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SaveGitHubAppResponse) GetJSON503() *Error {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -23043,6 +23133,8 @@ type StartGitHubAppManifestResponse struct {
 	JSON409 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -23073,6 +23165,11 @@ func (r StartGitHubAppManifestResponse) GetJSON409() *Error {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r StartGitHubAppManifestResponse) GetJSON500() *Error {
 	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r StartGitHubAppManifestResponse) GetJSON503() *Error {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -27206,7 +27303,8 @@ func (c *ClientWithResponses) GetCheckLogWithResponse(ctx context.Context, param
 // all the same and the answer is 200 with `revoked: false`; nothing is
 // retried. Forgejo, the webhook token and secret, and the choices made per
 // repository stay. The App stays installed on GitHub and webhooks
-// registered there stay too. Passkey sign-in is unaffected.
+// registered there stay too. Passkey sign-in is unaffected. A link
+// allowed to sign in can't be disconnected while it is the only way in.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -27288,6 +27386,8 @@ func (c *ClientWithResponses) StartGitHubConnectionWithResponse(ctx context.Cont
 // could not be reached, so the grant may still be live and is worth
 // checking on GitHub; `null` when no revocation was tried: there was no
 // sign-in, or no app in effect to revoke it as).
+//
+// Refused with 409 while that sign-in is the only way in.
 //
 // A 500 means the change may already be applied: the app and its
 // grants can be gone while a later step, such as rebuilding the
@@ -27388,7 +27488,8 @@ func (c *ClientWithResponses) GetGitHubAppWithResponse(ctx context.Context, reqE
 // revocation still makes the change (`revoked: false`). Saving the same
 // `appId` again, with a new secret or key, keeps the sign-in and the
 // installations. The webhook secret already saved for the same app is
-// kept.
+// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+// the only way in.
 //
 // A 500 means the change may already be applied: the app can be saved
 // and in effect while a later step failed. Read `GET` to see, and send
@@ -27438,7 +27539,8 @@ func (c *ClientWithResponses) SaveGitHubAppWithBodyWithResponse(ctx context.Cont
 // revocation still makes the change (`revoked: false`). Saving the same
 // `appId` again, with a new secret or key, keeps the sign-in and the
 // installations. The webhook secret already saved for the same app is
-// kept.
+// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+// the only way in.
 //
 // A 500 means the change may already be applied: the app can be saved
 // and in effect while a later step failed. Read `GET` to see, and send
@@ -27491,6 +27593,8 @@ func (c *ClientWithResponses) SaveGitHubAppWithResponse(ctx context.Context, bod
 // Where the browser goes was fixed when the attempt started
 // (`returnTo`); nothing in this request can change it. A `setup` attempt
 // goes to `/setup`, a `settings` one to `/settings.html#connections`.
+// `error=last_way_in` means the new app would end the only way to sign
+// in, so it was not stored: it exists on GitHub only.
 // A state that is missing, unknown, used, expired or another session's
 // goes to `/setup?error=app_invalid_state`, and the app is not touched.
 // Any other failure stores nothing and goes to the page the attempt
@@ -27561,6 +27665,10 @@ func (c *ClientWithResponses) FinishGitHubAppManifestWithResponse(ctx context.Co
 // `GET /api/v1/connections/github/app`); otherwise the webhook is
 // inactive and nothing else changes.
 //
+// Refused while an app is in effect and its GitHub sign-in is the only
+// way in, since the new app would end it: better here than after the app
+// exists on GitHub.
+//
 // Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 // A signed-in browser session only: a personal API token is refused
 // with 403.
@@ -27613,6 +27721,10 @@ func (c *ClientWithResponses) StartGitHubAppManifestWithBodyWithResponse(ctx con
 // the board's address is one GitHub can reach (`publicAddress` of
 // `GET /api/v1/connections/github/app`); otherwise the webhook is
 // inactive and nothing else changes.
+//
+// Refused while an app is in effect and its GitHub sign-in is the only
+// way in, since the new app would end it: better here than after the app
+// exists on GitHub.
 //
 // Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 // A signed-in browser session only: a personal API token is refused
@@ -30964,6 +31076,20 @@ func ParseDisconnectGitHubResponse(rsp *http.Response) (*DisconnectGitHubRespons
 		}
 		response.JSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
 	}
 
 	return response, nil
@@ -31044,12 +31170,26 @@ func ParseRemoveGitHubAppResponse(rsp *http.Response) (*RemoveGitHubAppResponse,
 		}
 		response.JSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -31166,6 +31306,13 @@ func ParseSaveGitHubAppResponse(rsp *http.Response) (*SaveGitHubAppResponse, err
 		}
 		response.JSON502 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
 	}
 
 	return response, nil
@@ -31262,6 +31409,13 @@ func ParseStartGitHubAppManifestResponse(rsp *http.Response) (*StartGitHubAppMan
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
