@@ -1425,6 +1425,24 @@ func (e ReferenceStateState) Valid() bool {
 	}
 }
 
+// Defines values for RepoDefaultRequestSetting.
+const (
+	RepoDefaultRequestSettingAutoUpdateBranch RepoDefaultRequestSetting = "autoUpdateBranch"
+	RepoDefaultRequestSettingRebaseBots       RepoDefaultRequestSetting = "rebaseBots"
+)
+
+// Valid indicates whether the value is a known member of the RepoDefaultRequestSetting enum.
+func (e RepoDefaultRequestSetting) Valid() bool {
+	switch e {
+	case RepoDefaultRequestSettingAutoUpdateBranch:
+		return true
+	case RepoDefaultRequestSettingRebaseBots:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RepoStatusVisibility.
 const (
 	RepoStatusVisibilityInternal RepoStatusVisibility = "internal"
@@ -3329,8 +3347,12 @@ type Dashboard struct {
 	// the heaviest moment, so a forge that has not answered yet is
 	// starting up, not down. A client words its unreachable banner as
 	// starting up while this is true. Always present.
-	RecentlyStarted bool         `json:"recentlyStarted"`
-	Repos           []RepoStatus `json:"repos"`
+	RecentlyStarted bool `json:"recentlyStarted"`
+
+	// RepoDefaults The value of each per-repo automation control for a repo with no
+	// choice of its own (PUT /api/v1/repos/defaults).
+	RepoDefaults RepoDefaults `json:"repoDefaults"`
+	Repos        []RepoStatus `json:"repos"`
 
 	// SettingsHiddenIssueCount How many open issues the user's own settings (`hideDependencyDashboard`
 	// and `ignoredTitles`) left out of `issues`, so a client can say
@@ -7035,6 +7057,24 @@ type Releases struct {
 	Total int `json:"total"`
 }
 
+// RepoDefaultRequest defines model for RepoDefaultRequest.
+type RepoDefaultRequest struct {
+	Enabled bool `json:"enabled"`
+
+	// Setting Which control.
+	Setting RepoDefaultRequestSetting `json:"setting"`
+}
+
+// RepoDefaultRequestSetting Which control.
+type RepoDefaultRequestSetting string
+
+// RepoDefaults The value of each per-repo automation control for a repo with no
+// choice of its own (PUT /api/v1/repos/defaults).
+type RepoDefaults struct {
+	AutoUpdateBranch bool `json:"autoUpdateBranch"`
+	RebaseBots       bool `json:"rebaseBots"`
+}
+
 // RepoIgnoreRequest Which repo to ignore, and in which scope(s). At least one
 // of prs/issues must be true — a request with both false is
 // rejected with 400 rather than silently doing nothing; use POST
@@ -7056,8 +7096,8 @@ type RepoIgnoreRequest struct {
 // open — repoCount alone can't name it, and it wouldn't otherwise
 // appear anywhere pullRequests/issues don't already mention it.
 type RepoStatus struct {
-	// AutoUpdateBranch Whether the signed-in user has turned on automatic branch
-	// updates for this repo — any of its pull requests the
+	// AutoUpdateBranch Whether automatic branch updates are on for this repo (its own
+	// choice, else the default) — any of its pull requests the
 	// background refresh finds behind its base branch gets updated
 	// the same way a manual "Update branch" click would. A
 	// Dependabot pull request gets its own rebase comment instead,
@@ -7068,6 +7108,11 @@ type RepoStatus struct {
 	// branch" button is still offered on it, since release-please
 	// has no rebase action of its own.
 	AutoUpdateBranch bool `json:"autoUpdateBranch"`
+
+	// AutoUpdateBranchOwn Whether this repo keeps a choice of its own for automatic branch
+	// updates, rather than following `repoDefaults`. It says nothing
+	// about whether the two differ.
+	AutoUpdateBranchOwn bool `json:"autoUpdateBranchOwn"`
 
 	// CanManageWebhooks Whether the signed-in user's own permission on this repo is
 	// enough to list/create its webhooks — GitHub requires admin
@@ -7139,12 +7184,15 @@ type RepoStatus struct {
 	// Examples: https://repository-images.githubusercontent.com/123/abc
 	LogoUrl *string `json:"logoUrl,omitempty"`
 
-	// RebaseBots Whether the signed-in user has turned on rebasing bot pull
-	// requests for this repo. A behind Dependabot or Renovate pull
+	// RebaseBots Whether rebasing bot pull requests is on for this repo: its own
+	// choice, else the default. A behind Dependabot or Renovate pull
 	// request gets the bot's own rebase, whatever the repo's
 	// automatic branch update setting says. Human, draft and
 	// release-please pull requests are not covered.
 	RebaseBots bool `json:"rebaseBots"`
+
+	// RebaseBotsOwn The same for rebasing bot pull requests.
+	RebaseBotsOwn bool `json:"rebaseBotsOwn"`
 
 	// Url The repo's own page on its forge, for linking out.
 	//
@@ -8429,6 +8477,9 @@ type DisableAutoUpdateBranchJSONRequestBody = WebhookEnsureRequest
 
 // EnableAutoUpdateBranchJSONRequestBody defines body for EnableAutoUpdateBranch for application/json ContentType.
 type EnableAutoUpdateBranchJSONRequestBody = WebhookEnsureRequest
+
+// SetRepoDefaultJSONRequestBody defines body for SetRepoDefault for application/json ContentType.
+type SetRepoDefaultJSONRequestBody = RepoDefaultRequest
 
 // IgnoreRepoJSONRequestBody defines body for IgnoreRepo for application/json ContentType.
 type IgnoreRepoJSONRequestBody = RepoIgnoreRequest
@@ -10848,9 +10899,10 @@ type ClientInterface interface {
 
 	// DisableAutoUpdateBranchWithBody Turn off automatic branch updates for one tracked repo
 	//
-	// The reverse of POST /api/v1/repos/auto-update-branch/enable.
-	// Idempotent: disabling a repo that was never enabled is a no-op,
-	// not an error.
+	// The reverse of POST /api/v1/repos/auto-update-branch/enable. A repo
+	// turned off while the default is on keeps that as its own choice;
+	// otherwise it follows the default again. Idempotent: disabling a repo
+	// that was never enabled is a no-op, not an error.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10859,9 +10911,10 @@ type ClientInterface interface {
 
 	// DisableAutoUpdateBranch Turn off automatic branch updates for one tracked repo
 	//
-	// The reverse of POST /api/v1/repos/auto-update-branch/enable.
-	// Idempotent: disabling a repo that was never enabled is a no-op,
-	// not an error.
+	// The reverse of POST /api/v1/repos/auto-update-branch/enable. A repo
+	// turned off while the default is on keeps that as its own choice;
+	// otherwise it follows the default again. Idempotent: disabling a repo
+	// that was never enabled is a no-op, not an error.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10874,8 +10927,11 @@ type ClientInterface interface {
 	// behind its base branch gets updated automatically from then on, the same as clicking
 	// "Update branch" would, except that a Dependabot pull request gets
 	// its rebase comment and a Renovate one its rebase label instead, and
-	// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
-	// is a no-op, not an error.
+	// a release-please pull request follows only its own switch. A value
+	// equal to the default (PUT /api/v1/repos/defaults) is not kept as the
+	// repo's own, so the repo follows the default again; a different one is.
+	// A repo whose pull requests are ignored keeps "on" as its own.
+	// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10888,13 +10944,46 @@ type ClientInterface interface {
 	// behind its base branch gets updated automatically from then on, the same as clicking
 	// "Update branch" would, except that a Dependabot pull request gets
 	// its rebase comment and a Renovate one its rebase label instead, and
-	// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
-	// is a no-op, not an error.
+	// a release-please pull request follows only its own switch. A value
+	// equal to the default (PUT /api/v1/repos/defaults) is not kept as the
+	// repo's own, so the repo follows the default again; a different one is.
+	// A repo whose pull requests are ignored keeps "on" as its own.
+	// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /api/v1/repos/auto-update-branch/enable (the `EnableAutoUpdateBranch` operationId).
 	EnableAutoUpdateBranch(ctx context.Context, body EnableAutoUpdateBranchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetRepoDefaultWithBody Set the default for one per-repo automation control
+	//
+	// Sets what a repo with no choice of its own follows, for automatic
+	// branch updates or for rebasing bot pull requests, including repos the
+	// dashboard first sees later. A repo that keeps its own choice is not
+	// changed, even when that choice now equals the default. A repo whose
+	// pull requests are ignored is never turned on by a default, and on a
+	// forge where rebasing bot pull requests is locked a follower stays off
+	// until the lock lifts. Both defaults start off on a new install.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/repos/defaults (the `SetRepoDefault` operationId).
+	SetRepoDefaultWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetRepoDefault Set the default for one per-repo automation control
+	//
+	// Sets what a repo with no choice of its own follows, for automatic
+	// branch updates or for rebasing bot pull requests, including repos the
+	// dashboard first sees later. A repo that keeps its own choice is not
+	// changed, even when that choice now equals the default. A repo whose
+	// pull requests are ignored is never turned on by a default, and on a
+	// forge where rebasing bot pull requests is locked a follower stays off
+	// until the lock lifts. Both defaults start off on a new install.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/repos/defaults (the `SetRepoDefault` operationId).
+	SetRepoDefault(ctx context.Context, body SetRepoDefaultJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// IgnoreRepoWithBody Hide one tracked repo's pull requests, issues, or both from the dashboard and Insights
 	//
@@ -10932,8 +11021,10 @@ type ClientInterface interface {
 
 	// DisableRebaseBotsWithBody Stop rebasing Dependabot and Renovate pull requests for one tracked repo
 	//
-	// The reverse of POST /api/v1/repos/rebase-bots/enable. Idempotent:
-	// disabling a repo that was never enabled is a no-op, not an error.
+	// The reverse of POST /api/v1/repos/rebase-bots/enable. A repo turned
+	// off while the default is on keeps that as its own choice; otherwise it
+	// follows the default again. Idempotent: disabling a repo that was never
+	// enabled is a no-op, not an error.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10942,8 +11033,10 @@ type ClientInterface interface {
 
 	// DisableRebaseBots Stop rebasing Dependabot and Renovate pull requests for one tracked repo
 	//
-	// The reverse of POST /api/v1/repos/rebase-bots/enable. Idempotent:
-	// disabling a repo that was never enabled is a no-op, not an error.
+	// The reverse of POST /api/v1/repos/rebase-bots/enable. A repo turned
+	// off while the default is on keeps that as its own choice; otherwise it
+	// follows the default again. Idempotent: disabling a repo that was never
+	// enabled is a no-op, not an error.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10958,8 +11051,10 @@ type ClientInterface interface {
 	// rebase label. It is never given a generic branch update or a pushed
 	// commit. Human, draft and release-please pull requests are not
 	// touched, and a choice made on one pull request still wins. Works
-	// with or without automatic branch updates on the repo. Idempotent:
-	// enabling an already-enabled repo is a no-op, not an error.
+	// with or without automatic branch updates on the repo. A value equal
+	// to the default (PUT /api/v1/repos/defaults) is not kept as the repo's
+	// own, except on an ignored repo or a forge where the control is locked.
+	// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10974,8 +11069,10 @@ type ClientInterface interface {
 	// rebase label. It is never given a generic branch update or a pushed
 	// commit. Human, draft and release-please pull requests are not
 	// touched, and a choice made on one pull request still wins. Works
-	// with or without automatic branch updates on the repo. Idempotent:
-	// enabling an already-enabled repo is a no-op, not an error.
+	// with or without automatic branch updates on the repo. A value equal
+	// to the default (PUT /api/v1/repos/defaults) is not kept as the repo's
+	// own, except on an ignored repo or a forge where the control is locked.
+	// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14535,9 +14632,10 @@ func (c *Client) GetReleaseDetails(ctx context.Context, params *GetReleaseDetail
 
 // DisableAutoUpdateBranchWithBody Turn off automatic branch updates for one tracked repo
 //
-// The reverse of POST /api/v1/repos/auto-update-branch/enable.
-// Idempotent: disabling a repo that was never enabled is a no-op,
-// not an error.
+// The reverse of POST /api/v1/repos/auto-update-branch/enable. A repo
+// turned off while the default is on keeps that as its own choice;
+// otherwise it follows the default again. Idempotent: disabling a repo
+// that was never enabled is a no-op, not an error.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14556,9 +14654,10 @@ func (c *Client) DisableAutoUpdateBranchWithBody(ctx context.Context, contentTyp
 
 // DisableAutoUpdateBranch Turn off automatic branch updates for one tracked repo
 //
-// The reverse of POST /api/v1/repos/auto-update-branch/enable.
-// Idempotent: disabling a repo that was never enabled is a no-op,
-// not an error.
+// The reverse of POST /api/v1/repos/auto-update-branch/enable. A repo
+// turned off while the default is on keeps that as its own choice;
+// otherwise it follows the default again. Idempotent: disabling a repo
+// that was never enabled is a no-op, not an error.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -14581,8 +14680,11 @@ func (c *Client) DisableAutoUpdateBranch(ctx context.Context, body DisableAutoUp
 // behind its base branch gets updated automatically from then on, the same as clicking
 // "Update branch" would, except that a Dependabot pull request gets
 // its rebase comment and a Renovate one its rebase label instead, and
-// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
-// is a no-op, not an error.
+// a release-please pull request follows only its own switch. A value
+// equal to the default (PUT /api/v1/repos/defaults) is not kept as the
+// repo's own, so the repo follows the default again; a different one is.
+// A repo whose pull requests are ignored keeps "on" as its own.
+// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14605,14 +14707,67 @@ func (c *Client) EnableAutoUpdateBranchWithBody(ctx context.Context, contentType
 // behind its base branch gets updated automatically from then on, the same as clicking
 // "Update branch" would, except that a Dependabot pull request gets
 // its rebase comment and a Renovate one its rebase label instead, and
-// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
-// is a no-op, not an error.
+// a release-please pull request follows only its own switch. A value
+// equal to the default (PUT /api/v1/repos/defaults) is not kept as the
+// repo's own, so the repo follows the default again; a different one is.
+// A repo whose pull requests are ignored keeps "on" as its own.
+// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /api/v1/repos/auto-update-branch/enable (the `EnableAutoUpdateBranch` operationId).
 func (c *Client) EnableAutoUpdateBranch(ctx context.Context, body EnableAutoUpdateBranchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEnableAutoUpdateBranchRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetRepoDefaultWithBody Set the default for one per-repo automation control
+//
+// Sets what a repo with no choice of its own follows, for automatic
+// branch updates or for rebasing bot pull requests, including repos the
+// dashboard first sees later. A repo that keeps its own choice is not
+// changed, even when that choice now equals the default. A repo whose
+// pull requests are ignored is never turned on by a default, and on a
+// forge where rebasing bot pull requests is locked a follower stays off
+// until the lock lifts. Both defaults start off on a new install.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/repos/defaults (the `SetRepoDefault` operationId).
+func (c *Client) SetRepoDefaultWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetRepoDefaultRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetRepoDefault Set the default for one per-repo automation control
+//
+// Sets what a repo with no choice of its own follows, for automatic
+// branch updates or for rebasing bot pull requests, including repos the
+// dashboard first sees later. A repo that keeps its own choice is not
+// changed, even when that choice now equals the default. A repo whose
+// pull requests are ignored is never turned on by a default, and on a
+// forge where rebasing bot pull requests is locked a follower stays off
+// until the lock lifts. Both defaults start off on a new install.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/repos/defaults (the `SetRepoDefault` operationId).
+func (c *Client) SetRepoDefault(ctx context.Context, body SetRepoDefaultJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetRepoDefaultRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -14679,8 +14834,10 @@ func (c *Client) IgnoreRepo(ctx context.Context, body IgnoreRepoJSONRequestBody,
 
 // DisableRebaseBotsWithBody Stop rebasing Dependabot and Renovate pull requests for one tracked repo
 //
-// The reverse of POST /api/v1/repos/rebase-bots/enable. Idempotent:
-// disabling a repo that was never enabled is a no-op, not an error.
+// The reverse of POST /api/v1/repos/rebase-bots/enable. A repo turned
+// off while the default is on keeps that as its own choice; otherwise it
+// follows the default again. Idempotent: disabling a repo that was never
+// enabled is a no-op, not an error.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14699,8 +14856,10 @@ func (c *Client) DisableRebaseBotsWithBody(ctx context.Context, contentType stri
 
 // DisableRebaseBots Stop rebasing Dependabot and Renovate pull requests for one tracked repo
 //
-// The reverse of POST /api/v1/repos/rebase-bots/enable. Idempotent:
-// disabling a repo that was never enabled is a no-op, not an error.
+// The reverse of POST /api/v1/repos/rebase-bots/enable. A repo turned
+// off while the default is on keeps that as its own choice; otherwise it
+// follows the default again. Idempotent: disabling a repo that was never
+// enabled is a no-op, not an error.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -14725,8 +14884,10 @@ func (c *Client) DisableRebaseBots(ctx context.Context, body DisableRebaseBotsJS
 // rebase label. It is never given a generic branch update or a pushed
 // commit. Human, draft and release-please pull requests are not
 // touched, and a choice made on one pull request still wins. Works
-// with or without automatic branch updates on the repo. Idempotent:
-// enabling an already-enabled repo is a no-op, not an error.
+// with or without automatic branch updates on the repo. A value equal
+// to the default (PUT /api/v1/repos/defaults) is not kept as the repo's
+// own, except on an ignored repo or a forge where the control is locked.
+// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14751,8 +14912,10 @@ func (c *Client) EnableRebaseBotsWithBody(ctx context.Context, contentType strin
 // rebase label. It is never given a generic branch update or a pushed
 // commit. Human, draft and release-please pull requests are not
 // touched, and a choice made on one pull request still wins. Works
-// with or without automatic branch updates on the repo. Idempotent:
-// enabling an already-enabled repo is a no-op, not an error.
+// with or without automatic branch updates on the repo. A value equal
+// to the default (PUT /api/v1/repos/defaults) is not kept as the repo's
+// own, except on an ignored repo or a forge where the control is locked.
+// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18198,6 +18361,46 @@ func NewEnableAutoUpdateBranchRequestWithBody(server string, contentType string,
 	return req, nil
 }
 
+// NewSetRepoDefaultRequest calls the generic SetRepoDefault builder with application/json body
+func NewSetRepoDefaultRequest(server string, body SetRepoDefaultJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetRepoDefaultRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetRepoDefaultRequestWithBody constructs an http.Request for the SetRepoDefault method, with any body, and a specified content type
+func NewSetRepoDefaultRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/repos/defaults")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewIgnoreRepoRequest calls the generic IgnoreRepo builder with application/json body
 func NewIgnoreRepoRequest(server string, body IgnoreRepoJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -21358,9 +21561,10 @@ type ClientWithResponsesInterface interface {
 
 	// DisableAutoUpdateBranchWithBodyWithResponse Turn off automatic branch updates for one tracked repo
 	//
-	// The reverse of POST /api/v1/repos/auto-update-branch/enable.
-	// Idempotent: disabling a repo that was never enabled is a no-op,
-	// not an error.
+	// The reverse of POST /api/v1/repos/auto-update-branch/enable. A repo
+	// turned off while the default is on keeps that as its own choice;
+	// otherwise it follows the default again. Idempotent: disabling a repo
+	// that was never enabled is a no-op, not an error.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -21369,9 +21573,10 @@ type ClientWithResponsesInterface interface {
 
 	// DisableAutoUpdateBranchWithResponse Turn off automatic branch updates for one tracked repo
 	//
-	// The reverse of POST /api/v1/repos/auto-update-branch/enable.
-	// Idempotent: disabling a repo that was never enabled is a no-op,
-	// not an error.
+	// The reverse of POST /api/v1/repos/auto-update-branch/enable. A repo
+	// turned off while the default is on keeps that as its own choice;
+	// otherwise it follows the default again. Idempotent: disabling a repo
+	// that was never enabled is a no-op, not an error.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -21384,8 +21589,11 @@ type ClientWithResponsesInterface interface {
 	// behind its base branch gets updated automatically from then on, the same as clicking
 	// "Update branch" would, except that a Dependabot pull request gets
 	// its rebase comment and a Renovate one its rebase label instead, and
-	// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
-	// is a no-op, not an error.
+	// a release-please pull request follows only its own switch. A value
+	// equal to the default (PUT /api/v1/repos/defaults) is not kept as the
+	// repo's own, so the repo follows the default again; a different one is.
+	// A repo whose pull requests are ignored keeps "on" as its own.
+	// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -21398,13 +21606,46 @@ type ClientWithResponsesInterface interface {
 	// behind its base branch gets updated automatically from then on, the same as clicking
 	// "Update branch" would, except that a Dependabot pull request gets
 	// its rebase comment and a Renovate one its rebase label instead, and
-	// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
-	// is a no-op, not an error.
+	// a release-please pull request follows only its own switch. A value
+	// equal to the default (PUT /api/v1/repos/defaults) is not kept as the
+	// repo's own, so the repo follows the default again; a different one is.
+	// A repo whose pull requests are ignored keeps "on" as its own.
+	// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/repos/auto-update-branch/enable (the `EnableAutoUpdateBranch` operationId).
 	EnableAutoUpdateBranchWithResponse(ctx context.Context, body EnableAutoUpdateBranchJSONRequestBody, reqEditors ...RequestEditorFn) (*EnableAutoUpdateBranchResponse, error)
+
+	// SetRepoDefaultWithBodyWithResponse Set the default for one per-repo automation control
+	//
+	// Sets what a repo with no choice of its own follows, for automatic
+	// branch updates or for rebasing bot pull requests, including repos the
+	// dashboard first sees later. A repo that keeps its own choice is not
+	// changed, even when that choice now equals the default. A repo whose
+	// pull requests are ignored is never turned on by a default, and on a
+	// forge where rebasing bot pull requests is locked a follower stays off
+	// until the lock lifts. Both defaults start off on a new install.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/repos/defaults (the `SetRepoDefault` operationId).
+	SetRepoDefaultWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetRepoDefaultResponse, error)
+
+	// SetRepoDefaultWithResponse Set the default for one per-repo automation control
+	//
+	// Sets what a repo with no choice of its own follows, for automatic
+	// branch updates or for rebasing bot pull requests, including repos the
+	// dashboard first sees later. A repo that keeps its own choice is not
+	// changed, even when that choice now equals the default. A repo whose
+	// pull requests are ignored is never turned on by a default, and on a
+	// forge where rebasing bot pull requests is locked a follower stays off
+	// until the lock lifts. Both defaults start off on a new install.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/repos/defaults (the `SetRepoDefault` operationId).
+	SetRepoDefaultWithResponse(ctx context.Context, body SetRepoDefaultJSONRequestBody, reqEditors ...RequestEditorFn) (*SetRepoDefaultResponse, error)
 
 	// IgnoreRepoWithBodyWithResponse Hide one tracked repo's pull requests, issues, or both from the dashboard and Insights
 	//
@@ -21442,8 +21683,10 @@ type ClientWithResponsesInterface interface {
 
 	// DisableRebaseBotsWithBodyWithResponse Stop rebasing Dependabot and Renovate pull requests for one tracked repo
 	//
-	// The reverse of POST /api/v1/repos/rebase-bots/enable. Idempotent:
-	// disabling a repo that was never enabled is a no-op, not an error.
+	// The reverse of POST /api/v1/repos/rebase-bots/enable. A repo turned
+	// off while the default is on keeps that as its own choice; otherwise it
+	// follows the default again. Idempotent: disabling a repo that was never
+	// enabled is a no-op, not an error.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -21452,8 +21695,10 @@ type ClientWithResponsesInterface interface {
 
 	// DisableRebaseBotsWithResponse Stop rebasing Dependabot and Renovate pull requests for one tracked repo
 	//
-	// The reverse of POST /api/v1/repos/rebase-bots/enable. Idempotent:
-	// disabling a repo that was never enabled is a no-op, not an error.
+	// The reverse of POST /api/v1/repos/rebase-bots/enable. A repo turned
+	// off while the default is on keeps that as its own choice; otherwise it
+	// follows the default again. Idempotent: disabling a repo that was never
+	// enabled is a no-op, not an error.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -21468,8 +21713,10 @@ type ClientWithResponsesInterface interface {
 	// rebase label. It is never given a generic branch update or a pushed
 	// commit. Human, draft and release-please pull requests are not
 	// touched, and a choice made on one pull request still wins. Works
-	// with or without automatic branch updates on the repo. Idempotent:
-	// enabling an already-enabled repo is a no-op, not an error.
+	// with or without automatic branch updates on the repo. A value equal
+	// to the default (PUT /api/v1/repos/defaults) is not kept as the repo's
+	// own, except on an ignored repo or a forge where the control is locked.
+	// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -21484,8 +21731,10 @@ type ClientWithResponsesInterface interface {
 	// rebase label. It is never given a generic branch update or a pushed
 	// commit. Human, draft and release-please pull requests are not
 	// touched, and a choice made on one pull request still wins. Works
-	// with or without automatic branch updates on the repo. Idempotent:
-	// enabling an already-enabled repo is a no-op, not an error.
+	// with or without automatic branch updates on the repo. A value equal
+	// to the default (PUT /api/v1/repos/defaults) is not kept as the repo's
+	// own, except on an ignored repo or a forge where the control is locked.
+	// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -25741,6 +25990,61 @@ func (r EnableAutoUpdateBranchResponse) ContentType() string {
 	return ""
 }
 
+type SetRepoDefaultResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetRepoDefaultResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetRepoDefaultResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SetRepoDefaultResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r SetRepoDefaultResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetRepoDefaultResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetRepoDefaultResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetRepoDefaultResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type IgnoreRepoResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -29396,9 +29700,10 @@ func (c *ClientWithResponses) GetReleaseDetailsWithResponse(ctx context.Context,
 
 // DisableAutoUpdateBranchWithBodyWithResponse Turn off automatic branch updates for one tracked repo
 //
-// The reverse of POST /api/v1/repos/auto-update-branch/enable.
-// Idempotent: disabling a repo that was never enabled is a no-op,
-// not an error.
+// The reverse of POST /api/v1/repos/auto-update-branch/enable. A repo
+// turned off while the default is on keeps that as its own choice;
+// otherwise it follows the default again. Idempotent: disabling a repo
+// that was never enabled is a no-op, not an error.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -29413,9 +29718,10 @@ func (c *ClientWithResponses) DisableAutoUpdateBranchWithBodyWithResponse(ctx co
 
 // DisableAutoUpdateBranchWithResponse Turn off automatic branch updates for one tracked repo
 //
-// The reverse of POST /api/v1/repos/auto-update-branch/enable.
-// Idempotent: disabling a repo that was never enabled is a no-op,
-// not an error.
+// The reverse of POST /api/v1/repos/auto-update-branch/enable. A repo
+// turned off while the default is on keeps that as its own choice;
+// otherwise it follows the default again. Idempotent: disabling a repo
+// that was never enabled is a no-op, not an error.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -29434,8 +29740,11 @@ func (c *ClientWithResponses) DisableAutoUpdateBranchWithResponse(ctx context.Co
 // behind its base branch gets updated automatically from then on, the same as clicking
 // "Update branch" would, except that a Dependabot pull request gets
 // its rebase comment and a Renovate one its rebase label instead, and
-// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
-// is a no-op, not an error.
+// a release-please pull request follows only its own switch. A value
+// equal to the default (PUT /api/v1/repos/defaults) is not kept as the
+// repo's own, so the repo follows the default again; a different one is.
+// A repo whose pull requests are ignored keeps "on" as its own.
+// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -29454,8 +29763,11 @@ func (c *ClientWithResponses) EnableAutoUpdateBranchWithBodyWithResponse(ctx con
 // behind its base branch gets updated automatically from then on, the same as clicking
 // "Update branch" would, except that a Dependabot pull request gets
 // its rebase comment and a Renovate one its rebase label instead, and
-// a release-please pull request follows only its own switch. Idempotent: enabling an already-enabled repo
-// is a no-op, not an error.
+// a release-please pull request follows only its own switch. A value
+// equal to the default (PUT /api/v1/repos/defaults) is not kept as the
+// repo's own, so the repo follows the default again; a different one is.
+// A repo whose pull requests are ignored keeps "on" as its own.
+// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -29466,6 +29778,48 @@ func (c *ClientWithResponses) EnableAutoUpdateBranchWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseEnableAutoUpdateBranchResponse(rsp)
+}
+
+// SetRepoDefaultWithBodyWithResponse Set the default for one per-repo automation control
+//
+// Sets what a repo with no choice of its own follows, for automatic
+// branch updates or for rebasing bot pull requests, including repos the
+// dashboard first sees later. A repo that keeps its own choice is not
+// changed, even when that choice now equals the default. A repo whose
+// pull requests are ignored is never turned on by a default, and on a
+// forge where rebasing bot pull requests is locked a follower stays off
+// until the lock lifts. Both defaults start off on a new install.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/repos/defaults (the `SetRepoDefault` operationId).
+func (c *ClientWithResponses) SetRepoDefaultWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetRepoDefaultResponse, error) {
+	rsp, err := c.SetRepoDefaultWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetRepoDefaultResponse(rsp)
+}
+
+// SetRepoDefaultWithResponse Set the default for one per-repo automation control
+//
+// Sets what a repo with no choice of its own follows, for automatic
+// branch updates or for rebasing bot pull requests, including repos the
+// dashboard first sees later. A repo that keeps its own choice is not
+// changed, even when that choice now equals the default. A repo whose
+// pull requests are ignored is never turned on by a default, and on a
+// forge where rebasing bot pull requests is locked a follower stays off
+// until the lock lifts. Both defaults start off on a new install.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/repos/defaults (the `SetRepoDefault` operationId).
+func (c *ClientWithResponses) SetRepoDefaultWithResponse(ctx context.Context, body SetRepoDefaultJSONRequestBody, reqEditors ...RequestEditorFn) (*SetRepoDefaultResponse, error) {
+	rsp, err := c.SetRepoDefault(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetRepoDefaultResponse(rsp)
 }
 
 // IgnoreRepoWithBodyWithResponse Hide one tracked repo's pull requests, issues, or both from the dashboard and Insights
@@ -29516,8 +29870,10 @@ func (c *ClientWithResponses) IgnoreRepoWithResponse(ctx context.Context, body I
 
 // DisableRebaseBotsWithBodyWithResponse Stop rebasing Dependabot and Renovate pull requests for one tracked repo
 //
-// The reverse of POST /api/v1/repos/rebase-bots/enable. Idempotent:
-// disabling a repo that was never enabled is a no-op, not an error.
+// The reverse of POST /api/v1/repos/rebase-bots/enable. A repo turned
+// off while the default is on keeps that as its own choice; otherwise it
+// follows the default again. Idempotent: disabling a repo that was never
+// enabled is a no-op, not an error.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -29532,8 +29888,10 @@ func (c *ClientWithResponses) DisableRebaseBotsWithBodyWithResponse(ctx context.
 
 // DisableRebaseBotsWithResponse Stop rebasing Dependabot and Renovate pull requests for one tracked repo
 //
-// The reverse of POST /api/v1/repos/rebase-bots/enable. Idempotent:
-// disabling a repo that was never enabled is a no-op, not an error.
+// The reverse of POST /api/v1/repos/rebase-bots/enable. A repo turned
+// off while the default is on keeps that as its own choice; otherwise it
+// follows the default again. Idempotent: disabling a repo that was never
+// enabled is a no-op, not an error.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -29554,8 +29912,10 @@ func (c *ClientWithResponses) DisableRebaseBotsWithResponse(ctx context.Context,
 // rebase label. It is never given a generic branch update or a pushed
 // commit. Human, draft and release-please pull requests are not
 // touched, and a choice made on one pull request still wins. Works
-// with or without automatic branch updates on the repo. Idempotent:
-// enabling an already-enabled repo is a no-op, not an error.
+// with or without automatic branch updates on the repo. A value equal
+// to the default (PUT /api/v1/repos/defaults) is not kept as the repo's
+// own, except on an ignored repo or a forge where the control is locked.
+// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -29576,8 +29936,10 @@ func (c *ClientWithResponses) EnableRebaseBotsWithBodyWithResponse(ctx context.C
 // rebase label. It is never given a generic branch update or a pushed
 // commit. Human, draft and release-please pull requests are not
 // touched, and a choice made on one pull request still wins. Works
-// with or without automatic branch updates on the repo. Idempotent:
-// enabling an already-enabled repo is a no-op, not an error.
+// with or without automatic branch updates on the repo. A value equal
+// to the default (PUT /api/v1/repos/defaults) is not kept as the repo's
+// own, except on an ignored repo or a forge where the control is locked.
+// Idempotent: enabling an already-enabled repo is a no-op, not an error.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33220,6 +33582,49 @@ func ParseEnableAutoUpdateBranchResponse(rsp *http.Response) (*EnableAutoUpdateB
 	}
 
 	response := &EnableAutoUpdateBranchResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetRepoDefaultResponse parses an HTTP response from a SetRepoDefaultWithResponse call
+func ParseSetRepoDefaultResponse(rsp *http.Response) (*SetRepoDefaultResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetRepoDefaultResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
