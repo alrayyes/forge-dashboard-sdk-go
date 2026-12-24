@@ -4951,6 +4951,16 @@ type MainBranchCommit struct {
 	// on the commit. Empty when the forge didn't say.
 	Author string `json:"author"`
 
+	// AuthorAvatarUrl The forge's own avatar URL for the author of this commit, passed
+	// through unchanged. The page loads it through GET /api/v1/images.
+	// Empty when the forge gives no picture.
+	AuthorAvatarUrl *string `json:"authorAvatarUrl,omitempty"`
+
+	// AuthorUrl The author's profile page on the forge, built by the server from the
+	// forge's own web address. Empty when no account matched the commit, so
+	// a client never has to guess a link from a name.
+	AuthorUrl *string `json:"authorUrl,omitempty"`
+
 	// CommittedAt When the commit was made, or null when the forge didn't say.
 	CommittedAt *time.Time `json:"committedAt"`
 
@@ -7334,6 +7344,11 @@ type SettingsResponse struct {
 	// option); empty means its default, `rebase`.
 	BotRebaseLabel string `json:"botRebaseLabel"`
 
+	// ForgejoAvatarUrl Where the linked Forgejo account's picture is, as the instance gave
+	// it. Load it through `GET /api/v1/images?kind=avatar`. Absent when no
+	// account is linked, and until the address has been read.
+	ForgejoAvatarUrl *string `json:"forgejoAvatarUrl,omitempty"`
+
 	// ForgejoLogin The name of the linked Forgejo account, or an empty string when
 	// none is linked. Never a token.
 	ForgejoLogin string `json:"forgejoLogin"`
@@ -7384,6 +7399,9 @@ type SettingsResponse struct {
 	// GithubAppInstalled Whether an installation of the GitHub App is saved, enabled and
 	// shown on the board, so GitHub is read through the App.
 	GithubAppInstalled bool `json:"githubAppInstalled"`
+
+	// GithubAvatarUrl `forgejoAvatarUrl` for the linked GitHub account.
+	GithubAvatarUrl *string `json:"githubAvatarUrl,omitempty"`
 
 	// GithubLogin The login of the linked GitHub account, or an empty string when none
 	// is linked or GitHub can't be asked right now. Never a token.
@@ -7477,13 +7495,18 @@ type SettingsResponseTheme string
 // Field meanings are those of the same-named
 // SettingsResponse properties.
 type SettingsSummary struct {
-	BotAuthors              []string `json:"botAuthors"`
-	BotRebaseLabel          string   `json:"botRebaseLabel"`
-	ForgejoLogin            string   `json:"forgejoLogin"`
-	ForgejoOAuthConfigured  bool     `json:"forgejoOAuthConfigured"`
-	ForgejoOAuthConnected   bool     `json:"forgejoOAuthConnected"`
-	ForgejoOAuthNeedsSignIn *bool    `json:"forgejoOAuthNeedsSignIn,omitempty"`
-	ForgejoSignInEnabled    *bool    `json:"forgejoSignInEnabled,omitempty"`
+	BotAuthors     []string `json:"botAuthors"`
+	BotRebaseLabel string   `json:"botRebaseLabel"`
+
+	// ForgejoAvatarUrl Where the linked Forgejo account's picture is, as the instance gave
+	// it. Load it through `GET /api/v1/images?kind=avatar`. Absent when no
+	// account is linked, and until the address has been read.
+	ForgejoAvatarUrl        *string `json:"forgejoAvatarUrl,omitempty"`
+	ForgejoLogin            string  `json:"forgejoLogin"`
+	ForgejoOAuthConfigured  bool    `json:"forgejoOAuthConfigured"`
+	ForgejoOAuthConnected   bool    `json:"forgejoOAuthConnected"`
+	ForgejoOAuthNeedsSignIn *bool   `json:"forgejoOAuthNeedsSignIn,omitempty"`
+	ForgejoSignInEnabled    *bool   `json:"forgejoSignInEnabled,omitempty"`
 
 	// ForgejoSkippedAvatarHosts Other hosts a Forgejo avatar was refused for lately: the image
 	// proxy fetches from the saved instance and from Gravatar and
@@ -7494,22 +7517,25 @@ type SettingsSummary struct {
 	// drops off after about ten minutes without one, so the list is
 	// empty when nothing is skipped, or no Forgejo account is linked.
 	// Held in memory: a restart empties it.
-	ForgejoSkippedAvatarHosts []string             `json:"forgejoSkippedAvatarHosts"`
-	ForgejoUrl                string               `json:"forgejoUrl"`
-	GithubAppConfigured       bool                 `json:"githubAppConfigured"`
-	GithubAppInstalled        bool                 `json:"githubAppInstalled"`
-	GithubLogin               string               `json:"githubLogin"`
-	GithubOAuthConfigured     bool                 `json:"githubOAuthConfigured"`
-	GithubOAuthConnected      bool                 `json:"githubOAuthConnected"`
-	GithubOAuthNeedsSignIn    *bool                `json:"githubOAuthNeedsSignIn,omitempty"`
-	GithubSignInEnabled       *bool                `json:"githubSignInEnabled,omitempty"`
-	HideDependencyDashboard   bool                 `json:"hideDependencyDashboard"`
-	IgnoredTitleCounts        []*int               `json:"ignoredTitleCounts"`
-	IgnoredTitles             []string             `json:"ignoredTitles"`
-	RenovateAuthors           []string             `json:"renovateAuthors"`
-	RenovateRebaseLabel       string               `json:"renovateRebaseLabel"`
-	Theme                     SettingsSummaryTheme `json:"theme"`
-	Timezone                  string               `json:"timezone"`
+	ForgejoSkippedAvatarHosts []string `json:"forgejoSkippedAvatarHosts"`
+	ForgejoUrl                string   `json:"forgejoUrl"`
+	GithubAppConfigured       bool     `json:"githubAppConfigured"`
+	GithubAppInstalled        bool     `json:"githubAppInstalled"`
+
+	// GithubAvatarUrl `forgejoAvatarUrl` for the linked GitHub account.
+	GithubAvatarUrl         *string              `json:"githubAvatarUrl,omitempty"`
+	GithubLogin             string               `json:"githubLogin"`
+	GithubOAuthConfigured   bool                 `json:"githubOAuthConfigured"`
+	GithubOAuthConnected    bool                 `json:"githubOAuthConnected"`
+	GithubOAuthNeedsSignIn  *bool                `json:"githubOAuthNeedsSignIn,omitempty"`
+	GithubSignInEnabled     *bool                `json:"githubSignInEnabled,omitempty"`
+	HideDependencyDashboard bool                 `json:"hideDependencyDashboard"`
+	IgnoredTitleCounts      []*int               `json:"ignoredTitleCounts"`
+	IgnoredTitles           []string             `json:"ignoredTitles"`
+	RenovateAuthors         []string             `json:"renovateAuthors"`
+	RenovateRebaseLabel     string               `json:"renovateRebaseLabel"`
+	Theme                   SettingsSummaryTheme `json:"theme"`
+	Timezone                string               `json:"timezone"`
 
 	// WebhookConfigured Whether this user's webhook token and secret exist. They are
 	// created the first time the Settings page reads
@@ -9334,6 +9360,11 @@ type ClientInterface interface {
 	// to close, or count closes on a given day, without another request.
 	// The page filters the list itself by forge, repository, title, author
 	// and label, with the fields each item carries.
+	//
+	// Issues of a repository ignored for issues are left out, as are the ones
+	// the saved issue settings (ignored titles, the Dependency Dashboard)
+	// hide from the open issues. They're still kept, so they come back once
+	// the setting changes.
 	//
 	// The list is kept by the server and grows by reading only what closed
 	// since the last read, so this request never reads a forge. An issue
@@ -12495,6 +12526,11 @@ func (c *Client) CloseIssue(ctx context.Context, body CloseIssueJSONRequestBody,
 // to close, or count closes on a given day, without another request.
 // The page filters the list itself by forge, repository, title, author
 // and label, with the fields each item carries.
+//
+// Issues of a repository ignored for issues are left out, as are the ones
+// the saved issue settings (ignored titles, the Dependency Dashboard)
+// hide from the open issues. They're still kept, so they come back once
+// the setting changes.
 //
 // The list is kept by the server and grows by reading only what closed
 // since the last read, so this request never reads a forge. An issue
@@ -19800,6 +19836,11 @@ type ClientWithResponsesInterface interface {
 	// to close, or count closes on a given day, without another request.
 	// The page filters the list itself by forge, repository, title, author
 	// and label, with the fields each item carries.
+	//
+	// Issues of a repository ignored for issues are left out, as are the ones
+	// the saved issue settings (ignored titles, the Dependency Dashboard)
+	// hide from the open issues. They're still kept, so they come back once
+	// the setting changes.
 	//
 	// The list is kept by the server and grows by reading only what closed
 	// since the last read, so this request never reads a forge. An issue
@@ -27520,6 +27561,11 @@ func (c *ClientWithResponses) CloseIssueWithResponse(ctx context.Context, body C
 // to close, or count closes on a given day, without another request.
 // The page filters the list itself by forge, repository, title, author
 // and label, with the fields each item carries.
+//
+// Issues of a repository ignored for issues are left out, as are the ones
+// the saved issue settings (ignored titles, the Dependency Dashboard)
+// hide from the open issues. They're still kept, so they come back once
+// the setting changes.
 //
 // The list is kept by the server and grows by reading only what closed
 // since the last read, so this request never reads a forge. An issue
