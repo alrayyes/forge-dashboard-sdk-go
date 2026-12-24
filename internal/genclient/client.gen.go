@@ -675,24 +675,6 @@ func (e ForgeHealthCause) Valid() bool {
 	}
 }
 
-// Defines values for GitHubAppSource.
-const (
-	GitHubAppSourceSaved  GitHubAppSource = "saved"
-	GitHubAppSourceServer GitHubAppSource = "server"
-)
-
-// Valid indicates whether the value is a known member of the GitHubAppSource enum.
-func (e GitHubAppSource) Valid() bool {
-	switch e {
-	case GitHubAppSourceSaved:
-		return true
-	case GitHubAppSourceServer:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for GitHubAppWebhook.
 const (
 	NotSet    GitHubAppWebhook = "not_set"
@@ -708,21 +690,6 @@ func (e GitHubAppWebhook) Valid() bool {
 	case Set:
 		return true
 	case Unmanaged:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for GitHubAppFallbackSource.
-const (
-	GitHubAppFallbackSourceServer GitHubAppFallbackSource = "server"
-)
-
-// Valid indicates whether the value is a known member of the GitHubAppFallbackSource enum.
-func (e GitHubAppFallbackSource) Valid() bool {
-	switch e {
-	case GitHubAppFallbackSourceServer:
 		return true
 	default:
 		return false
@@ -3852,14 +3819,10 @@ type GitHubApp struct {
 	// ClientId Public by design. The client secret is never returned.
 	ClientId string `json:"clientId"`
 
-	// Fallback What removing a saved app leaves. Null for a server app, or when the server has none.
-	Fallback *GitHubAppFallback `json:"fallback"`
-
 	// Installations Each saved installation with the permissions it has not accepted.
 	// GitHub holds a permission the app gained later until an owner of
 	// the installation accepts it, so `missingPermissions` can be empty
-	// while one organization still lacks a permission. Empty for a
-	// server app without its key.
+	// while one organization still lacks a permission.
 	Installations []GitHubAppInstallation `json:"installations"`
 
 	// MissingPermissions Null means they could not be checked; an empty list means nothing is missing.
@@ -3875,8 +3838,7 @@ type GitHubApp struct {
 	SettingsUrl string `json:"settingsUrl"`
 
 	// Slug The app's URL name; empty when unknown.
-	Slug   string          `json:"slug"`
-	Source GitHubAppSource `json:"source"`
+	Slug string `json:"slug"`
 
 	// Webhook `unmanaged`: the board was never asked to set it. `set`: it was
 	// asked, and GitHub took the address and secret; `set` can now appear
@@ -3891,9 +3853,6 @@ type GitHubApp struct {
 	// `webhook` keeps the state.
 	Webhook GitHubAppWebhook `json:"webhook"`
 }
-
-// GitHubAppSource defines model for GitHubApp.Source.
-type GitHubAppSource string
 
 // GitHubAppWebhook `unmanaged`: the board was never asked to set it. `set`: it was
 // asked, and GitHub took the address and secret; `set` can now appear
@@ -3926,18 +3885,6 @@ type GitHubAppChange struct {
 	// else. A client treats a value it doesn't know as `other`.
 	WebhookFailure *string `json:"webhookFailure,omitempty"`
 }
-
-// GitHubAppFallback defines model for GitHubAppFallback.
-type GitHubAppFallback struct {
-	AppId int64 `json:"appId"`
-
-	// Name Empty when unknown.
-	Name   string                  `json:"name"`
-	Source GitHubAppFallbackSource `json:"source"`
-}
-
-// GitHubAppFallbackSource defines model for GitHubAppFallback.Source.
-type GitHubAppFallbackSource string
 
 // GitHubAppInput defines model for GitHubAppInput.
 type GitHubAppInput struct {
@@ -4025,7 +3972,7 @@ type GitHubAppStatus struct {
 	// PublicAddress Whether GitHub can be expected to reach the board's address (`RP_ORIGIN`). False for localhost and private addresses.
 	PublicAddress bool `json:"publicAddress"`
 
-	// SavedUnreadable True when an app is saved but can't be opened with this server's `ENCRYPTION_KEY`. `app` then shows the server's app, if any.
+	// SavedUnreadable True when an app is saved but can't be opened with this server's `ENCRYPTION_KEY`. `app` is then null.
 	SavedUnreadable bool `json:"savedUnreadable"`
 	Urls            struct {
 		// Callback The app's user authorization callback URL.
@@ -7388,10 +7335,9 @@ type SettingsResponse struct {
 	// even if the stored value predates those being refused.
 	ForgejoUrl string `json:"forgejoUrl"`
 
-	// GithubAppConfigured Whether this server has a GitHub App configured at all
-	// (server-wide GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY_BASE64 —
-	// not a saved setting). The Settings page uses this to
-	// say that GitHub can't be connected with an App when it's false.
+	// GithubAppConfigured Whether a GitHub App is saved in the board and in effect. The
+	// Settings page uses this to say that GitHub can't be connected with
+	// an App when it's false.
 	GithubAppConfigured bool `json:"githubAppConfigured"`
 
 	// GithubAppInstalled Whether an installation of the GitHub App is saved, enabled and
@@ -7402,8 +7348,7 @@ type SettingsResponse struct {
 	// is linked or GitHub can't be asked right now. Never a token.
 	GithubLogin string `json:"githubLogin"`
 
-	// GithubOAuthConfigured Whether this server has the GitHub App's OAuth client
-	// (`GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`), so
+	// GithubOAuthConfigured Whether the GitHub App in effect has an OAuth client, so
 	// `POST /api/v1/connections/github` can work at all.
 	GithubOAuthConfigured bool `json:"githubOAuthConfigured"`
 
@@ -7602,7 +7547,7 @@ type SetupGitHub struct {
 	// Configured Whether this server has the GitHub App's OAuth client. Without it nothing here can start.
 	Configured bool `json:"configured"`
 
-	// InstallUrl Where the App is installed (`github.com/apps/<slug>/installations/new`). Empty when the server doesn't know the App's slug (`GITHUB_APP_SLUG`).
+	// InstallUrl Where the App is installed (`github.com/apps/<slug>/installations/new`). Empty when the App's slug is unknown.
 	InstallUrl               string              `json:"installUrl"`
 	Installations            []SetupInstallation `json:"installations"`
 	InstallationsUnavailable bool                `json:"installationsUnavailable"`
@@ -8768,8 +8713,8 @@ type ClientInterface interface {
 	// an account already connected, this signs in over that link, with no
 	// disconnect first. The existing link stays until the callback has stored
 	// the new one, so an attempt that is denied, abandoned or fails changes
-	// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
-	// `GITHUB_APP_CLIENT_SECRET` on the server; see
+	// nothing here. Needs a GitHub App with its client ID and secret saved
+	// in the board; see
 	// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
 	// the callback sends the browser back to (`SignInReturnTo`). The body is
 	// optional.
@@ -8789,8 +8734,8 @@ type ClientInterface interface {
 	// an account already connected, this signs in over that link, with no
 	// disconnect first. The existing link stays until the callback has stored
 	// the new one, so an attempt that is denied, abandoned or fails changes
-	// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
-	// `GITHUB_APP_CLIENT_SECRET` on the server; see
+	// nothing here. Needs a GitHub App with its client ID and secret saved
+	// in the board; see
 	// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
 	// the callback sends the browser back to (`SignInReturnTo`). The body is
 	// optional.
@@ -8803,22 +8748,18 @@ type ClientInterface interface {
 	// RemoveGitHubApp Remove the app saved in the board
 	//
 	// Forgets the saved app with its client secret, private key and webhook
-	// secret, so the server's `GITHUB_APP_*` variables apply again, or no
-	// app if there are none. With no saved app it changes nothing and
+	// secret, which leaves no app. With no saved app it changes nothing and
 	// answers 200 the same way. Nothing is deleted or uninstalled on GitHub.
 	//
 	// The answer is `GitHubAppChange`, and the app it reports is in effect
-	// already: no restart. When the app's ID changes (the server's app is a
-	// different one, or there is none), or the saved app could not be read,
-	// the linked GitHub sign-in and the installations belonged to the old
-	// app and are removed together with it, in one step. `signInRemoved` is
-	// `true` when a sign-in was linked and is now gone. `revoked` says
-	// whether GitHub confirmed revoking the sign-in's grant (`false` when it
-	// refused or could not be reached, so the grant may still be live and is
-	// worth checking on GitHub; `null` when no revocation was tried: there
-	// was no sign-in, or no app in effect to revoke it as). Removing a saved
-	// app that has the server's own ID keeps both, and `signInRemoved` is
-	// `false`.
+	// already: no restart. The linked GitHub sign-in and the installations
+	// belonged to that app and are removed together with it, in one step, also
+	// when the saved app could not be read. `signInRemoved` is `true` when a
+	// sign-in was linked and is now gone. `revoked` says whether GitHub
+	// confirmed revoking the sign-in's grant (`false` when it refused or
+	// could not be reached, so the grant may still be live and is worth
+	// checking on GitHub; `null` when no revocation was tried: there was no
+	// sign-in, or no app in effect to revoke it as).
 	//
 	// A 500 means the change may already be applied: the app and its
 	// grants can be gone while a later step, such as rebuilding the
@@ -8826,10 +8767,8 @@ type ClientInterface interface {
 	// it may report `signInRemoved: false` and `revoked: null`, since the
 	// first attempt already removed the sign-in. If a revocation succeeded
 	// and the store then failed, the repeat revokes again with a token
-	// GitHub no longer knows and answers `revoked: false`. For a saved app
-	// that could not be read, the revocation runs as the server's own app,
-	// and GitHub likely refuses it. In both cases the answer errs on the
-	// cautious side: check the grant on GitHub.
+	// GitHub no longer knows and answers `revoked: false`. The answer errs
+	// on the cautious side: check the grant on GitHub.
 	//
 	// A signed-in browser session only: a personal API token is refused
 	// with 403.
@@ -8839,15 +8778,12 @@ type ClientInterface interface {
 
 	// GetGitHubApp The GitHub App in effect
 	//
-	// Facts about the one GitHub App the board uses, never a verdict. An app
-	// saved in the board comes first, then the server's `GITHUB_APP_*`
-	// variables, then none (`app: null`). Nothing hardcodes an app.
+	// Facts about the one GitHub App the board uses, never a verdict. It is
+	// the app saved in the board, or none (`app: null`). Nothing hardcodes an
+	// app.
 	//
 	// No secret is ever returned: not the client secret, the private key or
-	// the webhook secret, whichever way the app came. `app.source` says which
-	// one is in effect. For a saved app, `app.fallback` is what removing it
-	// leaves (`DELETE /api/v1/connections/github/app`), or `null` when the
-	// server has no app either.
+	// the webhook secret.
 	//
 	// `app.active` is whether the running board reads with that app. A saved
 	// or removed app applies at once, with no restart: the reads, installation
@@ -8858,29 +8794,20 @@ type ClientInterface interface {
 	//
 	// A saved app that can't be opened (the server has no `ENCRYPTION_KEY`,
 	// or another one than the key it was saved with) is not an error here:
-	// `savedUnreadable` is `true` and `app` is the server's app or `null`.
+	// `savedUnreadable` is `true` and `app` is `null`.
 	// The board starts without the saved app. `DELETE` removes it, which
 	// recovers; so does setting the key it was saved with.
 	//
-	// `app.name` is read from GitHub (`GET /app`, signed as the app) for the
-	// server's own app, and so is `app.fallback.name`; a saved app's name
-	// was read when it was saved. `app.name` is `""` when GitHub could not
-	// say, and the request still succeeds. The first read for an app, on a
-	// cold cache, can make this answer wait up to 5 seconds. A name that was
-	// read is kept for an hour, and a failed read is not repeated for a
-	// minute. `app.owner` is `""` for the server's own app: its variables
-	// carry no owner. A client decides the wording and never reads an
+	// `app.name` and `app.owner` were read when the app was saved, and are
+	// `""` when unknown. A client decides the wording and never reads an
 	// unknown as a no.
 	// `missingPermissions` lists each permission a saved app has less of
 	// than the board asks for, with the level it has (`none` or `read`).
-	// The server's app is checked too when the server has its key. Its list
-	// is read with its name, so it is kept as long as the name is.
 	// Optional ones (`workflows`, `vulnerability_alerts`,
 	// `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
 	// `optional: true`, and a client doesn't warn about them. An empty list
 	// means nothing is missing. It is `null` when permissions could not be
-	// checked: the server has no key for its app, or GitHub could not be
-	// asked.
+	// checked because GitHub could not be asked.
 	// `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
 	//
 	// A signed-in browser session only: a personal API token is refused
@@ -11762,8 +11689,8 @@ func (c *Client) DisconnectGitHub(ctx context.Context, reqEditors ...RequestEdit
 // an account already connected, this signs in over that link, with no
 // disconnect first. The existing link stays until the callback has stored
 // the new one, so an attempt that is denied, abandoned or fails changes
-// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
-// `GITHUB_APP_CLIENT_SECRET` on the server; see
+// nothing here. Needs a GitHub App with its client ID and secret saved
+// in the board; see
 // `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
 // the callback sends the browser back to (`SignInReturnTo`). The body is
 // optional.
@@ -11793,8 +11720,8 @@ func (c *Client) StartGitHubConnectionWithBody(ctx context.Context, contentType 
 // an account already connected, this signs in over that link, with no
 // disconnect first. The existing link stays until the callback has stored
 // the new one, so an attempt that is denied, abandoned or fails changes
-// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
-// `GITHUB_APP_CLIENT_SECRET` on the server; see
+// nothing here. Needs a GitHub App with its client ID and secret saved
+// in the board; see
 // `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
 // the callback sends the browser back to (`SignInReturnTo`). The body is
 // optional.
@@ -11817,22 +11744,18 @@ func (c *Client) StartGitHubConnection(ctx context.Context, body StartGitHubConn
 // RemoveGitHubApp Remove the app saved in the board
 //
 // Forgets the saved app with its client secret, private key and webhook
-// secret, so the server's `GITHUB_APP_*` variables apply again, or no
-// app if there are none. With no saved app it changes nothing and
+// secret, which leaves no app. With no saved app it changes nothing and
 // answers 200 the same way. Nothing is deleted or uninstalled on GitHub.
 //
 // The answer is `GitHubAppChange`, and the app it reports is in effect
-// already: no restart. When the app's ID changes (the server's app is a
-// different one, or there is none), or the saved app could not be read,
-// the linked GitHub sign-in and the installations belonged to the old
-// app and are removed together with it, in one step. `signInRemoved` is
-// `true` when a sign-in was linked and is now gone. `revoked` says
-// whether GitHub confirmed revoking the sign-in's grant (`false` when it
-// refused or could not be reached, so the grant may still be live and is
-// worth checking on GitHub; `null` when no revocation was tried: there
-// was no sign-in, or no app in effect to revoke it as). Removing a saved
-// app that has the server's own ID keeps both, and `signInRemoved` is
-// `false`.
+// already: no restart. The linked GitHub sign-in and the installations
+// belonged to that app and are removed together with it, in one step, also
+// when the saved app could not be read. `signInRemoved` is `true` when a
+// sign-in was linked and is now gone. `revoked` says whether GitHub
+// confirmed revoking the sign-in's grant (`false` when it refused or
+// could not be reached, so the grant may still be live and is worth
+// checking on GitHub; `null` when no revocation was tried: there was no
+// sign-in, or no app in effect to revoke it as).
 //
 // A 500 means the change may already be applied: the app and its
 // grants can be gone while a later step, such as rebuilding the
@@ -11840,10 +11763,8 @@ func (c *Client) StartGitHubConnection(ctx context.Context, body StartGitHubConn
 // it may report `signInRemoved: false` and `revoked: null`, since the
 // first attempt already removed the sign-in. If a revocation succeeded
 // and the store then failed, the repeat revokes again with a token
-// GitHub no longer knows and answers `revoked: false`. For a saved app
-// that could not be read, the revocation runs as the server's own app,
-// and GitHub likely refuses it. In both cases the answer errs on the
-// cautious side: check the grant on GitHub.
+// GitHub no longer knows and answers `revoked: false`. The answer errs
+// on the cautious side: check the grant on GitHub.
 //
 // A signed-in browser session only: a personal API token is refused
 // with 403.
@@ -11863,15 +11784,12 @@ func (c *Client) RemoveGitHubApp(ctx context.Context, reqEditors ...RequestEdito
 
 // GetGitHubApp The GitHub App in effect
 //
-// Facts about the one GitHub App the board uses, never a verdict. An app
-// saved in the board comes first, then the server's `GITHUB_APP_*`
-// variables, then none (`app: null`). Nothing hardcodes an app.
+// Facts about the one GitHub App the board uses, never a verdict. It is
+// the app saved in the board, or none (`app: null`). Nothing hardcodes an
+// app.
 //
 // No secret is ever returned: not the client secret, the private key or
-// the webhook secret, whichever way the app came. `app.source` says which
-// one is in effect. For a saved app, `app.fallback` is what removing it
-// leaves (`DELETE /api/v1/connections/github/app`), or `null` when the
-// server has no app either.
+// the webhook secret.
 //
 // `app.active` is whether the running board reads with that app. A saved
 // or removed app applies at once, with no restart: the reads, installation
@@ -11882,29 +11800,20 @@ func (c *Client) RemoveGitHubApp(ctx context.Context, reqEditors ...RequestEdito
 //
 // A saved app that can't be opened (the server has no `ENCRYPTION_KEY`,
 // or another one than the key it was saved with) is not an error here:
-// `savedUnreadable` is `true` and `app` is the server's app or `null`.
+// `savedUnreadable` is `true` and `app` is `null`.
 // The board starts without the saved app. `DELETE` removes it, which
 // recovers; so does setting the key it was saved with.
 //
-// `app.name` is read from GitHub (`GET /app`, signed as the app) for the
-// server's own app, and so is `app.fallback.name`; a saved app's name
-// was read when it was saved. `app.name` is `""` when GitHub could not
-// say, and the request still succeeds. The first read for an app, on a
-// cold cache, can make this answer wait up to 5 seconds. A name that was
-// read is kept for an hour, and a failed read is not repeated for a
-// minute. `app.owner` is `""` for the server's own app: its variables
-// carry no owner. A client decides the wording and never reads an
+// `app.name` and `app.owner` were read when the app was saved, and are
+// `""` when unknown. A client decides the wording and never reads an
 // unknown as a no.
 // `missingPermissions` lists each permission a saved app has less of
 // than the board asks for, with the level it has (`none` or `read`).
-// The server's app is checked too when the server has its key. Its list
-// is read with its name, so it is kept as long as the name is.
 // Optional ones (`workflows`, `vulnerability_alerts`,
 // `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
 // `optional: true`, and a client doesn't warn about them. An empty list
 // means nothing is missing. It is `null` when permissions could not be
-// checked: the server has no key for its app, or GitHub could not be
-// asked.
+// checked because GitHub could not be asked.
 // `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
 //
 // A signed-in browser session only: a personal API token is refused
@@ -19156,8 +19065,8 @@ type ClientWithResponsesInterface interface {
 	// an account already connected, this signs in over that link, with no
 	// disconnect first. The existing link stays until the callback has stored
 	// the new one, so an attempt that is denied, abandoned or fails changes
-	// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
-	// `GITHUB_APP_CLIENT_SECRET` on the server; see
+	// nothing here. Needs a GitHub App with its client ID and secret saved
+	// in the board; see
 	// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
 	// the callback sends the browser back to (`SignInReturnTo`). The body is
 	// optional.
@@ -19177,8 +19086,8 @@ type ClientWithResponsesInterface interface {
 	// an account already connected, this signs in over that link, with no
 	// disconnect first. The existing link stays until the callback has stored
 	// the new one, so an attempt that is denied, abandoned or fails changes
-	// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
-	// `GITHUB_APP_CLIENT_SECRET` on the server; see
+	// nothing here. Needs a GitHub App with its client ID and secret saved
+	// in the board; see
 	// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
 	// the callback sends the browser back to (`SignInReturnTo`). The body is
 	// optional.
@@ -19191,22 +19100,18 @@ type ClientWithResponsesInterface interface {
 	// RemoveGitHubAppWithResponse Remove the app saved in the board
 	//
 	// Forgets the saved app with its client secret, private key and webhook
-	// secret, so the server's `GITHUB_APP_*` variables apply again, or no
-	// app if there are none. With no saved app it changes nothing and
+	// secret, which leaves no app. With no saved app it changes nothing and
 	// answers 200 the same way. Nothing is deleted or uninstalled on GitHub.
 	//
 	// The answer is `GitHubAppChange`, and the app it reports is in effect
-	// already: no restart. When the app's ID changes (the server's app is a
-	// different one, or there is none), or the saved app could not be read,
-	// the linked GitHub sign-in and the installations belonged to the old
-	// app and are removed together with it, in one step. `signInRemoved` is
-	// `true` when a sign-in was linked and is now gone. `revoked` says
-	// whether GitHub confirmed revoking the sign-in's grant (`false` when it
-	// refused or could not be reached, so the grant may still be live and is
-	// worth checking on GitHub; `null` when no revocation was tried: there
-	// was no sign-in, or no app in effect to revoke it as). Removing a saved
-	// app that has the server's own ID keeps both, and `signInRemoved` is
-	// `false`.
+	// already: no restart. The linked GitHub sign-in and the installations
+	// belonged to that app and are removed together with it, in one step, also
+	// when the saved app could not be read. `signInRemoved` is `true` when a
+	// sign-in was linked and is now gone. `revoked` says whether GitHub
+	// confirmed revoking the sign-in's grant (`false` when it refused or
+	// could not be reached, so the grant may still be live and is worth
+	// checking on GitHub; `null` when no revocation was tried: there was no
+	// sign-in, or no app in effect to revoke it as).
 	//
 	// A 500 means the change may already be applied: the app and its
 	// grants can be gone while a later step, such as rebuilding the
@@ -19214,10 +19119,8 @@ type ClientWithResponsesInterface interface {
 	// it may report `signInRemoved: false` and `revoked: null`, since the
 	// first attempt already removed the sign-in. If a revocation succeeded
 	// and the store then failed, the repeat revokes again with a token
-	// GitHub no longer knows and answers `revoked: false`. For a saved app
-	// that could not be read, the revocation runs as the server's own app,
-	// and GitHub likely refuses it. In both cases the answer errs on the
-	// cautious side: check the grant on GitHub.
+	// GitHub no longer knows and answers `revoked: false`. The answer errs
+	// on the cautious side: check the grant on GitHub.
 	//
 	// A signed-in browser session only: a personal API token is refused
 	// with 403.
@@ -19229,15 +19132,12 @@ type ClientWithResponsesInterface interface {
 
 	// GetGitHubAppWithResponse The GitHub App in effect
 	//
-	// Facts about the one GitHub App the board uses, never a verdict. An app
-	// saved in the board comes first, then the server's `GITHUB_APP_*`
-	// variables, then none (`app: null`). Nothing hardcodes an app.
+	// Facts about the one GitHub App the board uses, never a verdict. It is
+	// the app saved in the board, or none (`app: null`). Nothing hardcodes an
+	// app.
 	//
 	// No secret is ever returned: not the client secret, the private key or
-	// the webhook secret, whichever way the app came. `app.source` says which
-	// one is in effect. For a saved app, `app.fallback` is what removing it
-	// leaves (`DELETE /api/v1/connections/github/app`), or `null` when the
-	// server has no app either.
+	// the webhook secret.
 	//
 	// `app.active` is whether the running board reads with that app. A saved
 	// or removed app applies at once, with no restart: the reads, installation
@@ -19248,29 +19148,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// A saved app that can't be opened (the server has no `ENCRYPTION_KEY`,
 	// or another one than the key it was saved with) is not an error here:
-	// `savedUnreadable` is `true` and `app` is the server's app or `null`.
+	// `savedUnreadable` is `true` and `app` is `null`.
 	// The board starts without the saved app. `DELETE` removes it, which
 	// recovers; so does setting the key it was saved with.
 	//
-	// `app.name` is read from GitHub (`GET /app`, signed as the app) for the
-	// server's own app, and so is `app.fallback.name`; a saved app's name
-	// was read when it was saved. `app.name` is `""` when GitHub could not
-	// say, and the request still succeeds. The first read for an app, on a
-	// cold cache, can make this answer wait up to 5 seconds. A name that was
-	// read is kept for an hour, and a failed read is not repeated for a
-	// minute. `app.owner` is `""` for the server's own app: its variables
-	// carry no owner. A client decides the wording and never reads an
+	// `app.name` and `app.owner` were read when the app was saved, and are
+	// `""` when unknown. A client decides the wording and never reads an
 	// unknown as a no.
 	// `missingPermissions` lists each permission a saved app has less of
 	// than the board asks for, with the level it has (`none` or `read`).
-	// The server's app is checked too when the server has its key. Its list
-	// is read with its name, so it is kept as long as the name is.
 	// Optional ones (`workflows`, `vulnerability_alerts`,
 	// `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
 	// `optional: true`, and a client doesn't warn about them. An empty list
 	// means nothing is missing. It is `null` when permissions could not be
-	// checked: the server has no key for its app, or GitHub could not be
-	// asked.
+	// checked because GitHub could not be asked.
 	// `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
 	//
 	// A signed-in browser session only: a personal API token is refused
@@ -26716,8 +26607,8 @@ func (c *ClientWithResponses) DisconnectGitHubWithResponse(ctx context.Context, 
 // an account already connected, this signs in over that link, with no
 // disconnect first. The existing link stays until the callback has stored
 // the new one, so an attempt that is denied, abandoned or fails changes
-// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
-// `GITHUB_APP_CLIENT_SECRET` on the server; see
+// nothing here. Needs a GitHub App with its client ID and secret saved
+// in the board; see
 // `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
 // the callback sends the browser back to (`SignInReturnTo`). The body is
 // optional.
@@ -26743,8 +26634,8 @@ func (c *ClientWithResponses) StartGitHubConnectionWithBodyWithResponse(ctx cont
 // an account already connected, this signs in over that link, with no
 // disconnect first. The existing link stays until the callback has stored
 // the new one, so an attempt that is denied, abandoned or fails changes
-// nothing here. Needs `GITHUB_APP_CLIENT_ID` and
-// `GITHUB_APP_CLIENT_SECRET` on the server; see
+// nothing here. Needs a GitHub App with its client ID and secret saved
+// in the board; see
 // `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
 // the callback sends the browser back to (`SignInReturnTo`). The body is
 // optional.
@@ -26763,22 +26654,18 @@ func (c *ClientWithResponses) StartGitHubConnectionWithResponse(ctx context.Cont
 // RemoveGitHubAppWithResponse Remove the app saved in the board
 //
 // Forgets the saved app with its client secret, private key and webhook
-// secret, so the server's `GITHUB_APP_*` variables apply again, or no
-// app if there are none. With no saved app it changes nothing and
+// secret, which leaves no app. With no saved app it changes nothing and
 // answers 200 the same way. Nothing is deleted or uninstalled on GitHub.
 //
 // The answer is `GitHubAppChange`, and the app it reports is in effect
-// already: no restart. When the app's ID changes (the server's app is a
-// different one, or there is none), or the saved app could not be read,
-// the linked GitHub sign-in and the installations belonged to the old
-// app and are removed together with it, in one step. `signInRemoved` is
-// `true` when a sign-in was linked and is now gone. `revoked` says
-// whether GitHub confirmed revoking the sign-in's grant (`false` when it
-// refused or could not be reached, so the grant may still be live and is
-// worth checking on GitHub; `null` when no revocation was tried: there
-// was no sign-in, or no app in effect to revoke it as). Removing a saved
-// app that has the server's own ID keeps both, and `signInRemoved` is
-// `false`.
+// already: no restart. The linked GitHub sign-in and the installations
+// belonged to that app and are removed together with it, in one step, also
+// when the saved app could not be read. `signInRemoved` is `true` when a
+// sign-in was linked and is now gone. `revoked` says whether GitHub
+// confirmed revoking the sign-in's grant (`false` when it refused or
+// could not be reached, so the grant may still be live and is worth
+// checking on GitHub; `null` when no revocation was tried: there was no
+// sign-in, or no app in effect to revoke it as).
 //
 // A 500 means the change may already be applied: the app and its
 // grants can be gone while a later step, such as rebuilding the
@@ -26786,10 +26673,8 @@ func (c *ClientWithResponses) StartGitHubConnectionWithResponse(ctx context.Cont
 // it may report `signInRemoved: false` and `revoked: null`, since the
 // first attempt already removed the sign-in. If a revocation succeeded
 // and the store then failed, the repeat revokes again with a token
-// GitHub no longer knows and answers `revoked: false`. For a saved app
-// that could not be read, the revocation runs as the server's own app,
-// and GitHub likely refuses it. In both cases the answer errs on the
-// cautious side: check the grant on GitHub.
+// GitHub no longer knows and answers `revoked: false`. The answer errs
+// on the cautious side: check the grant on GitHub.
 //
 // A signed-in browser session only: a personal API token is refused
 // with 403.
@@ -26807,15 +26692,12 @@ func (c *ClientWithResponses) RemoveGitHubAppWithResponse(ctx context.Context, r
 
 // GetGitHubAppWithResponse The GitHub App in effect
 //
-// Facts about the one GitHub App the board uses, never a verdict. An app
-// saved in the board comes first, then the server's `GITHUB_APP_*`
-// variables, then none (`app: null`). Nothing hardcodes an app.
+// Facts about the one GitHub App the board uses, never a verdict. It is
+// the app saved in the board, or none (`app: null`). Nothing hardcodes an
+// app.
 //
 // No secret is ever returned: not the client secret, the private key or
-// the webhook secret, whichever way the app came. `app.source` says which
-// one is in effect. For a saved app, `app.fallback` is what removing it
-// leaves (`DELETE /api/v1/connections/github/app`), or `null` when the
-// server has no app either.
+// the webhook secret.
 //
 // `app.active` is whether the running board reads with that app. A saved
 // or removed app applies at once, with no restart: the reads, installation
@@ -26826,29 +26708,20 @@ func (c *ClientWithResponses) RemoveGitHubAppWithResponse(ctx context.Context, r
 //
 // A saved app that can't be opened (the server has no `ENCRYPTION_KEY`,
 // or another one than the key it was saved with) is not an error here:
-// `savedUnreadable` is `true` and `app` is the server's app or `null`.
+// `savedUnreadable` is `true` and `app` is `null`.
 // The board starts without the saved app. `DELETE` removes it, which
 // recovers; so does setting the key it was saved with.
 //
-// `app.name` is read from GitHub (`GET /app`, signed as the app) for the
-// server's own app, and so is `app.fallback.name`; a saved app's name
-// was read when it was saved. `app.name` is `""` when GitHub could not
-// say, and the request still succeeds. The first read for an app, on a
-// cold cache, can make this answer wait up to 5 seconds. A name that was
-// read is kept for an hour, and a failed read is not repeated for a
-// minute. `app.owner` is `""` for the server's own app: its variables
-// carry no owner. A client decides the wording and never reads an
+// `app.name` and `app.owner` were read when the app was saved, and are
+// `""` when unknown. A client decides the wording and never reads an
 // unknown as a no.
 // `missingPermissions` lists each permission a saved app has less of
 // than the board asks for, with the level it has (`none` or `read`).
-// The server's app is checked too when the server has its key. Its list
-// is read with its name, so it is kept as long as the name is.
 // Optional ones (`workflows`, `vulnerability_alerts`,
 // `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
 // `optional: true`, and a client doesn't warn about them. An empty list
 // means nothing is missing. It is `null` when permissions could not be
-// checked: the server has no key for its app, or GitHub could not be
-// asked.
+// checked because GitHub could not be asked.
 // `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
 //
 // A signed-in browser session only: a personal API token is refused

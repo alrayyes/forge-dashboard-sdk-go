@@ -15,7 +15,7 @@ import (
 	"os"
 	"testing"
 
-	forgedashboard "github.com/alrayyes/forge-dashboard-sdk-go/v17"
+	forgedashboard "github.com/alrayyes/forge-dashboard-sdk-go/v18"
 )
 
 func mustClient(t *testing.T) *forgedashboard.Client {
