@@ -9817,9 +9817,9 @@ type ClientInterface interface {
 
 	// EnablePullRequestAutoMergeWithBody Arm auto-merge on a pull request, on the signed-in user's behalf
 	//
-	// Forgejo: this app keeps the intent itself and merges the pull
-	// request from its background pass once its checks pass (Forgejo's
-	// own scheduled merge has no way to read its state back). That merge
+	// Forgejo: this app keeps the intent itself, instead of scheduling
+	// the merge on Forgejo, and merges the pull request from its
+	// background pass once its checks pass. That merge
 	// names the head whose checks it read, so a push in between is not
 	// merged unchecked: the pass tries again later. Nothing is
 	// sent to the forge now. The intent is stored per signed-in user and
@@ -9863,9 +9863,9 @@ type ClientInterface interface {
 
 	// EnablePullRequestAutoMerge Arm auto-merge on a pull request, on the signed-in user's behalf
 	//
-	// Forgejo: this app keeps the intent itself and merges the pull
-	// request from its background pass once its checks pass (Forgejo's
-	// own scheduled merge has no way to read its state back). That merge
+	// Forgejo: this app keeps the intent itself, instead of scheduling
+	// the merge on Forgejo, and merges the pull request from its
+	// background pass once its checks pass. That merge
 	// names the head whose checks it read, so a push in between is not
 	// merged unchecked: the pass tries again later. Nothing is
 	// sent to the forge now. The intent is stored per signed-in user and
@@ -13133,9 +13133,9 @@ func (c *Client) GetMilestoneIssues(ctx context.Context, forge Forge, owner stri
 
 // EnablePullRequestAutoMergeWithBody Arm auto-merge on a pull request, on the signed-in user's behalf
 //
-// Forgejo: this app keeps the intent itself and merges the pull
-// request from its background pass once its checks pass (Forgejo's
-// own scheduled merge has no way to read its state back). That merge
+// Forgejo: this app keeps the intent itself, instead of scheduling
+// the merge on Forgejo, and merges the pull request from its
+// background pass once its checks pass. That merge
 // names the head whose checks it read, so a push in between is not
 // merged unchecked: the pass tries again later. Nothing is
 // sent to the forge now. The intent is stored per signed-in user and
@@ -13189,9 +13189,9 @@ func (c *Client) EnablePullRequestAutoMergeWithBody(ctx context.Context, content
 
 // EnablePullRequestAutoMerge Arm auto-merge on a pull request, on the signed-in user's behalf
 //
-// Forgejo: this app keeps the intent itself and merges the pull
-// request from its background pass once its checks pass (Forgejo's
-// own scheduled merge has no way to read its state back). That merge
+// Forgejo: this app keeps the intent itself, instead of scheduling
+// the merge on Forgejo, and merges the pull request from its
+// background pass once its checks pass. That merge
 // names the head whose checks it read, so a push in between is not
 // merged unchecked: the pass tries again later. Nothing is
 // sent to the forge now. The intent is stored per signed-in user and
@@ -20307,9 +20307,9 @@ type ClientWithResponsesInterface interface {
 
 	// EnablePullRequestAutoMergeWithBodyWithResponse Arm auto-merge on a pull request, on the signed-in user's behalf
 	//
-	// Forgejo: this app keeps the intent itself and merges the pull
-	// request from its background pass once its checks pass (Forgejo's
-	// own scheduled merge has no way to read its state back). That merge
+	// Forgejo: this app keeps the intent itself, instead of scheduling
+	// the merge on Forgejo, and merges the pull request from its
+	// background pass once its checks pass. That merge
 	// names the head whose checks it read, so a push in between is not
 	// merged unchecked: the pass tries again later. Nothing is
 	// sent to the forge now. The intent is stored per signed-in user and
@@ -20353,9 +20353,9 @@ type ClientWithResponsesInterface interface {
 
 	// EnablePullRequestAutoMergeWithResponse Arm auto-merge on a pull request, on the signed-in user's behalf
 	//
-	// Forgejo: this app keeps the intent itself and merges the pull
-	// request from its background pass once its checks pass (Forgejo's
-	// own scheduled merge has no way to read its state back). That merge
+	// Forgejo: this app keeps the intent itself, instead of scheduling
+	// the merge on Forgejo, and merges the pull request from its
+	// background pass once its checks pass. That merge
 	// names the head whose checks it read, so a push in between is not
 	// merged unchecked: the pass tries again later. Nothing is
 	// sent to the forge now. The intent is stored per signed-in user and
@@ -28122,9 +28122,9 @@ func (c *ClientWithResponses) GetMilestoneIssuesWithResponse(ctx context.Context
 
 // EnablePullRequestAutoMergeWithBodyWithResponse Arm auto-merge on a pull request, on the signed-in user's behalf
 //
-// Forgejo: this app keeps the intent itself and merges the pull
-// request from its background pass once its checks pass (Forgejo's
-// own scheduled merge has no way to read its state back). That merge
+// Forgejo: this app keeps the intent itself, instead of scheduling
+// the merge on Forgejo, and merges the pull request from its
+// background pass once its checks pass. That merge
 // names the head whose checks it read, so a push in between is not
 // merged unchecked: the pass tries again later. Nothing is
 // sent to the forge now. The intent is stored per signed-in user and
@@ -28174,9 +28174,9 @@ func (c *ClientWithResponses) EnablePullRequestAutoMergeWithBodyWithResponse(ctx
 
 // EnablePullRequestAutoMergeWithResponse Arm auto-merge on a pull request, on the signed-in user's behalf
 //
-// Forgejo: this app keeps the intent itself and merges the pull
-// request from its background pass once its checks pass (Forgejo's
-// own scheduled merge has no way to read its state back). That merge
+// Forgejo: this app keeps the intent itself, instead of scheduling
+// the merge on Forgejo, and merges the pull request from its
+// background pass once its checks pass. That merge
 // names the head whose checks it read, so a push in between is not
 // merged unchecked: the pass tries again later. Nothing is
 // sent to the forge now. The intent is stored per signed-in user and
