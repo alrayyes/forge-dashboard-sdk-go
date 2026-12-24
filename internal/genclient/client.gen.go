@@ -3900,6 +3900,15 @@ type GitHubAppChange struct {
 	// SignInRemoved A linked sign-in existed and was removed with the old app's installations.
 	SignInRemoved bool            `json:"signInRemoved"`
 	Status        GitHubAppStatus `json:"status"`
+
+	// WebhookFailure Present on a save that asked for the webhook when GitHub did not take
+	// it; the app is saved all the same. A fixed category, never GitHub's
+	// own words, since those can echo the private key. `bad_credentials`:
+	// GitHub did not accept the key or App ID (401). `not_found`: GitHub
+	// did not find the app or refused it (403, 404). `unavailable`: GitHub
+	// failed (5xx). `network`: GitHub did not answer. `other`: anything
+	// else. A client treats a value it doesn't know as `other`.
+	WebhookFailure *string `json:"webhookFailure,omitempty"`
 }
 
 // GitHubAppFallback defines model for GitHubAppFallback.
