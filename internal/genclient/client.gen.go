@@ -3141,7 +3141,8 @@ type ConnectionAuthorizeResponse struct {
 // `leakedSecrets` is the one fact about them: how many open leaked
 // secrets the followed repositories have, for the key on the Branches
 // link. It is a count only; the alerts are served to a signed-in session
-// alone, and MCP's `get_dashboard` sends zero.
+// alone, and MCP's `get_dashboard` sends zero. `milestones` is how many
+// milestones are open.
 type CountsByKind struct {
 	// Dependency The numbers for one group of pull requests. `running`, `queued`,
 	// `failed`,
@@ -3160,6 +3161,14 @@ type CountsByKind struct {
 	// nothing between deliveries, and it follows a delivery on the next
 	// snapshot.
 	LeakedSecrets int `json:"leakedSecrets"`
+
+	// Milestones Open milestones across the followed repositories, the ones the
+	// milestones list holds: those of a repository ignored for pull
+	// requests are left out. Read from what the server already stores, so
+	// it costs the forge nothing. Absent while some repository is still
+	// unread and no open milestone is known, so a client shows no number
+	// rather than a zero it would have to take back.
+	Milestones *NavIssueCount `json:"milestones,omitempty"`
 
 	// Regular The numbers for one group of pull requests. `running`, `queued`,
 	// `failed`,
@@ -3199,7 +3208,8 @@ type Dashboard struct {
 	// `leakedSecrets` is the one fact about them: how many open leaked
 	// secrets the followed repositories have, for the key on the Branches
 	// link. It is a count only; the alerts are served to a signed-in session
-	// alone, and MCP's `get_dashboard` sends zero.
+	// alone, and MCP's `get_dashboard` sends zero. `milestones` is how many
+	// milestones are open.
 	CountsByKind CountsByKind `json:"countsByKind"`
 
 	// FirstRefreshDone False from process start until this viewer's first refresh has
@@ -10953,8 +10963,8 @@ type ClientInterface interface {
 	// without, and the answer itself still succeeded. Its `subject` is
 	// `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
 	// `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
-	// `auto_merge_intents`, `hidden_pull_requests`, `issue_settings` or
-	// `ignored_title_patterns`, and its `code` is `failed`, `timeout` or
+	// `auto_merge_intents`, `hidden_pull_requests`, `issue_settings`,
+	// `ignored_title_patterns` or `milestones`, and its `code` is `failed`, `timeout` or
 	// `invalid` (a saved pattern that no longer compiles). The error's own
 	// text is left out. Each `subject` and `code` is recorded once every five
 	// minutes at most, and the next one says how many it left out in
@@ -14737,8 +14747,8 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // without, and the answer itself still succeeded. Its `subject` is
 // `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
 // `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
-// `auto_merge_intents`, `hidden_pull_requests`, `issue_settings` or
-// `ignored_title_patterns`, and its `code` is `failed`, `timeout` or
+// `auto_merge_intents`, `hidden_pull_requests`, `issue_settings`,
+// `ignored_title_patterns` or `milestones`, and its `code` is `failed`, `timeout` or
 // `invalid` (a saved pattern that no longer compiles). The error's own
 // text is left out. Each `subject` and `code` is recorded once every five
 // minutes at most, and the next one says how many it left out in
@@ -21383,8 +21393,8 @@ type ClientWithResponsesInterface interface {
 	// without, and the answer itself still succeeded. Its `subject` is
 	// `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
 	// `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
-	// `auto_merge_intents`, `hidden_pull_requests`, `issue_settings` or
-	// `ignored_title_patterns`, and its `code` is `failed`, `timeout` or
+	// `auto_merge_intents`, `hidden_pull_requests`, `issue_settings`,
+	// `ignored_title_patterns` or `milestones`, and its `code` is `failed`, `timeout` or
 	// `invalid` (a saved pattern that no longer compiles). The error's own
 	// text is left out. Each `subject` and `code` is recorded once every five
 	// minutes at most, and the next one says how many it left out in
@@ -29417,8 +29427,8 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // without, and the answer itself still succeeded. Its `subject` is
 // `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
 // `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
-// `auto_merge_intents`, `hidden_pull_requests`, `issue_settings` or
-// `ignored_title_patterns`, and its `code` is `failed`, `timeout` or
+// `auto_merge_intents`, `hidden_pull_requests`, `issue_settings`,
+// `ignored_title_patterns` or `milestones`, and its `code` is `failed`, `timeout` or
 // `invalid` (a saved pattern that no longer compiles). The error's own
 // text is left out. Each `subject` and `code` is recorded once every five
 // minutes at most, and the next one says how many it left out in
