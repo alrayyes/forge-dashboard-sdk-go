@@ -3052,6 +3052,47 @@ type ClosedIssues struct {
 	WindowDays int `json:"windowDays"`
 }
 
+// ClosedPullRequest defines model for ClosedPullRequest.
+type ClosedPullRequest struct {
+	Author string `json:"author"`
+
+	// AuthorAvatarUrl Empty where the forge supplies none.
+	AuthorAvatarUrl string `json:"authorAvatarUrl"`
+
+	// ClosedAt When the pull request closed. For one reopened and closed again,
+	// its latest close.
+	ClosedAt  time.Time `json:"closedAt"`
+	CreatedAt time.Time `json:"createdAt"`
+	Forge     Forge     `json:"forge"`
+	Labels    []Label   `json:"labels"`
+
+	// MergedAt When it merged. Null for one closed without merging.
+	MergedAt *time.Time `json:"mergedAt"`
+	Number   int        `json:"number"`
+
+	// Repo The repository as "owner/name".
+	Repo string `json:"repo"`
+
+	// Title Untrusted text from the forge.
+	Title string `json:"title"`
+	Url   string `json:"url"`
+}
+
+// ClosedPullRequests defines model for ClosedPullRequests.
+type ClosedPullRequests struct {
+	// Filling True while a forge's first read of the window has not finished, so
+	// `items` may be missing pull requests that closed inside it.
+	Filling bool `json:"filling"`
+
+	// Items Newest close first.
+	Items []ClosedPullRequest `json:"items"`
+
+	// WindowDays How many days back closed pull requests are kept.
+	//
+	// Examples: 90
+	WindowDays int `json:"windowDays"`
+}
+
 // ClosingIssue One issue a pull request will close when it merges.
 type ClosingIssue struct {
 	Number int `json:"number"`
@@ -8054,6 +8095,12 @@ type GetPullRequestChecksParams struct {
 	Cached *bool `form:"cached,omitempty" json:"cached,omitempty"`
 }
 
+// ListClosedPullRequestsParams defines parameters for ListClosedPullRequests.
+type ListClosedPullRequestsParams struct {
+	// IfNoneMatch The `ETag` of the list already held.
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
 // GetPullRequestDetailsParams defines parameters for GetPullRequestDetails.
 type GetPullRequestDetailsParams struct {
 	Forge Forge `form:"forge" json:"forge"`
@@ -10060,6 +10107,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/pull-requests/close (the `ClosePullRequest` operationId).
 	ClosePullRequest(ctx context.Context, body ClosePullRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListClosedPullRequests List the pull requests closed in the last 90 days
+	//
+	// Every pull request the dashboard has read that was merged or closed
+	// within `windowDays` days, from every connected forge, newest close
+	// first. Bot and release pull requests are included. Each item keeps its
+	// own `createdAt`, `closedAt` and `mergedAt`, so a reader can work out
+	// the time to merge, or count merges on a given day, without another
+	// request.
+	//
+	// The list is kept by the server. It grows from `closed` webhook
+	// deliveries, and by reading only what changed since the last read, so
+	// this request never reads a forge. One that is open again is gone from
+	// the list until it closes once more. Anything that closed more than
+	// `windowDays` days ago is dropped. A repository ignored for pull
+	// requests, or no longer listed by the dashboard, is left out.
+	//
+	// `filling` is true while a forge's first read of the window is still
+	// running, so a list that looks short is not mistaken for a quiet period.
+	//
+	// The list can be long, so the reply carries an `ETag`. Send it back as
+	// `If-None-Match` and an unchanged list answers 304 with no body.
+	//
+	// Corresponds with GET /api/v1/pull-requests/closed (the `ListClosedPullRequests` operationId).
+	ListClosedPullRequests(ctx context.Context, params *ListClosedPullRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPullRequestDetails Read a pull request's description, comments and reactions, on demand
 	//
@@ -13467,6 +13539,41 @@ func (c *Client) ClosePullRequestWithBody(ctx context.Context, contentType strin
 // Corresponds with POST /api/v1/pull-requests/close (the `ClosePullRequest` operationId).
 func (c *Client) ClosePullRequest(ctx context.Context, body ClosePullRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewClosePullRequestRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListClosedPullRequests List the pull requests closed in the last 90 days
+//
+// Every pull request the dashboard has read that was merged or closed
+// within `windowDays` days, from every connected forge, newest close
+// first. Bot and release pull requests are included. Each item keeps its
+// own `createdAt`, `closedAt` and `mergedAt`, so a reader can work out
+// the time to merge, or count merges on a given day, without another
+// request.
+//
+// The list is kept by the server. It grows from `closed` webhook
+// deliveries, and by reading only what changed since the last read, so
+// this request never reads a forge. One that is open again is gone from
+// the list until it closes once more. Anything that closed more than
+// `windowDays` days ago is dropped. A repository ignored for pull
+// requests, or no longer listed by the dashboard, is left out.
+//
+// `filling` is true while a forge's first read of the window is still
+// running, so a list that looks short is not mistaken for a quiet period.
+//
+// The list can be long, so the reply carries an `ETag`. Send it back as
+// `If-None-Match` and an unchanged list answers 304 with no body.
+//
+// Corresponds with GET /api/v1/pull-requests/closed (the `ListClosedPullRequests` operationId).
+func (c *Client) ListClosedPullRequests(ctx context.Context, params *ListClosedPullRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListClosedPullRequestsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -17058,6 +17165,48 @@ func NewClosePullRequestRequestWithBody(server string, contentType string, body 
 	return req, nil
 }
 
+// NewListClosedPullRequestsRequest constructs an http.Request for the ListClosedPullRequests method
+func NewListClosedPullRequestsRequest(server string, params *ListClosedPullRequestsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/pull-requests/closed")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IfNoneMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewGetPullRequestDetailsRequest constructs an http.Request for the GetPullRequestDetails method
 func NewGetPullRequestDetailsRequest(server string, params *GetPullRequestDetailsParams) (*http.Request, error) {
 	var err error
@@ -20440,6 +20589,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/pull-requests/close (the `ClosePullRequest` operationId).
 	ClosePullRequestWithResponse(ctx context.Context, body ClosePullRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*ClosePullRequestResponse, error)
+
+	// ListClosedPullRequestsWithResponse List the pull requests closed in the last 90 days
+	//
+	// Every pull request the dashboard has read that was merged or closed
+	// within `windowDays` days, from every connected forge, newest close
+	// first. Bot and release pull requests are included. Each item keeps its
+	// own `createdAt`, `closedAt` and `mergedAt`, so a reader can work out
+	// the time to merge, or count merges on a given day, without another
+	// request.
+	//
+	// The list is kept by the server. It grows from `closed` webhook
+	// deliveries, and by reading only what changed since the last read, so
+	// this request never reads a forge. One that is open again is gone from
+	// the list until it closes once more. Anything that closed more than
+	// `windowDays` days ago is dropped. A repository ignored for pull
+	// requests, or no longer listed by the dashboard, is left out.
+	//
+	// `filling` is true while a forge's first read of the window is still
+	// running, so a list that looks short is not mistaken for a quiet period.
+	//
+	// The list can be long, so the reply carries an `ETag`. Send it back as
+	// `If-None-Match` and an unchanged list answers 304 with no body.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/pull-requests/closed (the `ListClosedPullRequests` operationId).
+	ListClosedPullRequestsWithResponse(ctx context.Context, params *ListClosedPullRequestsParams, reqEditors ...RequestEditorFn) (*ListClosedPullRequestsResponse, error)
 
 	// GetPullRequestDetailsWithResponse Read a pull request's description, comments and reactions, on demand
 	//
@@ -24223,6 +24399,61 @@ func (r ClosePullRequestResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ClosePullRequestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListClosedPullRequestsResponse200Headers the declared response headers of an HTTP 200 response for ListClosedPullRequests
+type ListClosedPullRequestsResponse200Headers struct {
+	ETag *string
+}
+
+type ListClosedPullRequestsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ClosedPullRequests
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListClosedPullRequestsResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListClosedPullRequestsResponse) GetJSON200() *ClosedPullRequests {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListClosedPullRequestsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListClosedPullRequestsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListClosedPullRequestsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListClosedPullRequestsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListClosedPullRequestsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -28247,6 +28478,39 @@ func (c *ClientWithResponses) ClosePullRequestWithResponse(ctx context.Context, 
 	return ParseClosePullRequestResponse(rsp)
 }
 
+// ListClosedPullRequestsWithResponse List the pull requests closed in the last 90 days
+//
+// Every pull request the dashboard has read that was merged or closed
+// within `windowDays` days, from every connected forge, newest close
+// first. Bot and release pull requests are included. Each item keeps its
+// own `createdAt`, `closedAt` and `mergedAt`, so a reader can work out
+// the time to merge, or count merges on a given day, without another
+// request.
+//
+// The list is kept by the server. It grows from `closed` webhook
+// deliveries, and by reading only what changed since the last read, so
+// this request never reads a forge. One that is open again is gone from
+// the list until it closes once more. Anything that closed more than
+// `windowDays` days ago is dropped. A repository ignored for pull
+// requests, or no longer listed by the dashboard, is left out.
+//
+// `filling` is true while a forge's first read of the window is still
+// running, so a list that looks short is not mistaken for a quiet period.
+//
+// The list can be long, so the reply carries an `ETag`. Send it back as
+// `If-None-Match` and an unchanged list answers 304 with no body.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/pull-requests/closed (the `ListClosedPullRequests` operationId).
+func (c *ClientWithResponses) ListClosedPullRequestsWithResponse(ctx context.Context, params *ListClosedPullRequestsParams, reqEditors ...RequestEditorFn) (*ListClosedPullRequestsResponse, error) {
+	rsp, err := c.ListClosedPullRequests(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListClosedPullRequestsResponse(rsp)
+}
+
 // GetPullRequestDetailsWithResponse Read a pull request's description, comments and reactions, on demand
 //
 // What the pull request dialog shows: the description, the
@@ -31878,6 +32142,55 @@ func ParseClosePullRequestResponse(rsp *http.Response) (*ClosePullRequestRespons
 		}
 		response.JSON502 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseListClosedPullRequestsResponse parses an HTTP response from a ListClosedPullRequestsWithResponse call
+func ParseListClosedPullRequestsResponse(rsp *http.Response) (*ListClosedPullRequestsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListClosedPullRequestsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ClosedPullRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListClosedPullRequestsResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil
