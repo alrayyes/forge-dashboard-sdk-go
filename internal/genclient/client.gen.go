@@ -2353,10 +2353,10 @@ type AuthMethods struct {
 	// Oauth Forges the owner can sign in with. Empty while registration is open.
 	Oauth []AuthMethodForge `json:"oauth"`
 
-	// Passkey True once an account holds a passkey.
+	// Passkey True while the owner holds a passkey.
 	Passkey bool `json:"passkey"`
 
-	// RegistrationOpen True only when the instance has zero registered users.
+	// RegistrationOpen True only when the instance has no owner.
 	RegistrationOpen bool `json:"registrationOpen"`
 }
 
@@ -3439,7 +3439,8 @@ type DiskCache struct {
 type Error struct {
 	// Code A stable name for the refusal, present where a client acts on it.
 	// `passkey_required` means the session began with a forge sign-in,
-	// which can't add a passkey or disconnect a forge.
+	// which can't disconnect a forge, or add a passkey while one is
+	// registered.
 	// `stream_unknown` means the stream a watch named is gone, as after
 	// a restart: open a new stream and watch again.
 	// `installation_permission` is a read a GitHub App installation
@@ -4990,6 +4991,16 @@ type MainBranchDeployment struct {
 	// again only when either commit moves.
 	Behind      *int   `json:"behind,omitempty"`
 	Environment string `json:"environment"`
+
+	// Hidden True while this item is hidden. Absent otherwise.
+	Hidden *bool `json:"hidden,omitempty"`
+
+	// HiddenUntil When the hide ends by itself. Absent when it has no end.
+	HiddenUntil *time.Time `json:"hiddenUntil,omitempty"`
+
+	// HideId Only on a failed deployment. Names this failure to POST /api/v1/needs-you/hide and /unhide. Send it
+	// back as it is, and don't read anything into it.
+	HideId *string `json:"hideId,omitempty"`
 
 	// Live What the environment still runs after a failure. Only on a failed deployment.
 	Live *struct {
@@ -6836,7 +6847,8 @@ type RateLimitBudgetName string
 type RateLimitedError struct {
 	// Code A stable name for the refusal, present where a client acts on it.
 	// `passkey_required` means the session began with a forge sign-in,
-	// which can't add a passkey or disconnect a forge.
+	// which can't disconnect a forge, or add a passkey while one is
+	// registered.
 	// `stream_unknown` means the stream a watch named is gone, as after
 	// a restart: open a new stream and watch again.
 	// `installation_permission` is a read a GitHub App installation
@@ -7268,17 +7280,17 @@ type SessionUser struct {
 	DisplayName string `json:"displayName"`
 
 	// Kind How the session began. A `forge` session started with a connected
-	// forge account and can't add a passkey or disconnect a forge. A
-	// request with a personal API token and no cookie reports `passkey`,
-	// since a token can do both.
+	// forge account and can't disconnect a forge, or add a passkey while one
+	// is registered. A request with a personal API token and no cookie
+	// reports `passkey`, since a token can do both.
 	Kind     SessionUserKind `json:"kind"`
 	Username string          `json:"username"`
 }
 
 // SessionUserKind How the session began. A `forge` session started with a connected
-// forge account and can't add a passkey or disconnect a forge. A
-// request with a personal API token and no cookie reports `passkey`,
-// since a token can do both.
+// forge account and can't disconnect a forge, or add a passkey while one
+// is registered. A request with a personal API token and no cookie
+// reports `passkey`, since a token can do both.
 type SessionUserKind string
 
 // SettingsRequest Changes the signed-in user's saved GitHub/Forgejo configuration. A
@@ -8549,9 +8561,10 @@ type ClientInterface interface {
 	//
 	// Unauthenticated, and never cached (`Cache-Control: no-store`), because
 	// the answer changes the moment a passkey is registered or a forge is
-	// linked. `passkey` is true once an account holds a passkey.
+	// linked. `passkey` is true while the owner holds a passkey.
 	// `registrationOpen` is the same fact as `open` on
-	// GET /api/v1/auth/registration-status. While registration is open,
+	// GET /api/v1/auth/registration-status, so both it and `passkey` are
+	// false for an owner with no passkey left. While registration is open,
 	// `oauth` is empty: a forge sign-in must never stand in for the first
 	// passkey.
 	//
@@ -8588,7 +8601,7 @@ type ClientInterface interface {
 	//
 	// A forge that isn't on offer, for any reason, answers the same 404
 	// `not_available`: not opted in, not linked, no client on this server, or
-	// no account holds a passkey yet. The same list is on
+	// the instance has no owner yet. The same list is on
 	// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
 	// the answer is 429 `rate_limited` with `Retry-After`. One client address
 	// holds at most 20 of them: its next one replaces its own oldest.
@@ -8623,7 +8636,7 @@ type ClientInterface interface {
 	//
 	// A forge that isn't on offer, for any reason, answers the same 404
 	// `not_available`: not opted in, not linked, no client on this server, or
-	// no account holds a passkey yet. The same list is on
+	// the instance has no owner yet. The same list is on
 	// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
 	// the answer is 429 `rate_limited` with `Retry-After`. One client address
 	// holds at most 20 of them: its next one replaces its own oldest.
@@ -11475,9 +11488,10 @@ type ClientInterface interface {
 //
 // Unauthenticated, and never cached (`Cache-Control: no-store`), because
 // the answer changes the moment a passkey is registered or a forge is
-// linked. `passkey` is true once an account holds a passkey.
+// linked. `passkey` is true while the owner holds a passkey.
 // `registrationOpen` is the same fact as `open` on
-// GET /api/v1/auth/registration-status. While registration is open,
+// GET /api/v1/auth/registration-status, so both it and `passkey` are
+// false for an owner with no passkey left. While registration is open,
 // `oauth` is empty: a forge sign-in must never stand in for the first
 // passkey.
 //
@@ -11524,7 +11538,7 @@ func (c *Client) GetAuthMethods(ctx context.Context, reqEditors ...RequestEditor
 //
 // A forge that isn't on offer, for any reason, answers the same 404
 // `not_available`: not opted in, not linked, no client on this server, or
-// no account holds a passkey yet. The same list is on
+// the instance has no owner yet. The same list is on
 // `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
 // the answer is 429 `rate_limited` with `Retry-After`. One client address
 // holds at most 20 of them: its next one replaces its own oldest.
@@ -11569,7 +11583,7 @@ func (c *Client) BeginAuthOAuthWithBody(ctx context.Context, forge BeginAuthOAut
 //
 // A forge that isn't on offer, for any reason, answers the same 404
 // `not_available`: not opted in, not linked, no client on this server, or
-// no account holds a passkey yet. The same list is on
+// the instance has no owner yet. The same list is on
 // `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
 // the answer is 429 `rate_limited` with `Retry-After`. One client address
 // holds at most 20 of them: its next one replaces its own oldest.
@@ -19005,9 +19019,10 @@ type ClientWithResponsesInterface interface {
 	//
 	// Unauthenticated, and never cached (`Cache-Control: no-store`), because
 	// the answer changes the moment a passkey is registered or a forge is
-	// linked. `passkey` is true once an account holds a passkey.
+	// linked. `passkey` is true while the owner holds a passkey.
 	// `registrationOpen` is the same fact as `open` on
-	// GET /api/v1/auth/registration-status. While registration is open,
+	// GET /api/v1/auth/registration-status, so both it and `passkey` are
+	// false for an owner with no passkey left. While registration is open,
 	// `oauth` is empty: a forge sign-in must never stand in for the first
 	// passkey.
 	//
@@ -19046,7 +19061,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// A forge that isn't on offer, for any reason, answers the same 404
 	// `not_available`: not opted in, not linked, no client on this server, or
-	// no account holds a passkey yet. The same list is on
+	// the instance has no owner yet. The same list is on
 	// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
 	// the answer is 429 `rate_limited` with `Retry-After`. One client address
 	// holds at most 20 of them: its next one replaces its own oldest.
@@ -19081,7 +19096,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// A forge that isn't on offer, for any reason, answers the same 404
 	// `not_available`: not opted in, not linked, no client on this server, or
-	// no account holds a passkey yet. The same list is on
+	// the instance has no owner yet. The same list is on
 	// `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
 	// the answer is 429 `rate_limited` with `Retry-After`. One client address
 	// holds at most 20 of them: its next one replaces its own oldest.
@@ -26586,9 +26601,10 @@ func (r GetVersionResponse) ContentType() string {
 //
 // Unauthenticated, and never cached (`Cache-Control: no-store`), because
 // the answer changes the moment a passkey is registered or a forge is
-// linked. `passkey` is true once an account holds a passkey.
+// linked. `passkey` is true while the owner holds a passkey.
 // `registrationOpen` is the same fact as `open` on
-// GET /api/v1/auth/registration-status. While registration is open,
+// GET /api/v1/auth/registration-status, so both it and `passkey` are
+// false for an owner with no passkey left. While registration is open,
 // `oauth` is empty: a forge sign-in must never stand in for the first
 // passkey.
 //
@@ -26633,7 +26649,7 @@ func (c *ClientWithResponses) GetAuthMethodsWithResponse(ctx context.Context, re
 //
 // A forge that isn't on offer, for any reason, answers the same 404
 // `not_available`: not opted in, not linked, no client on this server, or
-// no account holds a passkey yet. The same list is on
+// the instance has no owner yet. The same list is on
 // `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
 // the answer is 429 `rate_limited` with `Retry-After`. One client address
 // holds at most 20 of them: its next one replaces its own oldest.
@@ -26674,7 +26690,7 @@ func (c *ClientWithResponses) BeginAuthOAuthWithBodyWithResponse(ctx context.Con
 //
 // A forge that isn't on offer, for any reason, answers the same 404
 // `not_available`: not opted in, not linked, no client on this server, or
-// no account holds a passkey yet. The same list is on
+// the instance has no owner yet. The same list is on
 // `GET /api/v1/auth/methods`. At most 100 sign-ins wait at once; past that
 // the answer is 429 `rate_limited` with `Retry-After`. One client address
 // holds at most 20 of them: its next one replaces its own oldest.
