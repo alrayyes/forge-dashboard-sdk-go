@@ -108,6 +108,24 @@ expires:
 - `CODECOV_TOKEN` — kept out of the required `test` job specifically so
   a missing or expired token can't block every merge (`ci.yml`'s own comment).
 
+## Dead code
+
+[`deadcode`](https://pkg.go.dev/golang.org/x/tools/cmd/deadcode) reports
+functions nothing reaches. This is a library with no `main`, so it runs with
+`-test` and the tests are the callers. An exported function it lists is untested
+API, not dead code. It's report-only: CI runs `scripts/deadcode-report`, which
+prints what's new and passes either way. The script installs `deadcode` v0.54.0
+itself, so `go.mod` stays as consumers see it.
+
+```sh
+./scripts/go-docker.sh sh scripts/deadcode-report        # what's new, report-only
+./scripts/go-docker.sh sh scripts/test-deadcode-report   # the report's own cases
+```
+
+`.deadcode-allow` lists the findings to keep quiet about, one `<package>
+<function>` per line. Rewrite it with `./scripts/go-docker.sh sh
+scripts/deadcode-report --list`, redirected into the file.
+
 ## Commits and releases
 
 Commit messages follow [Conventional
