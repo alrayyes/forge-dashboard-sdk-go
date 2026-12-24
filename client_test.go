@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	forgedashboard "github.com/alrayyes/forge-dashboard-sdk-go/v17"
+	forgedashboard "github.com/alrayyes/forge-dashboard-sdk-go/v18"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
