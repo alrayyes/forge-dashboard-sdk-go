@@ -4866,6 +4866,15 @@ type MainBranch struct {
 	// or five minutes after the first delivery.
 	Rechecking *bool `json:"rechecking,omitempty"`
 
+	// RegistryReleases Releases the dashboard takes to be published to PyPI (type `pypi`)
+	// or Packagist (type `composer`), inferred from a successful
+	// deployment to an environment named `pypi` or `packagist` of a
+	// release's tag or commit. It is a guess: the deployment may not have
+	// published anything. Among the newest 50 deployments and 30 releases.
+	// Absent when there are none, when the read was refused and for a
+	// Forgejo row. Read with the deployments, so it costs no forge request.
+	RegistryReleases *[]PublishedPackage `json:"registryReleases,omitempty"`
+
 	// RunUrl Where to see the run on the forge: the failed job's page for a
 	// failed pipeline, else the run's, else the commit's. Falls back to
 	// the repository's `url`.
@@ -5785,6 +5794,33 @@ type ProviderStatus struct {
 
 // ProviderStatusIndicator The status page's overall level. It covers every GitHub component, including ones the dashboard doesn't use, so read incidents and components for what concerns this service. A word the page sends that isn't listed here is reported as `minor`.
 type ProviderStatusIndicator string
+
+// PublishedPackage One version of a package a repository published, as a webhook delivery
+// said. Nothing of the delivery beyond these fields is kept. A release
+// inferred from a deployment (`registryReleases`) has the same shape.
+type PublishedPackage struct {
+	At    time.Time `json:"at"`
+	Forge Forge     `json:"forge"`
+
+	// FullName The repository, as owner/name.
+	FullName string `json:"fullName"`
+
+	// Name The package's name. A pill shows only the type, and the name goes in
+	// its link's accessible name. Empty on an inferred release whose
+	// registry address is unknown.
+	Name string `json:"name"`
+
+	// Type The registry's own word in lower case, such as npm, container, maven, nuget or rubygems.
+	Type string `json:"type"`
+
+	// Url The package's page on the forge, or on pypi.org or packagist.org for
+	// an inferred release. Always an http or https address, absent when
+	// none is known.
+	Url *string `json:"url,omitempty"`
+
+	// Version The version published. For a container image, the tag.
+	Version string `json:"version"`
+}
 
 // PublishedRelease defines model for PublishedRelease.
 type PublishedRelease struct {
@@ -7365,11 +7401,6 @@ type SettingsResponse struct {
 	// none is linked. Never a token.
 	ForgejoLogin string `json:"forgejoLogin"`
 
-	// ForgejoOAuthConfigured Whether this server has a Forgejo OAuth client (`FORGEJO_OAUTH_CLIENT_ID`
-	// and `FORGEJO_OAUTH_CLIENT_SECRET`), so `POST /api/v1/connections/forgejo`
-	// can work at all.
-	ForgejoOAuthConfigured bool `json:"forgejoOAuthConfigured"`
-
 	// ForgejoOAuthConnected Whether a Forgejo account is linked with OAuth. It says only
 	// that one is on file; the access and refresh tokens are never
 	// returned.
@@ -7515,7 +7546,6 @@ type SettingsSummary struct {
 	// account is linked, and until the address has been read.
 	ForgejoAvatarUrl        *string `json:"forgejoAvatarUrl,omitempty"`
 	ForgejoLogin            string  `json:"forgejoLogin"`
-	ForgejoOAuthConfigured  bool    `json:"forgejoOAuthConfigured"`
 	ForgejoOAuthConnected   bool    `json:"forgejoOAuthConnected"`
 	ForgejoOAuthNeedsSignIn *bool   `json:"forgejoOAuthNeedsSignIn,omitempty"`
 	ForgejoSignInEnabled    *bool   `json:"forgejoSignInEnabled,omitempty"`
