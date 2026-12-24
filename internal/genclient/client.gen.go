@@ -1950,6 +1950,11 @@ type ActionError struct {
 	// mean the dashboard's row was stale: the pull request has
 	// nothing left to merge.
 	//
+	// `run_too_large` belongs to Rerun failed checks on Forgejo: a run
+	// has more jobs than the dashboard can list, so it can't tell which
+	// failed, and the run isn't one it may rerun as a whole. Asking again
+	// gives the same answer; rerun it on the forge.
+	//
 	// `unsupported` belongs to the dependency-bot actions: the bot has
 	// no such action (Renovate has no recreate) or doesn't run on that
 	// forge (Dependabot on Forgejo). Nothing was sent to the forge.
@@ -9599,7 +9604,10 @@ type ClientInterface interface {
 	// unknown count as waiting), and this call restarts it, while the row's
 	// `status` reads `running` unless another run on the commit has already
 	// failed. When the job list of such a run, or of a cancelled one, can't be
-	// read or is cut short, the call fails and nothing restarts. A row with a
+	// read, the call fails and nothing restarts. When it is cut short (more
+	// jobs than the dashboard reads, or an instance that doesn't page its
+	// answer), a failed run goes again as a whole, passed jobs included, and a
+	// cancelled or still-going run is refused with `run_too_large` (409). A row with a
 	// `jobsTruncated` run is drawn from its `status`, so the page can show it
 	// running and still offer this call, which fails if it has to read the cut
 	// list. A failed check that isn't an Actions job (a third-party check, a
@@ -9631,7 +9639,10 @@ type ClientInterface interface {
 	// unknown count as waiting), and this call restarts it, while the row's
 	// `status` reads `running` unless another run on the commit has already
 	// failed. When the job list of such a run, or of a cancelled one, can't be
-	// read or is cut short, the call fails and nothing restarts. A row with a
+	// read, the call fails and nothing restarts. When it is cut short (more
+	// jobs than the dashboard reads, or an instance that doesn't page its
+	// answer), a failed run goes again as a whole, passed jobs included, and a
+	// cancelled or still-going run is refused with `run_too_large` (409). A row with a
 	// `jobsTruncated` run is drawn from its `status`, so the page can show it
 	// running and still offer this call, which fails if it has to read the cut
 	// list. A failed check that isn't an Actions job (a third-party check, a
@@ -10378,7 +10389,13 @@ type ClientInterface interface {
 	// of its other jobs. A cancelled or still-going job isn't asked for.
 	// Forgejo restarts the jobs that need a rerun one, so a job that
 	// passed, was cancelled or is still going but waits on a failed one
-	// goes again too. Forgejo gained the rerun routes in version 17; an
+	// goes again too. A run whose jobs can't all be listed (more than the
+	// dashboard reads, or an instance that doesn't page its answer) can't be
+	// told apart job by job, so a failed run goes again as a whole, passed
+	// jobs included, which Forgejo allows only once the run has finished. A
+	// cancelled run, or one with a newer run of its workflow to compare with,
+	// whose jobs can't all be listed is refused with `run_too_large` and
+	// nothing restarts. Forgejo gained the rerun routes in version 17; an
 	// older instance answers 409 with a plain sentence and sends no rerun
 	// request to the forge (the version is checked before the pull request
 	// or its runs are looked up), and says so up front:
@@ -10432,7 +10449,13 @@ type ClientInterface interface {
 	// of its other jobs. A cancelled or still-going job isn't asked for.
 	// Forgejo restarts the jobs that need a rerun one, so a job that
 	// passed, was cancelled or is still going but waits on a failed one
-	// goes again too. Forgejo gained the rerun routes in version 17; an
+	// goes again too. A run whose jobs can't all be listed (more than the
+	// dashboard reads, or an instance that doesn't page its answer) can't be
+	// told apart job by job, so a failed run goes again as a whole, passed
+	// jobs included, which Forgejo allows only once the run has finished. A
+	// cancelled run, or one with a newer run of its workflow to compare with,
+	// whose jobs can't all be listed is refused with `run_too_large` and
+	// nothing restarts. Forgejo gained the rerun routes in version 17; an
 	// older instance answers 409 with a plain sentence and sends no rerun
 	// request to the forge (the version is checked before the pull request
 	// or its runs are looked up), and says so up front:
@@ -12815,7 +12838,10 @@ func (c *Client) ListAdvisories(ctx context.Context, params *ListAdvisoriesParam
 // unknown count as waiting), and this call restarts it, while the row's
 // `status` reads `running` unless another run on the commit has already
 // failed. When the job list of such a run, or of a cancelled one, can't be
-// read or is cut short, the call fails and nothing restarts. A row with a
+// read, the call fails and nothing restarts. When it is cut short (more
+// jobs than the dashboard reads, or an instance that doesn't page its
+// answer), a failed run goes again as a whole, passed jobs included, and a
+// cancelled or still-going run is refused with `run_too_large` (409). A row with a
 // `jobsTruncated` run is drawn from its `status`, so the page can show it
 // running and still offer this call, which fails if it has to read the cut
 // list. A failed check that isn't an Actions job (a third-party check, a
@@ -12857,7 +12883,10 @@ func (c *Client) RerunMainBranchChecksWithBody(ctx context.Context, contentType 
 // unknown count as waiting), and this call restarts it, while the row's
 // `status` reads `running` unless another run on the commit has already
 // failed. When the job list of such a run, or of a cancelled one, can't be
-// read or is cut short, the call fails and nothing restarts. A row with a
+// read, the call fails and nothing restarts. When it is cut short (more
+// jobs than the dashboard reads, or an instance that doesn't page its
+// answer), a failed run goes again as a whole, passed jobs included, and a
+// cancelled or still-going run is refused with `run_too_large` (409). A row with a
 // `jobsTruncated` run is drawn from its `status`, so the page can show it
 // running and still offer this call, which fails if it has to read the cut
 // list. A failed check that isn't an Actions job (a third-party check, a
@@ -13874,7 +13903,13 @@ func (c *Client) ReopenPullRequest(ctx context.Context, body ReopenPullRequestJS
 // of its other jobs. A cancelled or still-going job isn't asked for.
 // Forgejo restarts the jobs that need a rerun one, so a job that
 // passed, was cancelled or is still going but waits on a failed one
-// goes again too. Forgejo gained the rerun routes in version 17; an
+// goes again too. A run whose jobs can't all be listed (more than the
+// dashboard reads, or an instance that doesn't page its answer) can't be
+// told apart job by job, so a failed run goes again as a whole, passed
+// jobs included, which Forgejo allows only once the run has finished. A
+// cancelled run, or one with a newer run of its workflow to compare with,
+// whose jobs can't all be listed is refused with `run_too_large` and
+// nothing restarts. Forgejo gained the rerun routes in version 17; an
 // older instance answers 409 with a plain sentence and sends no rerun
 // request to the forge (the version is checked before the pull request
 // or its runs are looked up), and says so up front:
@@ -13938,7 +13973,13 @@ func (c *Client) RerunPullRequestChecksWithBody(ctx context.Context, contentType
 // of its other jobs. A cancelled or still-going job isn't asked for.
 // Forgejo restarts the jobs that need a rerun one, so a job that
 // passed, was cancelled or is still going but waits on a failed one
-// goes again too. Forgejo gained the rerun routes in version 17; an
+// goes again too. A run whose jobs can't all be listed (more than the
+// dashboard reads, or an instance that doesn't page its answer) can't be
+// told apart job by job, so a failed run goes again as a whole, passed
+// jobs included, which Forgejo allows only once the run has finished. A
+// cancelled run, or one with a newer run of its workflow to compare with,
+// whose jobs can't all be listed is refused with `run_too_large` and
+// nothing restarts. Forgejo gained the rerun routes in version 17; an
 // older instance answers 409 with a plain sentence and sends no rerun
 // request to the forge (the version is checked before the pull request
 // or its runs are looked up), and says so up front:
@@ -19971,7 +20012,10 @@ type ClientWithResponsesInterface interface {
 	// unknown count as waiting), and this call restarts it, while the row's
 	// `status` reads `running` unless another run on the commit has already
 	// failed. When the job list of such a run, or of a cancelled one, can't be
-	// read or is cut short, the call fails and nothing restarts. A row with a
+	// read, the call fails and nothing restarts. When it is cut short (more
+	// jobs than the dashboard reads, or an instance that doesn't page its
+	// answer), a failed run goes again as a whole, passed jobs included, and a
+	// cancelled or still-going run is refused with `run_too_large` (409). A row with a
 	// `jobsTruncated` run is drawn from its `status`, so the page can show it
 	// running and still offer this call, which fails if it has to read the cut
 	// list. A failed check that isn't an Actions job (a third-party check, a
@@ -20003,7 +20047,10 @@ type ClientWithResponsesInterface interface {
 	// unknown count as waiting), and this call restarts it, while the row's
 	// `status` reads `running` unless another run on the commit has already
 	// failed. When the job list of such a run, or of a cancelled one, can't be
-	// read or is cut short, the call fails and nothing restarts. A row with a
+	// read, the call fails and nothing restarts. When it is cut short (more
+	// jobs than the dashboard reads, or an instance that doesn't page its
+	// answer), a failed run goes again as a whole, passed jobs included, and a
+	// cancelled or still-going run is refused with `run_too_large` (409). A row with a
 	// `jobsTruncated` run is drawn from its `status`, so the page can show it
 	// running and still offer this call, which fails if it has to read the cut
 	// list. A failed check that isn't an Actions job (a third-party check, a
@@ -20762,7 +20809,13 @@ type ClientWithResponsesInterface interface {
 	// of its other jobs. A cancelled or still-going job isn't asked for.
 	// Forgejo restarts the jobs that need a rerun one, so a job that
 	// passed, was cancelled or is still going but waits on a failed one
-	// goes again too. Forgejo gained the rerun routes in version 17; an
+	// goes again too. A run whose jobs can't all be listed (more than the
+	// dashboard reads, or an instance that doesn't page its answer) can't be
+	// told apart job by job, so a failed run goes again as a whole, passed
+	// jobs included, which Forgejo allows only once the run has finished. A
+	// cancelled run, or one with a newer run of its workflow to compare with,
+	// whose jobs can't all be listed is refused with `run_too_large` and
+	// nothing restarts. Forgejo gained the rerun routes in version 17; an
 	// older instance answers 409 with a plain sentence and sends no rerun
 	// request to the forge (the version is checked before the pull request
 	// or its runs are looked up), and says so up front:
@@ -20816,7 +20869,13 @@ type ClientWithResponsesInterface interface {
 	// of its other jobs. A cancelled or still-going job isn't asked for.
 	// Forgejo restarts the jobs that need a rerun one, so a job that
 	// passed, was cancelled or is still going but waits on a failed one
-	// goes again too. Forgejo gained the rerun routes in version 17; an
+	// goes again too. A run whose jobs can't all be listed (more than the
+	// dashboard reads, or an instance that doesn't page its answer) can't be
+	// told apart job by job, so a failed run goes again as a whole, passed
+	// jobs included, which Forgejo allows only once the run has finished. A
+	// cancelled run, or one with a newer run of its workflow to compare with,
+	// whose jobs can't all be listed is refused with `run_too_large` and
+	// nothing restarts. Forgejo gained the rerun routes in version 17; an
 	// older instance answers 409 with a plain sentence and sends no rerun
 	// request to the forge (the version is checked before the pull request
 	// or its runs are looked up), and says so up front:
@@ -27657,7 +27716,10 @@ func (c *ClientWithResponses) ListAdvisoriesWithResponse(ctx context.Context, pa
 // unknown count as waiting), and this call restarts it, while the row's
 // `status` reads `running` unless another run on the commit has already
 // failed. When the job list of such a run, or of a cancelled one, can't be
-// read or is cut short, the call fails and nothing restarts. A row with a
+// read, the call fails and nothing restarts. When it is cut short (more
+// jobs than the dashboard reads, or an instance that doesn't page its
+// answer), a failed run goes again as a whole, passed jobs included, and a
+// cancelled or still-going run is refused with `run_too_large` (409). A row with a
 // `jobsTruncated` run is drawn from its `status`, so the page can show it
 // running and still offer this call, which fails if it has to read the cut
 // list. A failed check that isn't an Actions job (a third-party check, a
@@ -27695,7 +27757,10 @@ func (c *ClientWithResponses) RerunMainBranchChecksWithBodyWithResponse(ctx cont
 // unknown count as waiting), and this call restarts it, while the row's
 // `status` reads `running` unless another run on the commit has already
 // failed. When the job list of such a run, or of a cancelled one, can't be
-// read or is cut short, the call fails and nothing restarts. A row with a
+// read, the call fails and nothing restarts. When it is cut short (more
+// jobs than the dashboard reads, or an instance that doesn't page its
+// answer), a failed run goes again as a whole, passed jobs included, and a
+// cancelled or still-going run is refused with `run_too_large` (409). A row with a
 // `jobsTruncated` run is drawn from its `status`, so the page can show it
 // running and still offer this call, which fails if it has to read the cut
 // list. A failed check that isn't an Actions job (a third-party check, a
@@ -28616,7 +28681,13 @@ func (c *ClientWithResponses) ReopenPullRequestWithResponse(ctx context.Context,
 // of its other jobs. A cancelled or still-going job isn't asked for.
 // Forgejo restarts the jobs that need a rerun one, so a job that
 // passed, was cancelled or is still going but waits on a failed one
-// goes again too. Forgejo gained the rerun routes in version 17; an
+// goes again too. A run whose jobs can't all be listed (more than the
+// dashboard reads, or an instance that doesn't page its answer) can't be
+// told apart job by job, so a failed run goes again as a whole, passed
+// jobs included, which Forgejo allows only once the run has finished. A
+// cancelled run, or one with a newer run of its workflow to compare with,
+// whose jobs can't all be listed is refused with `run_too_large` and
+// nothing restarts. Forgejo gained the rerun routes in version 17; an
 // older instance answers 409 with a plain sentence and sends no rerun
 // request to the forge (the version is checked before the pull request
 // or its runs are looked up), and says so up front:
@@ -28676,7 +28747,13 @@ func (c *ClientWithResponses) RerunPullRequestChecksWithBodyWithResponse(ctx con
 // of its other jobs. A cancelled or still-going job isn't asked for.
 // Forgejo restarts the jobs that need a rerun one, so a job that
 // passed, was cancelled or is still going but waits on a failed one
-// goes again too. Forgejo gained the rerun routes in version 17; an
+// goes again too. A run whose jobs can't all be listed (more than the
+// dashboard reads, or an instance that doesn't page its answer) can't be
+// told apart job by job, so a failed run goes again as a whole, passed
+// jobs included, which Forgejo allows only once the run has finished. A
+// cancelled run, or one with a newer run of its workflow to compare with,
+// whose jobs can't all be listed is refused with `run_too_large` and
+// nothing restarts. Forgejo gained the rerun routes in version 17; an
 // older instance answers 409 with a plain sentence and sends no rerun
 // request to the forge (the version is checked before the pull request
 // or its runs are looked up), and says so up front:
