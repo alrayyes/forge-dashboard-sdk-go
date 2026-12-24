@@ -153,6 +153,12 @@ jobs:
           "test -z \"$(gofmt -l .)\" || (gofmt -l . && exit 1)"
       - name: golangci-lint
         run: ./scripts/golangci-lint-docker.sh run ./...
+      # Report-only: prints functions nothing reaches that .deadcode-allow
+      # doesn't list. A finding passes, a broken run fails. Not a hook.
+      - name: deadcode (report-only)
+        run: ./scripts/go-docker.sh sh scripts/deadcode-report
+      - name: the dead-code report's cases
+        run: sh scripts/test-deadcode-report && ./scripts/hook-tool.sh shellcheck scripts/deadcode-report scripts/test-deadcode-report
 
   # Fails only on advisories this change adds over its base (rules/dependencies.md). What is
   # already on main is the scan's to track, in advisory-scan.yml. Runs the audit only when a Go
