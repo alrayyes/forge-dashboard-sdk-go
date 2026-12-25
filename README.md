@@ -1,7 +1,7 @@
 # forge-dashboard-sdk-go
 
 [![CI](https://github.com/alrayyes/forge-dashboard-sdk-go/actions/workflows/ci.yml/badge.svg)](https://github.com/alrayyes/forge-dashboard-sdk-go/actions/workflows/ci.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/alrayyes/forge-dashboard-sdk-go/v19.svg)](https://pkg.go.dev/github.com/alrayyes/forge-dashboard-sdk-go/v19)
+[![Go Reference](https://pkg.go.dev/badge/github.com/alrayyes/forge-dashboard-sdk-go/v20.svg)](https://pkg.go.dev/github.com/alrayyes/forge-dashboard-sdk-go/v20)
 [![Codecov](https://codecov.io/gh/alrayyes/forge-dashboard-sdk-go/graph/badge.svg)](https://codecov.io/gh/alrayyes/forge-dashboard-sdk-go)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -22,7 +22,7 @@ yourself.
 ## Installation
 
 ```sh
-go get github.com/alrayyes/forge-dashboard-sdk-go/v19@latest
+go get github.com/alrayyes/forge-dashboard-sdk-go/v20@latest
 ```
 
 The number at the end of the path is the SDK's major version, and Go needs it
@@ -65,7 +65,7 @@ import (
 	"fmt"
 	"log"
 
-	forgedashboard "github.com/alrayyes/forge-dashboard-sdk-go/v19"
+	forgedashboard "github.com/alrayyes/forge-dashboard-sdk-go/v20"
 )
 
 func main() {
