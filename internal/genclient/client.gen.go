@@ -8549,6 +8549,9 @@ type SetPullRequestAutoUpdateJSONRequestBody = PullRequestAutoUpdateRequest
 // SetPageAutoUpdateJSONRequestBody defines body for SetPageAutoUpdate for application/json ContentType.
 type SetPageAutoUpdateJSONRequestBody = PageAutoUpdateRequest
 
+// RetryPullRequestAutoUpdateJSONRequestBody defines body for RetryPullRequestAutoUpdate for application/json ContentType.
+type RetryPullRequestAutoUpdateJSONRequestBody = PullRequestActionRequest
+
 // PostPullRequestBotRebaseJSONRequestBody defines body for PostPullRequestBotRebase for application/json ContentType.
 type PostPullRequestBotRebaseJSONRequestBody = PullRequestBotRebaseRequest
 
@@ -10257,6 +10260,38 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /api/v1/pull-requests/auto-update/pages (the `SetPageAutoUpdate` operationId).
 	SetPageAutoUpdate(ctx context.Context, body SetPageAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetryPullRequestAutoUpdateWithBody Retry a failed automatic branch update
+	//
+	// Ends the wait that follows a failed automatic branch update and runs
+	// the automatic update again at once. The 202 comes back before the forge
+	// has answered. The outcome arrives on the dashboard stream:
+	// `autoUpdate.failure` goes when the update is accepted, and carries the
+	// new `reason` and `failedAt` when it isn't. Nothing is sent if automatic
+	// updates have been turned off for the pull request meanwhile. A rebase
+	// asked of Dependabot or Renovate records no failure, so there is nothing
+	// to retry for it (409).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/pull-requests/auto-update/retry (the `RetryPullRequestAutoUpdate` operationId).
+	RetryPullRequestAutoUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetryPullRequestAutoUpdate Retry a failed automatic branch update
+	//
+	// Ends the wait that follows a failed automatic branch update and runs
+	// the automatic update again at once. The 202 comes back before the forge
+	// has answered. The outcome arrives on the dashboard stream:
+	// `autoUpdate.failure` goes when the update is accepted, and carries the
+	// new `reason` and `failedAt` when it isn't. Nothing is sent if automatic
+	// updates have been turned off for the pull request meanwhile. A rebase
+	// asked of Dependabot or Renovate records no failure, so there is nothing
+	// to retry for it (409).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/pull-requests/auto-update/retry (the `RetryPullRequestAutoUpdate` operationId).
+	RetryPullRequestAutoUpdate(ctx context.Context, body RetryPullRequestAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostPullRequestBotRebaseWithBody Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
 	//
@@ -13777,6 +13812,58 @@ func (c *Client) SetPageAutoUpdateWithBody(ctx context.Context, contentType stri
 // Corresponds with PUT /api/v1/pull-requests/auto-update/pages (the `SetPageAutoUpdate` operationId).
 func (c *Client) SetPageAutoUpdate(ctx context.Context, body SetPageAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetPageAutoUpdateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RetryPullRequestAutoUpdateWithBody Retry a failed automatic branch update
+//
+// Ends the wait that follows a failed automatic branch update and runs
+// the automatic update again at once. The 202 comes back before the forge
+// has answered. The outcome arrives on the dashboard stream:
+// `autoUpdate.failure` goes when the update is accepted, and carries the
+// new `reason` and `failedAt` when it isn't. Nothing is sent if automatic
+// updates have been turned off for the pull request meanwhile. A rebase
+// asked of Dependabot or Renovate records no failure, so there is nothing
+// to retry for it (409).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/pull-requests/auto-update/retry (the `RetryPullRequestAutoUpdate` operationId).
+func (c *Client) RetryPullRequestAutoUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetryPullRequestAutoUpdateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RetryPullRequestAutoUpdate Retry a failed automatic branch update
+//
+// Ends the wait that follows a failed automatic branch update and runs
+// the automatic update again at once. The 202 comes back before the forge
+// has answered. The outcome arrives on the dashboard stream:
+// `autoUpdate.failure` goes when the update is accepted, and carries the
+// new `reason` and `failedAt` when it isn't. Nothing is sent if automatic
+// updates have been turned off for the pull request meanwhile. A rebase
+// asked of Dependabot or Renovate records no failure, so there is nothing
+// to retry for it (409).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/pull-requests/auto-update/retry (the `RetryPullRequestAutoUpdate` operationId).
+func (c *Client) RetryPullRequestAutoUpdate(ctx context.Context, body RetryPullRequestAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetryPullRequestAutoUpdateRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -17564,6 +17651,46 @@ func NewSetPageAutoUpdateRequestWithBody(server string, contentType string, body
 	return req, nil
 }
 
+// NewRetryPullRequestAutoUpdateRequest calls the generic RetryPullRequestAutoUpdate builder with application/json body
+func NewRetryPullRequestAutoUpdateRequest(server string, body RetryPullRequestAutoUpdateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRetryPullRequestAutoUpdateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRetryPullRequestAutoUpdateRequestWithBody constructs an http.Request for the RetryPullRequestAutoUpdate method, with any body, and a specified content type
+func NewRetryPullRequestAutoUpdateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/pull-requests/auto-update/retry")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPostPullRequestBotRebaseRequest calls the generic PostPullRequestBotRebase builder with application/json body
 func NewPostPullRequestBotRebaseRequest(server string, body PostPullRequestBotRebaseJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -21145,6 +21272,38 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /api/v1/pull-requests/auto-update/pages (the `SetPageAutoUpdate` operationId).
 	SetPageAutoUpdateWithResponse(ctx context.Context, body SetPageAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*SetPageAutoUpdateResponse, error)
+
+	// RetryPullRequestAutoUpdateWithBodyWithResponse Retry a failed automatic branch update
+	//
+	// Ends the wait that follows a failed automatic branch update and runs
+	// the automatic update again at once. The 202 comes back before the forge
+	// has answered. The outcome arrives on the dashboard stream:
+	// `autoUpdate.failure` goes when the update is accepted, and carries the
+	// new `reason` and `failedAt` when it isn't. Nothing is sent if automatic
+	// updates have been turned off for the pull request meanwhile. A rebase
+	// asked of Dependabot or Renovate records no failure, so there is nothing
+	// to retry for it (409).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/pull-requests/auto-update/retry (the `RetryPullRequestAutoUpdate` operationId).
+	RetryPullRequestAutoUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RetryPullRequestAutoUpdateResponse, error)
+
+	// RetryPullRequestAutoUpdateWithResponse Retry a failed automatic branch update
+	//
+	// Ends the wait that follows a failed automatic branch update and runs
+	// the automatic update again at once. The 202 comes back before the forge
+	// has answered. The outcome arrives on the dashboard stream:
+	// `autoUpdate.failure` goes when the update is accepted, and carries the
+	// new `reason` and `failedAt` when it isn't. Nothing is sent if automatic
+	// updates have been turned off for the pull request meanwhile. A rebase
+	// asked of Dependabot or Renovate records no failure, so there is nothing
+	// to retry for it (409).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/pull-requests/auto-update/retry (the `RetryPullRequestAutoUpdate` operationId).
+	RetryPullRequestAutoUpdateWithResponse(ctx context.Context, body RetryPullRequestAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*RetryPullRequestAutoUpdateResponse, error)
 
 	// PostPullRequestBotRebaseWithBodyWithResponse Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
 	//
@@ -24918,6 +25077,68 @@ func (r SetPageAutoUpdateResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetPageAutoUpdateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RetryPullRequestAutoUpdateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ActionError
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ActionError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RetryPullRequestAutoUpdateResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RetryPullRequestAutoUpdateResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RetryPullRequestAutoUpdateResponse) GetJSON404() *ActionError {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RetryPullRequestAutoUpdateResponse) GetJSON409() *ActionError {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r RetryPullRequestAutoUpdateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RetryPullRequestAutoUpdateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RetryPullRequestAutoUpdateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RetryPullRequestAutoUpdateResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -29294,6 +29515,50 @@ func (c *ClientWithResponses) SetPageAutoUpdateWithResponse(ctx context.Context,
 	return ParseSetPageAutoUpdateResponse(rsp)
 }
 
+// RetryPullRequestAutoUpdateWithBodyWithResponse Retry a failed automatic branch update
+//
+// Ends the wait that follows a failed automatic branch update and runs
+// the automatic update again at once. The 202 comes back before the forge
+// has answered. The outcome arrives on the dashboard stream:
+// `autoUpdate.failure` goes when the update is accepted, and carries the
+// new `reason` and `failedAt` when it isn't. Nothing is sent if automatic
+// updates have been turned off for the pull request meanwhile. A rebase
+// asked of Dependabot or Renovate records no failure, so there is nothing
+// to retry for it (409).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/pull-requests/auto-update/retry (the `RetryPullRequestAutoUpdate` operationId).
+func (c *ClientWithResponses) RetryPullRequestAutoUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RetryPullRequestAutoUpdateResponse, error) {
+	rsp, err := c.RetryPullRequestAutoUpdateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetryPullRequestAutoUpdateResponse(rsp)
+}
+
+// RetryPullRequestAutoUpdateWithResponse Retry a failed automatic branch update
+//
+// Ends the wait that follows a failed automatic branch update and runs
+// the automatic update again at once. The 202 comes back before the forge
+// has answered. The outcome arrives on the dashboard stream:
+// `autoUpdate.failure` goes when the update is accepted, and carries the
+// new `reason` and `failedAt` when it isn't. Nothing is sent if automatic
+// updates have been turned off for the pull request meanwhile. A rebase
+// asked of Dependabot or Renovate records no failure, so there is nothing
+// to retry for it (409).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/pull-requests/auto-update/retry (the `RetryPullRequestAutoUpdate` operationId).
+func (c *ClientWithResponses) RetryPullRequestAutoUpdateWithResponse(ctx context.Context, body RetryPullRequestAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*RetryPullRequestAutoUpdateResponse, error) {
+	rsp, err := c.RetryPullRequestAutoUpdate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetryPullRequestAutoUpdateResponse(rsp)
+}
+
 // PostPullRequestBotRebaseWithBodyWithResponse Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
 //
 // One action for every dependency bot. The server reads the pull
@@ -33013,6 +33278,56 @@ func ParseSetPageAutoUpdateResponse(rsp *http.Response) (*SetPageAutoUpdateRespo
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRetryPullRequestAutoUpdateResponse parses an HTTP response from a RetryPullRequestAutoUpdateWithResponse call
+func ParseRetryPullRequestAutoUpdateResponse(rsp *http.Response) (*RetryPullRequestAutoUpdateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RetryPullRequestAutoUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
