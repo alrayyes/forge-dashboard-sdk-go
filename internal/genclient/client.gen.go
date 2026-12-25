@@ -9001,6 +9001,11 @@ type ClientInterface interface {
 	// the callback sends the browser back to (`SignInReturnTo`). The body is
 	// optional.
 	//
+	// The browser holding setup for `github`
+	// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
+	// App it entered or one saved before. The sign-in goes back to `setup`
+	// whatever `returnTo` says.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
@@ -9021,6 +9026,11 @@ type ClientInterface interface {
 	// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
 	// the callback sends the browser back to (`SignInReturnTo`). The body is
 	// optional.
+	//
+	// The browser holding setup for `github`
+	// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
+	// App it entered or one saved before. The sign-in goes back to `setup`
+	// whatever `returnTo` says.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9145,7 +9155,12 @@ type ClientInterface interface {
 	// already removed the sign-in.
 	//
 	// A signed-in browser session only: a personal API token is refused
-	// with 403.
+	// with 403. The exception is the browser holding setup for `github`,
+	// which needs no session. It can enter an app only while the board has
+	// none it can use, saved or entered in this hold, else 409. A saved app
+	// that can't be read does not count. The app is checked the same way,
+	// then kept aside until the sign-in makes its account the owner, or the
+	// hold ends. Here `clientSecret` is required, since the sign-in needs it. A webhook asked for is set once the board is claimed.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9197,7 +9212,12 @@ type ClientInterface interface {
 	// already removed the sign-in.
 	//
 	// A signed-in browser session only: a personal API token is refused
-	// with 403.
+	// with 403. The exception is the browser holding setup for `github`,
+	// which needs no session. It can enter an app only while the board has
+	// none it can use, saved or entered in this hold, else 409. A saved app
+	// that can't be read does not count. The app is checked the same way,
+	// then kept aside until the sign-in makes its account the owner, or the
+	// hold ends. Here `clientSecret` is required, since the sign-in needs it. A webhook asked for is set once the board is claimed.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9208,8 +9228,9 @@ type ClientInterface interface {
 	//
 	// The manifest's `redirect_url`. GitHub sends the browser here with a
 	// temporary `code` and the `state` it was given. The state is checked
-	// first: it must be one this server issued, to this browser session,
-	// unused and under an hour old. It is used up by the check, so a replay
+	// first: it must be one this server issued, to this browser session (or
+	// to this browser's setup hold, and then the app is kept aside until the
+	// sign-in instead of being stored), unused and under an hour old. It is used up by the check, so a replay
 	// fails. Then the server exchanges the code
 	// (`POST /app-manifests/{code}/conversions`,
 	// [docs](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)),
@@ -9306,7 +9327,11 @@ type ClientInterface interface {
 	//
 	// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 	// A signed-in browser session only: a personal API token is refused
-	// with 403.
+	// with 403. The exception is the browser holding setup for `github`,
+	// which needs no session. Its `state` belongs to the hold instead, its
+	// attempt goes back to `setup`, and it is refused with 409 while the
+	// board has an app it can use, saved or created in this hold. The
+	// manifest's webhook address is a placeholder until the board is claimed.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9357,7 +9382,11 @@ type ClientInterface interface {
 	//
 	// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 	// A signed-in browser session only: a personal API token is refused
-	// with 403.
+	// with 403. The exception is the browser holding setup for `github`,
+	// which needs no session. Its `state` belongs to the hold instead, its
+	// attempt goes back to `setup`, and it is refused with 409 while the
+	// board has an app it can use, saved or created in this hold. The
+	// manifest's webhook address is a placeholder until the board is claimed.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9396,6 +9425,14 @@ type ClientInterface interface {
 	// was started. A disconnect that lands while the code is being exchanged
 	// wins too: nothing is stored, and the browser goes to the page the
 	// sign-in was started from with `invalid_state`.
+	//
+	// For the browser holding setup for `github`, it finishes the sign-in
+	// started in that hold, and no other: the account becomes the owner, the
+	// app kept aside is saved and applied, sign-in by GitHub is turned on,
+	// a session starts and the hold ends. On an error the board still has no
+	// owner and the hold stays. If the app kept aside was asked to have a
+	// webhook, it is set then; when that fails the browser goes to
+	// `/setup?webhook=not_set`.
 	//
 	// The same address finishes a sign-in to the dashboard begun with
 	// `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
@@ -11687,8 +11724,10 @@ type ClientInterface interface {
 	// false while a forge's first read is still running.
 	//
 	// The browser holding setup (`POST /api/v1/auth/setup-hold`) gets this
-	// without a session. It holds only what the Forgejo step needs: nothing
-	// is read from a forge, and nothing names a linked account.
+	// without a session. It holds only what the setup steps need: nothing
+	// is read from a forge, and nothing names a linked account. Its
+	// `github.configured` is true once there is an app to sign in with,
+	// saved before or entered in this hold.
 	//
 	// Corresponds with GET /api/v1/setup (the `GetSetup` operationId).
 	GetSetup(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12172,6 +12211,11 @@ func (c *Client) DisconnectGitHub(ctx context.Context, reqEditors ...RequestEdit
 // the callback sends the browser back to (`SignInReturnTo`). The body is
 // optional.
 //
+// The browser holding setup for `github`
+// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
+// App it entered or one saved before. The sign-in goes back to `setup`
+// whatever `returnTo` says.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
@@ -12202,6 +12246,11 @@ func (c *Client) StartGitHubConnectionWithBody(ctx context.Context, contentType 
 // `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
 // the callback sends the browser back to (`SignInReturnTo`). The body is
 // optional.
+//
+// The browser holding setup for `github`
+// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
+// App it entered or one saved before. The sign-in goes back to `setup`
+// whatever `returnTo` says.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12356,7 +12405,12 @@ func (c *Client) GetGitHubApp(ctx context.Context, reqEditors ...RequestEditorFn
 // already removed the sign-in.
 //
 // A signed-in browser session only: a personal API token is refused
-// with 403.
+// with 403. The exception is the browser holding setup for `github`,
+// which needs no session. It can enter an app only while the board has
+// none it can use, saved or entered in this hold, else 409. A saved app
+// that can't be read does not count. The app is checked the same way,
+// then kept aside until the sign-in makes its account the owner, or the
+// hold ends. Here `clientSecret` is required, since the sign-in needs it. A webhook asked for is set once the board is claimed.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12418,7 +12472,12 @@ func (c *Client) SaveGitHubAppWithBody(ctx context.Context, contentType string, 
 // already removed the sign-in.
 //
 // A signed-in browser session only: a personal API token is refused
-// with 403.
+// with 403. The exception is the browser holding setup for `github`,
+// which needs no session. It can enter an app only while the board has
+// none it can use, saved or entered in this hold, else 409. A saved app
+// that can't be read does not count. The app is checked the same way,
+// then kept aside until the sign-in makes its account the owner, or the
+// hold ends. Here `clientSecret` is required, since the sign-in needs it. A webhook asked for is set once the board is claimed.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12439,8 +12498,9 @@ func (c *Client) SaveGitHubApp(ctx context.Context, body SaveGitHubAppJSONReques
 //
 // The manifest's `redirect_url`. GitHub sends the browser here with a
 // temporary `code` and the `state` it was given. The state is checked
-// first: it must be one this server issued, to this browser session,
-// unused and under an hour old. It is used up by the check, so a replay
+// first: it must be one this server issued, to this browser session (or
+// to this browser's setup hold, and then the app is kept aside until the
+// sign-in instead of being stored), unused and under an hour old. It is used up by the check, so a replay
 // fails. Then the server exchanges the code
 // (`POST /app-manifests/{code}/conversions`,
 // [docs](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)),
@@ -12547,7 +12607,11 @@ func (c *Client) FinishGitHubAppManifest(ctx context.Context, params *FinishGitH
 //
 // Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 // A signed-in browser session only: a personal API token is refused
-// with 403.
+// with 403. The exception is the browser holding setup for `github`,
+// which needs no session. Its `state` belongs to the hold instead, its
+// attempt goes back to `setup`, and it is refused with 409 while the
+// board has an app it can use, saved or created in this hold. The
+// manifest's webhook address is a placeholder until the board is claimed.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12608,7 +12672,11 @@ func (c *Client) StartGitHubAppManifestWithBody(ctx context.Context, contentType
 //
 // Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 // A signed-in browser session only: a personal API token is refused
-// with 403.
+// with 403. The exception is the browser holding setup for `github`,
+// which needs no session. Its `state` belongs to the hold instead, its
+// attempt goes back to `setup`, and it is refused with 409 while the
+// board has an app it can use, saved or created in this hold. The
+// manifest's webhook address is a placeholder until the board is claimed.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12657,6 +12725,14 @@ func (c *Client) StartGitHubAppManifest(ctx context.Context, body StartGitHubApp
 // was started. A disconnect that lands while the code is being exchanged
 // wins too: nothing is stored, and the browser goes to the page the
 // sign-in was started from with `invalid_state`.
+//
+// For the browser holding setup for `github`, it finishes the sign-in
+// started in that hold, and no other: the account becomes the owner, the
+// app kept aside is saved and applied, sign-in by GitHub is turned on,
+// a session starts and the hold ends. On an error the board still has no
+// owner and the hold stays. If the app kept aside was asked to have a
+// webhook, it is set then; when that fails the browser goes to
+// `/setup?webhook=not_set`.
 //
 // The same address finishes a sign-in to the dashboard begun with
 // `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
@@ -15799,8 +15875,10 @@ func (c *Client) GetSettingsSummary(ctx context.Context, reqEditors ...RequestEd
 // false while a forge's first read is still running.
 //
 // The browser holding setup (`POST /api/v1/auth/setup-hold`) gets this
-// without a session. It holds only what the Forgejo step needs: nothing
-// is read from a forge, and nothing names a linked account.
+// without a session. It holds only what the setup steps need: nothing
+// is read from a forge, and nothing names a linked account. Its
+// `github.configured` is true once there is an app to sign in with,
+// saved before or entered in this hold.
 //
 // Corresponds with GET /api/v1/setup (the `GetSetup` operationId).
 func (c *Client) GetSetup(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -19987,6 +20065,11 @@ type ClientWithResponsesInterface interface {
 	// the callback sends the browser back to (`SignInReturnTo`). The body is
 	// optional.
 	//
+	// The browser holding setup for `github`
+	// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
+	// App it entered or one saved before. The sign-in goes back to `setup`
+	// whatever `returnTo` says.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
@@ -20007,6 +20090,11 @@ type ClientWithResponsesInterface interface {
 	// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
 	// the callback sends the browser back to (`SignInReturnTo`). The body is
 	// optional.
+	//
+	// The browser holding setup for `github`
+	// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
+	// App it entered or one saved before. The sign-in goes back to `setup`
+	// whatever `returnTo` says.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -20135,7 +20223,12 @@ type ClientWithResponsesInterface interface {
 	// already removed the sign-in.
 	//
 	// A signed-in browser session only: a personal API token is refused
-	// with 403.
+	// with 403. The exception is the browser holding setup for `github`,
+	// which needs no session. It can enter an app only while the board has
+	// none it can use, saved or entered in this hold, else 409. A saved app
+	// that can't be read does not count. The app is checked the same way,
+	// then kept aside until the sign-in makes its account the owner, or the
+	// hold ends. Here `clientSecret` is required, since the sign-in needs it. A webhook asked for is set once the board is claimed.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -20187,7 +20280,12 @@ type ClientWithResponsesInterface interface {
 	// already removed the sign-in.
 	//
 	// A signed-in browser session only: a personal API token is refused
-	// with 403.
+	// with 403. The exception is the browser holding setup for `github`,
+	// which needs no session. It can enter an app only while the board has
+	// none it can use, saved or entered in this hold, else 409. A saved app
+	// that can't be read does not count. The app is checked the same way,
+	// then kept aside until the sign-in makes its account the owner, or the
+	// hold ends. Here `clientSecret` is required, since the sign-in needs it. A webhook asked for is set once the board is claimed.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -20198,8 +20296,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// The manifest's `redirect_url`. GitHub sends the browser here with a
 	// temporary `code` and the `state` it was given. The state is checked
-	// first: it must be one this server issued, to this browser session,
-	// unused and under an hour old. It is used up by the check, so a replay
+	// first: it must be one this server issued, to this browser session (or
+	// to this browser's setup hold, and then the app is kept aside until the
+	// sign-in instead of being stored), unused and under an hour old. It is used up by the check, so a replay
 	// fails. Then the server exchanges the code
 	// (`POST /app-manifests/{code}/conversions`,
 	// [docs](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)),
@@ -20298,7 +20397,11 @@ type ClientWithResponsesInterface interface {
 	//
 	// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 	// A signed-in browser session only: a personal API token is refused
-	// with 403.
+	// with 403. The exception is the browser holding setup for `github`,
+	// which needs no session. Its `state` belongs to the hold instead, its
+	// attempt goes back to `setup`, and it is refused with 409 while the
+	// board has an app it can use, saved or created in this hold. The
+	// manifest's webhook address is a placeholder until the board is claimed.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -20349,7 +20452,11 @@ type ClientWithResponsesInterface interface {
 	//
 	// Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 	// A signed-in browser session only: a personal API token is refused
-	// with 403.
+	// with 403. The exception is the browser holding setup for `github`,
+	// which needs no session. Its `state` belongs to the hold instead, its
+	// attempt goes back to `setup`, and it is refused with 409 while the
+	// board has an app it can use, saved or created in this hold. The
+	// manifest's webhook address is a placeholder until the board is claimed.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -20388,6 +20495,14 @@ type ClientWithResponsesInterface interface {
 	// was started. A disconnect that lands while the code is being exchanged
 	// wins too: nothing is stored, and the browser goes to the page the
 	// sign-in was started from with `invalid_state`.
+	//
+	// For the browser holding setup for `github`, it finishes the sign-in
+	// started in that hold, and no other: the account becomes the owner, the
+	// app kept aside is saved and applied, sign-in by GitHub is turned on,
+	// a session starts and the hold ends. On an error the board still has no
+	// owner and the hold stays. If the app kept aside was asked to have a
+	// webhook, it is set then; when that fails the browser goes to
+	// `/setup?webhook=not_set`.
 	//
 	// The same address finishes a sign-in to the dashboard begun with
 	// `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
@@ -22725,8 +22840,10 @@ type ClientWithResponsesInterface interface {
 	// false while a forge's first read is still running.
 	//
 	// The browser holding setup (`POST /api/v1/auth/setup-hold`) gets this
-	// without a session. It holds only what the Forgejo step needs: nothing
-	// is read from a forge, and nothing names a linked account.
+	// without a session. It holds only what the setup steps need: nothing
+	// is read from a forge, and nothing names a linked account. Its
+	// `github.configured` is true once there is an app to sign in with,
+	// saved before or entered in this hold.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -23340,6 +23457,10 @@ type StartGitHubConnectionResponse struct {
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -23355,6 +23476,16 @@ func (r StartGitHubConnectionResponse) GetJSON400() *Error {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r StartGitHubConnectionResponse) GetJSON401() *Error {
 	return r.JSON401
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r StartGitHubConnectionResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r StartGitHubConnectionResponse) GetJSON500() *Error {
+	return r.JSON500
 }
 
 // GetBody returns the raw response body bytes
@@ -23537,6 +23668,8 @@ type SaveGitHubAppResponse struct {
 	JSON403 *Error
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *Error
 	// JSON502 the response for an HTTP 502 `application/json` response
@@ -23568,6 +23701,11 @@ func (r SaveGitHubAppResponse) GetJSON403() *Error {
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r SaveGitHubAppResponse) GetJSON409() *Error {
 	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r SaveGitHubAppResponse) GetJSON429() *Error {
+	return r.JSON429
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -27995,6 +28133,11 @@ func (c *ClientWithResponses) DisconnectGitHubWithResponse(ctx context.Context, 
 // the callback sends the browser back to (`SignInReturnTo`). The body is
 // optional.
 //
+// The browser holding setup for `github`
+// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
+// App it entered or one saved before. The sign-in goes back to `setup`
+// whatever `returnTo` says.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
@@ -28021,6 +28164,11 @@ func (c *ClientWithResponses) StartGitHubConnectionWithBodyWithResponse(ctx cont
 // `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
 // the callback sends the browser back to (`SignInReturnTo`). The body is
 // optional.
+//
+// The browser holding setup for `github`
+// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
+// App it entered or one saved before. The sign-in goes back to `setup`
+// whatever `returnTo` says.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -28167,7 +28315,12 @@ func (c *ClientWithResponses) GetGitHubAppWithResponse(ctx context.Context, reqE
 // already removed the sign-in.
 //
 // A signed-in browser session only: a personal API token is refused
-// with 403.
+// with 403. The exception is the browser holding setup for `github`,
+// which needs no session. It can enter an app only while the board has
+// none it can use, saved or entered in this hold, else 409. A saved app
+// that can't be read does not count. The app is checked the same way,
+// then kept aside until the sign-in makes its account the owner, or the
+// hold ends. Here `clientSecret` is required, since the sign-in needs it. A webhook asked for is set once the board is claimed.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -28225,7 +28378,12 @@ func (c *ClientWithResponses) SaveGitHubAppWithBodyWithResponse(ctx context.Cont
 // already removed the sign-in.
 //
 // A signed-in browser session only: a personal API token is refused
-// with 403.
+// with 403. The exception is the browser holding setup for `github`,
+// which needs no session. It can enter an app only while the board has
+// none it can use, saved or entered in this hold, else 409. A saved app
+// that can't be read does not count. The app is checked the same way,
+// then kept aside until the sign-in makes its account the owner, or the
+// hold ends. Here `clientSecret` is required, since the sign-in needs it. A webhook asked for is set once the board is claimed.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -28242,8 +28400,9 @@ func (c *ClientWithResponses) SaveGitHubAppWithResponse(ctx context.Context, bod
 //
 // The manifest's `redirect_url`. GitHub sends the browser here with a
 // temporary `code` and the `state` it was given. The state is checked
-// first: it must be one this server issued, to this browser session,
-// unused and under an hour old. It is used up by the check, so a replay
+// first: it must be one this server issued, to this browser session (or
+// to this browser's setup hold, and then the app is kept aside until the
+// sign-in instead of being stored), unused and under an hour old. It is used up by the check, so a replay
 // fails. Then the server exchanges the code
 // (`POST /app-manifests/{code}/conversions`,
 // [docs](https://docs.github.com/en/rest/apps/apps#create-a-github-app-from-a-manifest)),
@@ -28348,7 +28507,11 @@ func (c *ClientWithResponses) FinishGitHubAppManifestWithResponse(ctx context.Co
 //
 // Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 // A signed-in browser session only: a personal API token is refused
-// with 403.
+// with 403. The exception is the browser holding setup for `github`,
+// which needs no session. Its `state` belongs to the hold instead, its
+// attempt goes back to `setup`, and it is refused with 409 while the
+// board has an app it can use, saved or created in this hold. The
+// manifest's webhook address is a placeholder until the board is claimed.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -28405,7 +28568,11 @@ func (c *ClientWithResponses) StartGitHubAppManifestWithBodyWithResponse(ctx con
 //
 // Needs `ENCRYPTION_KEY`, since the app's secrets are stored encrypted.
 // A signed-in browser session only: a personal API token is refused
-// with 403.
+// with 403. The exception is the browser holding setup for `github`,
+// which needs no session. Its `state` belongs to the hold instead, its
+// attempt goes back to `setup`, and it is refused with 409 while the
+// board has an app it can use, saved or created in this hold. The
+// manifest's webhook address is a placeholder until the board is claimed.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -28450,6 +28617,14 @@ func (c *ClientWithResponses) StartGitHubAppManifestWithResponse(ctx context.Con
 // was started. A disconnect that lands while the code is being exchanged
 // wins too: nothing is stored, and the browser goes to the page the
 // sign-in was started from with `invalid_state`.
+//
+// For the browser holding setup for `github`, it finishes the sign-in
+// started in that hold, and no other: the account becomes the owner, the
+// app kept aside is saved and applied, sign-in by GitHub is turned on,
+// a session starts and the hold ends. On an error the board still has no
+// owner and the hold stays. If the app kept aside was asked to have a
+// webhook, it is set then; when that fails the browser goes to
+// `/setup?webhook=not_set`.
 //
 // The same address finishes a sign-in to the dashboard begun with
 // `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
@@ -31298,8 +31473,10 @@ func (c *ClientWithResponses) GetSettingsSummaryWithResponse(ctx context.Context
 // false while a forge's first read is still running.
 //
 // The browser holding setup (`POST /api/v1/auth/setup-hold`) gets this
-// without a session. It holds only what the Forgejo step needs: nothing
-// is read from a forge, and nothing names a linked account.
+// without a session. It holds only what the setup steps need: nothing
+// is read from a forge, and nothing names a linked account. Its
+// `github.configured` is true once there is an app to sign in with,
+// saved before or entered in this hold.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -31918,6 +32095,20 @@ func ParseStartGitHubConnectionResponse(rsp *http.Response) (*StartGitHubConnect
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
 	}
 
 	return response, nil
@@ -32079,6 +32270,13 @@ func ParseSaveGitHubAppResponse(rsp *http.Response) (*SaveGitHubAppResponse, err
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest Error
