@@ -67,6 +67,8 @@ jobs:
         run: ./scripts/test-hook-tool.sh
       - name: Test the regeneration gate
         run: ./scripts/regeneration-needed.test.sh
+      - name: The spec fetch retries a transient failure
+        run: ./scripts/fetch-spec.test.sh
       - name: Upload coverage/test-result reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
