@@ -3994,11 +3994,15 @@ type GitHubAppChange struct {
 
 // GitHubAppInput defines model for GitHubAppInput.
 type GitHubAppInput struct {
-	// AppId The numeric App ID from the app's settings page.
-	AppId int64 `json:"appId"`
+	// AppId The numeric App ID from the app's settings page. Left out, it is
+	// read from GitHub.
+	AppId *int64 `json:"appId,omitempty"`
 
 	// ClientId The Client ID, which is not the App ID.
-	ClientId     string  `json:"clientId"`
+	ClientId string `json:"clientId"`
+
+	// ClientSecret Left out, the secret saved for the same app is kept. An empty
+	// string is refused.
 	ClientSecret *string `json:"clientSecret,omitempty"`
 
 	// PrivateKey The `.pem` file's text.
@@ -4006,7 +4010,8 @@ type GitHubAppInput struct {
 
 	// Webhook Whether to point the app's webhook at this board
 	// (`PATCH /app/hook/config`) with the board's own webhook secret.
-	// Left out or false, nothing changes on GitHub. With a board
+	// Left out, it is true when `appId` is left out too, and false when
+	// `appId` is sent. False changes nothing on GitHub. With a board
 	// address GitHub can't reach (`publicAddress` false) nothing is
 	// sent and the app reports `webhook: not_set`. The app's "Active"
 	// switch is not part of that API: the person ticks it on GitHub.
@@ -9094,33 +9099,40 @@ type ClientInterface interface {
 
 	// SaveGitHubAppWithBody Save a GitHub App entered by hand
 	//
-	// Saves an app the owner already has on GitHub, with its App ID, client
-	// ID, client secret and private key, and makes it the app in effect with
-	// no restart. The three secrets are stored encrypted with
-	// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
-	// returns them.
+	// Saves an app the owner already has on GitHub and makes it the app in
+	// effect with no restart. `clientId` and `privateKey` are enough;
+	// `appId` and `clientSecret` are optional. The secrets are stored
+	// encrypted with `ENCRYPTION_KEY` and are write-only: no answer, log
+	// line or error returns them.
 	//
 	// Nothing changes unless the app checks out. The server asks GitHub for
 	// the app the key signs for (`GET /app`) and takes the slug, name and
-	// owner from the answer. A key that doesn't belong to `appId`, or a
+	// owner from the answer. It signs that request as `appId` when one is
+	// sent. Without it, it signs as the client ID ([GitHub accepts either as
+	// the token's issuer](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app))
+	// and takes the App ID from the answer. A key GitHub does not accept, or a
 	// `clientId` that is not the app's, is a 400 naming the field, and so is
 	// a missing or malformed field. GitHub can't check the client secret
 	// from here: a wrong one shows up at sign-in.
 	//
-	// With `webhook: true` and a public board address, the server then
+	// Without `clientSecret`, the secret already saved for the same app is
+	// kept. For another app, or a first save, none is stored and signing in
+	// with GitHub is not available until a save sends one.
+	//
+	// With `webhook: true` (the default when `appId` is left out) and a public board address, the server then
 	// sends the webhook URL, its secret and `content_type: json` to
 	// `PATCH /app/hook/config`. If that fails the app stays saved and in
 	// effect, and the answer reports `webhook: not_set` until a repeat
 	// request succeeds.
 	//
-	// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+	// The answer is `GitHubAppChange`, as for `DELETE`. When the App ID differs
 	// from the app in use, the linked GitHub sign-in and the installations
 	// belonged to the old app and are removed with it, after GitHub is asked
 	// to revoke the sign-in's grant with the old app's secret. A refused
 	// revocation still makes the change (`revoked: false`). Saving the same
 	// `appId` again, with a new secret or key, keeps the sign-in and the
 	// installations. The webhook secret already saved for the same app is
-	// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+	// kept. Another app is refused with 409 while the GitHub sign-in is
 	// the only way in.
 	//
 	// A 500 means the change may already be applied: the app can be saved
@@ -9139,33 +9151,40 @@ type ClientInterface interface {
 
 	// SaveGitHubApp Save a GitHub App entered by hand
 	//
-	// Saves an app the owner already has on GitHub, with its App ID, client
-	// ID, client secret and private key, and makes it the app in effect with
-	// no restart. The three secrets are stored encrypted with
-	// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
-	// returns them.
+	// Saves an app the owner already has on GitHub and makes it the app in
+	// effect with no restart. `clientId` and `privateKey` are enough;
+	// `appId` and `clientSecret` are optional. The secrets are stored
+	// encrypted with `ENCRYPTION_KEY` and are write-only: no answer, log
+	// line or error returns them.
 	//
 	// Nothing changes unless the app checks out. The server asks GitHub for
 	// the app the key signs for (`GET /app`) and takes the slug, name and
-	// owner from the answer. A key that doesn't belong to `appId`, or a
+	// owner from the answer. It signs that request as `appId` when one is
+	// sent. Without it, it signs as the client ID ([GitHub accepts either as
+	// the token's issuer](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app))
+	// and takes the App ID from the answer. A key GitHub does not accept, or a
 	// `clientId` that is not the app's, is a 400 naming the field, and so is
 	// a missing or malformed field. GitHub can't check the client secret
 	// from here: a wrong one shows up at sign-in.
 	//
-	// With `webhook: true` and a public board address, the server then
+	// Without `clientSecret`, the secret already saved for the same app is
+	// kept. For another app, or a first save, none is stored and signing in
+	// with GitHub is not available until a save sends one.
+	//
+	// With `webhook: true` (the default when `appId` is left out) and a public board address, the server then
 	// sends the webhook URL, its secret and `content_type: json` to
 	// `PATCH /app/hook/config`. If that fails the app stays saved and in
 	// effect, and the answer reports `webhook: not_set` until a repeat
 	// request succeeds.
 	//
-	// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+	// The answer is `GitHubAppChange`, as for `DELETE`. When the App ID differs
 	// from the app in use, the linked GitHub sign-in and the installations
 	// belonged to the old app and are removed with it, after GitHub is asked
 	// to revoke the sign-in's grant with the old app's secret. A refused
 	// revocation still makes the change (`revoked: false`). Saving the same
 	// `appId` again, with a new secret or key, keeps the sign-in and the
 	// installations. The webhook secret already saved for the same app is
-	// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+	// kept. Another app is refused with 409 while the GitHub sign-in is
 	// the only way in.
 	//
 	// A 500 means the change may already be applied: the app can be saved
@@ -12259,33 +12278,40 @@ func (c *Client) GetGitHubApp(ctx context.Context, reqEditors ...RequestEditorFn
 
 // SaveGitHubAppWithBody Save a GitHub App entered by hand
 //
-// Saves an app the owner already has on GitHub, with its App ID, client
-// ID, client secret and private key, and makes it the app in effect with
-// no restart. The three secrets are stored encrypted with
-// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
-// returns them.
+// Saves an app the owner already has on GitHub and makes it the app in
+// effect with no restart. `clientId` and `privateKey` are enough;
+// `appId` and `clientSecret` are optional. The secrets are stored
+// encrypted with `ENCRYPTION_KEY` and are write-only: no answer, log
+// line or error returns them.
 //
 // Nothing changes unless the app checks out. The server asks GitHub for
 // the app the key signs for (`GET /app`) and takes the slug, name and
-// owner from the answer. A key that doesn't belong to `appId`, or a
+// owner from the answer. It signs that request as `appId` when one is
+// sent. Without it, it signs as the client ID ([GitHub accepts either as
+// the token's issuer](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app))
+// and takes the App ID from the answer. A key GitHub does not accept, or a
 // `clientId` that is not the app's, is a 400 naming the field, and so is
 // a missing or malformed field. GitHub can't check the client secret
 // from here: a wrong one shows up at sign-in.
 //
-// With `webhook: true` and a public board address, the server then
+// Without `clientSecret`, the secret already saved for the same app is
+// kept. For another app, or a first save, none is stored and signing in
+// with GitHub is not available until a save sends one.
+//
+// With `webhook: true` (the default when `appId` is left out) and a public board address, the server then
 // sends the webhook URL, its secret and `content_type: json` to
 // `PATCH /app/hook/config`. If that fails the app stays saved and in
 // effect, and the answer reports `webhook: not_set` until a repeat
 // request succeeds.
 //
-// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+// The answer is `GitHubAppChange`, as for `DELETE`. When the App ID differs
 // from the app in use, the linked GitHub sign-in and the installations
 // belonged to the old app and are removed with it, after GitHub is asked
 // to revoke the sign-in's grant with the old app's secret. A refused
 // revocation still makes the change (`revoked: false`). Saving the same
 // `appId` again, with a new secret or key, keeps the sign-in and the
 // installations. The webhook secret already saved for the same app is
-// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+// kept. Another app is refused with 409 while the GitHub sign-in is
 // the only way in.
 //
 // A 500 means the change may already be applied: the app can be saved
@@ -12314,33 +12340,40 @@ func (c *Client) SaveGitHubAppWithBody(ctx context.Context, contentType string, 
 
 // SaveGitHubApp Save a GitHub App entered by hand
 //
-// Saves an app the owner already has on GitHub, with its App ID, client
-// ID, client secret and private key, and makes it the app in effect with
-// no restart. The three secrets are stored encrypted with
-// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
-// returns them.
+// Saves an app the owner already has on GitHub and makes it the app in
+// effect with no restart. `clientId` and `privateKey` are enough;
+// `appId` and `clientSecret` are optional. The secrets are stored
+// encrypted with `ENCRYPTION_KEY` and are write-only: no answer, log
+// line or error returns them.
 //
 // Nothing changes unless the app checks out. The server asks GitHub for
 // the app the key signs for (`GET /app`) and takes the slug, name and
-// owner from the answer. A key that doesn't belong to `appId`, or a
+// owner from the answer. It signs that request as `appId` when one is
+// sent. Without it, it signs as the client ID ([GitHub accepts either as
+// the token's issuer](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app))
+// and takes the App ID from the answer. A key GitHub does not accept, or a
 // `clientId` that is not the app's, is a 400 naming the field, and so is
 // a missing or malformed field. GitHub can't check the client secret
 // from here: a wrong one shows up at sign-in.
 //
-// With `webhook: true` and a public board address, the server then
+// Without `clientSecret`, the secret already saved for the same app is
+// kept. For another app, or a first save, none is stored and signing in
+// with GitHub is not available until a save sends one.
+//
+// With `webhook: true` (the default when `appId` is left out) and a public board address, the server then
 // sends the webhook URL, its secret and `content_type: json` to
 // `PATCH /app/hook/config`. If that fails the app stays saved and in
 // effect, and the answer reports `webhook: not_set` until a repeat
 // request succeeds.
 //
-// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+// The answer is `GitHubAppChange`, as for `DELETE`. When the App ID differs
 // from the app in use, the linked GitHub sign-in and the installations
 // belonged to the old app and are removed with it, after GitHub is asked
 // to revoke the sign-in's grant with the old app's secret. A refused
 // revocation still makes the change (`revoked: false`). Saving the same
 // `appId` again, with a new secret or key, keeps the sign-in and the
 // installations. The webhook secret already saved for the same app is
-// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+// kept. Another app is refused with 409 while the GitHub sign-in is
 // the only way in.
 //
 // A 500 means the change may already be applied: the app can be saved
@@ -19932,33 +19965,40 @@ type ClientWithResponsesInterface interface {
 
 	// SaveGitHubAppWithBodyWithResponse Save a GitHub App entered by hand
 	//
-	// Saves an app the owner already has on GitHub, with its App ID, client
-	// ID, client secret and private key, and makes it the app in effect with
-	// no restart. The three secrets are stored encrypted with
-	// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
-	// returns them.
+	// Saves an app the owner already has on GitHub and makes it the app in
+	// effect with no restart. `clientId` and `privateKey` are enough;
+	// `appId` and `clientSecret` are optional. The secrets are stored
+	// encrypted with `ENCRYPTION_KEY` and are write-only: no answer, log
+	// line or error returns them.
 	//
 	// Nothing changes unless the app checks out. The server asks GitHub for
 	// the app the key signs for (`GET /app`) and takes the slug, name and
-	// owner from the answer. A key that doesn't belong to `appId`, or a
+	// owner from the answer. It signs that request as `appId` when one is
+	// sent. Without it, it signs as the client ID ([GitHub accepts either as
+	// the token's issuer](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app))
+	// and takes the App ID from the answer. A key GitHub does not accept, or a
 	// `clientId` that is not the app's, is a 400 naming the field, and so is
 	// a missing or malformed field. GitHub can't check the client secret
 	// from here: a wrong one shows up at sign-in.
 	//
-	// With `webhook: true` and a public board address, the server then
+	// Without `clientSecret`, the secret already saved for the same app is
+	// kept. For another app, or a first save, none is stored and signing in
+	// with GitHub is not available until a save sends one.
+	//
+	// With `webhook: true` (the default when `appId` is left out) and a public board address, the server then
 	// sends the webhook URL, its secret and `content_type: json` to
 	// `PATCH /app/hook/config`. If that fails the app stays saved and in
 	// effect, and the answer reports `webhook: not_set` until a repeat
 	// request succeeds.
 	//
-	// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+	// The answer is `GitHubAppChange`, as for `DELETE`. When the App ID differs
 	// from the app in use, the linked GitHub sign-in and the installations
 	// belonged to the old app and are removed with it, after GitHub is asked
 	// to revoke the sign-in's grant with the old app's secret. A refused
 	// revocation still makes the change (`revoked: false`). Saving the same
 	// `appId` again, with a new secret or key, keeps the sign-in and the
 	// installations. The webhook secret already saved for the same app is
-	// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+	// kept. Another app is refused with 409 while the GitHub sign-in is
 	// the only way in.
 	//
 	// A 500 means the change may already be applied: the app can be saved
@@ -19977,33 +20017,40 @@ type ClientWithResponsesInterface interface {
 
 	// SaveGitHubAppWithResponse Save a GitHub App entered by hand
 	//
-	// Saves an app the owner already has on GitHub, with its App ID, client
-	// ID, client secret and private key, and makes it the app in effect with
-	// no restart. The three secrets are stored encrypted with
-	// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
-	// returns them.
+	// Saves an app the owner already has on GitHub and makes it the app in
+	// effect with no restart. `clientId` and `privateKey` are enough;
+	// `appId` and `clientSecret` are optional. The secrets are stored
+	// encrypted with `ENCRYPTION_KEY` and are write-only: no answer, log
+	// line or error returns them.
 	//
 	// Nothing changes unless the app checks out. The server asks GitHub for
 	// the app the key signs for (`GET /app`) and takes the slug, name and
-	// owner from the answer. A key that doesn't belong to `appId`, or a
+	// owner from the answer. It signs that request as `appId` when one is
+	// sent. Without it, it signs as the client ID ([GitHub accepts either as
+	// the token's issuer](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app))
+	// and takes the App ID from the answer. A key GitHub does not accept, or a
 	// `clientId` that is not the app's, is a 400 naming the field, and so is
 	// a missing or malformed field. GitHub can't check the client secret
 	// from here: a wrong one shows up at sign-in.
 	//
-	// With `webhook: true` and a public board address, the server then
+	// Without `clientSecret`, the secret already saved for the same app is
+	// kept. For another app, or a first save, none is stored and signing in
+	// with GitHub is not available until a save sends one.
+	//
+	// With `webhook: true` (the default when `appId` is left out) and a public board address, the server then
 	// sends the webhook URL, its secret and `content_type: json` to
 	// `PATCH /app/hook/config`. If that fails the app stays saved and in
 	// effect, and the answer reports `webhook: not_set` until a repeat
 	// request succeeds.
 	//
-	// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+	// The answer is `GitHubAppChange`, as for `DELETE`. When the App ID differs
 	// from the app in use, the linked GitHub sign-in and the installations
 	// belonged to the old app and are removed with it, after GitHub is asked
 	// to revoke the sign-in's grant with the old app's secret. A refused
 	// revocation still makes the change (`revoked: false`). Saving the same
 	// `appId` again, with a new secret or key, keeps the sign-in and the
 	// installations. The webhook secret already saved for the same app is
-	// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+	// kept. Another app is refused with 409 while the GitHub sign-in is
 	// the only way in.
 	//
 	// A 500 means the change may already be applied: the app can be saved
@@ -27856,33 +27903,40 @@ func (c *ClientWithResponses) GetGitHubAppWithResponse(ctx context.Context, reqE
 
 // SaveGitHubAppWithBodyWithResponse Save a GitHub App entered by hand
 //
-// Saves an app the owner already has on GitHub, with its App ID, client
-// ID, client secret and private key, and makes it the app in effect with
-// no restart. The three secrets are stored encrypted with
-// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
-// returns them.
+// Saves an app the owner already has on GitHub and makes it the app in
+// effect with no restart. `clientId` and `privateKey` are enough;
+// `appId` and `clientSecret` are optional. The secrets are stored
+// encrypted with `ENCRYPTION_KEY` and are write-only: no answer, log
+// line or error returns them.
 //
 // Nothing changes unless the app checks out. The server asks GitHub for
 // the app the key signs for (`GET /app`) and takes the slug, name and
-// owner from the answer. A key that doesn't belong to `appId`, or a
+// owner from the answer. It signs that request as `appId` when one is
+// sent. Without it, it signs as the client ID ([GitHub accepts either as
+// the token's issuer](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app))
+// and takes the App ID from the answer. A key GitHub does not accept, or a
 // `clientId` that is not the app's, is a 400 naming the field, and so is
 // a missing or malformed field. GitHub can't check the client secret
 // from here: a wrong one shows up at sign-in.
 //
-// With `webhook: true` and a public board address, the server then
+// Without `clientSecret`, the secret already saved for the same app is
+// kept. For another app, or a first save, none is stored and signing in
+// with GitHub is not available until a save sends one.
+//
+// With `webhook: true` (the default when `appId` is left out) and a public board address, the server then
 // sends the webhook URL, its secret and `content_type: json` to
 // `PATCH /app/hook/config`. If that fails the app stays saved and in
 // effect, and the answer reports `webhook: not_set` until a repeat
 // request succeeds.
 //
-// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+// The answer is `GitHubAppChange`, as for `DELETE`. When the App ID differs
 // from the app in use, the linked GitHub sign-in and the installations
 // belonged to the old app and are removed with it, after GitHub is asked
 // to revoke the sign-in's grant with the old app's secret. A refused
 // revocation still makes the change (`revoked: false`). Saving the same
 // `appId` again, with a new secret or key, keeps the sign-in and the
 // installations. The webhook secret already saved for the same app is
-// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+// kept. Another app is refused with 409 while the GitHub sign-in is
 // the only way in.
 //
 // A 500 means the change may already be applied: the app can be saved
@@ -27907,33 +27961,40 @@ func (c *ClientWithResponses) SaveGitHubAppWithBodyWithResponse(ctx context.Cont
 
 // SaveGitHubAppWithResponse Save a GitHub App entered by hand
 //
-// Saves an app the owner already has on GitHub, with its App ID, client
-// ID, client secret and private key, and makes it the app in effect with
-// no restart. The three secrets are stored encrypted with
-// `ENCRYPTION_KEY` and are write-only: no answer, log line or error
-// returns them.
+// Saves an app the owner already has on GitHub and makes it the app in
+// effect with no restart. `clientId` and `privateKey` are enough;
+// `appId` and `clientSecret` are optional. The secrets are stored
+// encrypted with `ENCRYPTION_KEY` and are write-only: no answer, log
+// line or error returns them.
 //
 // Nothing changes unless the app checks out. The server asks GitHub for
 // the app the key signs for (`GET /app`) and takes the slug, name and
-// owner from the answer. A key that doesn't belong to `appId`, or a
+// owner from the answer. It signs that request as `appId` when one is
+// sent. Without it, it signs as the client ID ([GitHub accepts either as
+// the token's issuer](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app))
+// and takes the App ID from the answer. A key GitHub does not accept, or a
 // `clientId` that is not the app's, is a 400 naming the field, and so is
 // a missing or malformed field. GitHub can't check the client secret
 // from here: a wrong one shows up at sign-in.
 //
-// With `webhook: true` and a public board address, the server then
+// Without `clientSecret`, the secret already saved for the same app is
+// kept. For another app, or a first save, none is stored and signing in
+// with GitHub is not available until a save sends one.
+//
+// With `webhook: true` (the default when `appId` is left out) and a public board address, the server then
 // sends the webhook URL, its secret and `content_type: json` to
 // `PATCH /app/hook/config`. If that fails the app stays saved and in
 // effect, and the answer reports `webhook: not_set` until a repeat
 // request succeeds.
 //
-// The answer is `GitHubAppChange`, as for `DELETE`. When `appId` differs
+// The answer is `GitHubAppChange`, as for `DELETE`. When the App ID differs
 // from the app in use, the linked GitHub sign-in and the installations
 // belonged to the old app and are removed with it, after GitHub is asked
 // to revoke the sign-in's grant with the old app's secret. A refused
 // revocation still makes the change (`revoked: false`). Saving the same
 // `appId` again, with a new secret or key, keeps the sign-in and the
 // installations. The webhook secret already saved for the same app is
-// kept. Another `appId` is refused with 409 while the GitHub sign-in is
+// kept. Another app is refused with 409 while the GitHub sign-in is
 // the only way in.
 //
 // A 500 means the change may already be applied: the app can be saved
