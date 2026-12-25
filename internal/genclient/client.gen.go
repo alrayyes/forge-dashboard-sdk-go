@@ -186,6 +186,7 @@ func (e AutoMergeStatusState) Valid() bool {
 // Defines values for AutoUpdateSource.
 const (
 	AutoUpdateSourceAutoMerge   AutoUpdateSource = "autoMerge"
+	AutoUpdateSourcePage        AutoUpdateSource = "page"
 	AutoUpdateSourcePullRequest AutoUpdateSource = "pullRequest"
 	AutoUpdateSourceRepo        AutoUpdateSource = "repo"
 )
@@ -194,6 +195,8 @@ const (
 func (e AutoUpdateSource) Valid() bool {
 	switch e {
 	case AutoUpdateSourceAutoMerge:
+		return true
+	case AutoUpdateSourcePage:
 		return true
 	case AutoUpdateSourcePullRequest:
 		return true
@@ -1203,6 +1206,24 @@ func (e MilestoneIssuesMilestoneState) Valid() bool {
 	case MilestoneIssuesMilestoneStateClosed:
 		return true
 	case MilestoneIssuesMilestoneStateOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageAutoUpdateRequestPage.
+const (
+	Bots         PageAutoUpdateRequestPage = "bots"
+	PullRequests PageAutoUpdateRequestPage = "pullRequests"
+)
+
+// Valid indicates whether the value is a known member of the PageAutoUpdateRequestPage enum.
+func (e PageAutoUpdateRequestPage) Valid() bool {
+	switch e {
+	case Bots:
+		return true
+	case PullRequests:
 		return true
 	default:
 		return false
@@ -2471,7 +2492,8 @@ type AutoUpdate struct {
 	// Source `repo` when the pull request follows its repo's setting,
 	// `pullRequest` when the user chose for this one, `autoMerge` when
 	// nothing else turned it on but auto-merge is waiting for the branch
-	// to be up to date.
+	// to be up to date, `page` when its page's setting covers it, whatever
+	// the other two say (PUT /api/v1/pull-requests/auto-update/pages).
 	Source AutoUpdateSource `json:"source"`
 
 	// Unavailable Set when the pass skips this pull request however it is switched,
@@ -2483,7 +2505,8 @@ type AutoUpdate struct {
 // AutoUpdateSource `repo` when the pull request follows its repo's setting,
 // `pullRequest` when the user chose for this one, `autoMerge` when
 // nothing else turned it on but auto-merge is waiting for the branch
-// to be up to date.
+// to be up to date, `page` when its page's setting covers it, whatever
+// the other two say (PUT /api/v1/pull-requests/auto-update/pages).
 type AutoUpdateSource string
 
 // AutoUpdateFailure defines model for AutoUpdateFailure.
@@ -3181,7 +3204,7 @@ type CountsByKind struct {
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All ten are always present.
+	// counted nowhere. All ten are always present; `failedRunning` is left out when zero.
 	Dependency NavPullRequestCount `json:"dependency"`
 	Issues     NavIssueCount       `json:"issues"`
 
@@ -3207,7 +3230,7 @@ type CountsByKind struct {
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All ten are always present.
+	// counted nowhere. All ten are always present; `failedRunning` is left out when zero.
 	Regular NavPullRequestCount `json:"regular"`
 
 	// Release The numbers for one group of pull requests. `running`, `queued`,
@@ -3217,7 +3240,7 @@ type CountsByKind struct {
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All ten are always present.
+	// counted nowhere. All ten are always present; `failedRunning` is left out when zero.
 	Release NavPullRequestCount `json:"release"`
 }
 
@@ -3328,8 +3351,12 @@ type Dashboard struct {
 
 	// OpenIssueCount How many of `issues` are real work: all of them except the
 	// `housekeeping` ones. What the Issues badge shows.
-	OpenIssueCount int           `json:"openIssueCount"`
-	PullRequests   []PullRequest `json:"pullRequests"`
+	OpenIssueCount int `json:"openIssueCount"`
+
+	// PageAutoUpdate Which pages keep every pull request up to date
+	// (PUT /api/v1/pull-requests/auto-update/pages).
+	PageAutoUpdate PageAutoUpdate `json:"pageAutoUpdate"`
+	PullRequests   []PullRequest  `json:"pullRequests"`
 
 	// QueuedActions The signed-in user's queued actions, waiting and finished in the
 	// last 24 hours (GET /api/v1/queued-actions), so a client shows them on
@@ -5710,7 +5737,7 @@ type NavCounts struct {
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All ten are always present.
+	// counted nowhere. All ten are always present; `failedRunning` is left out when zero.
 	Bots   NavPullRequestCount `json:"bots"`
 	Issues NavIssueCount       `json:"issues"`
 
@@ -5721,7 +5748,7 @@ type NavCounts struct {
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All ten are always present.
+	// counted nowhere. All ten are always present; `failedRunning` is left out when zero.
 	PullRequests NavPullRequestCount `json:"pullRequests"`
 
 	// Releases The numbers for one group of pull requests. `running`, `queued`,
@@ -5731,7 +5758,7 @@ type NavCounts struct {
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All ten are always present.
+	// counted nowhere. All ten are always present; `failedRunning` is left out when zero.
 	Releases NavPullRequestCount `json:"releases"`
 }
 
@@ -5750,7 +5777,7 @@ type NavIssueCount struct {
 // `behindBase` and `inConflict` are not parts of `total`. They are facts
 // about the same pull requests, so a client can mark the group that holds
 // one. A draft, a hidden pull request and an empty one (behind only) are
-// counted nowhere. All ten are always present.
+// counted nowhere. All ten are always present; `failedRunning` is left out when zero.
 type NavPullRequestCount struct {
 	// AwaitingApproval How many of them failed only because workflow runs wait for
 	// someone to approve them (`awaitingWorkflowApproval`). Nothing
@@ -5773,6 +5800,10 @@ type NavPullRequestCount struct {
 	// as nothing failed; one with a job that really failed beside a
 	// held run still counts.
 	Failed int `json:"failed"`
+
+	// FailedRunning How many of the `failed` ones still have a check running or waiting.
+	// Not a part of `total`. Left out when there are none.
+	FailedRunning *int `json:"failedRunning,omitempty"`
 
 	// InConflict How many of them are in conflict with their base branch, whatever
 	// their CI. Not a part of `total`: it is the sum of the pull requests'
@@ -5798,6 +5829,24 @@ type NavPullRequestCount struct {
 	// Total How many pull requests are in the group.
 	Total int `json:"total"`
 }
+
+// PageAutoUpdate Which pages keep every pull request up to date
+// (PUT /api/v1/pull-requests/auto-update/pages).
+type PageAutoUpdate struct {
+	Bots         bool `json:"bots"`
+	PullRequests bool `json:"pullRequests"`
+}
+
+// PageAutoUpdateRequest defines model for PageAutoUpdateRequest.
+type PageAutoUpdateRequest struct {
+	Enabled bool `json:"enabled"`
+
+	// Page Which page.
+	Page PageAutoUpdateRequestPage `json:"page"`
+}
+
+// PageAutoUpdateRequestPage Which page.
+type PageAutoUpdateRequestPage string
 
 // Person Who wrote a description or a comment.
 type Person struct {
@@ -8474,6 +8523,9 @@ type CancelPullRequestAutoMergeJSONRequestBody = PullRequestActionRequest
 // SetPullRequestAutoUpdateJSONRequestBody defines body for SetPullRequestAutoUpdate for application/json ContentType.
 type SetPullRequestAutoUpdateJSONRequestBody = PullRequestAutoUpdateRequest
 
+// SetPageAutoUpdateJSONRequestBody defines body for SetPageAutoUpdate for application/json ContentType.
+type SetPageAutoUpdateJSONRequestBody = PageAutoUpdateRequest
+
 // PostPullRequestBotRebaseJSONRequestBody defines body for PostPullRequestBotRebase for application/json ContentType.
 type PostPullRequestBotRebaseJSONRequestBody = PullRequestBotRebaseRequest
 
@@ -10129,6 +10181,46 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/pull-requests/auto-update (the `SetPullRequestAutoUpdate` operationId).
 	SetPullRequestAutoUpdate(ctx context.Context, body SetPullRequestAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SetPageAutoUpdateWithBody Keep every pull request on one page up to date
+	//
+	// Turns one page's auto-update setting on or off: `pullRequests` for the
+	// pull requests people opened, `bots` for Dependabot's and Renovate's.
+	// While it is on, the server updates a pull request on that page when it
+	// falls behind its base branch, or asks its bot to rebase it, new ones
+	// too and whatever a client filters on. It overrides repositories whose
+	// auto-update is off and each pull request's own choice, and turning it
+	// off leaves both as they were. Drafts, release-please pull requests,
+	// ignored repositories and Dependabot pull requests without commands are
+	// still left alone. Turning it on starts a pass at once, without waiting
+	// for the next refresh. A covered pull request says `page` in
+	// `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
+	// settings. Both start off. Idempotent.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/pull-requests/auto-update/pages (the `SetPageAutoUpdate` operationId).
+	SetPageAutoUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetPageAutoUpdate Keep every pull request on one page up to date
+	//
+	// Turns one page's auto-update setting on or off: `pullRequests` for the
+	// pull requests people opened, `bots` for Dependabot's and Renovate's.
+	// While it is on, the server updates a pull request on that page when it
+	// falls behind its base branch, or asks its bot to rebase it, new ones
+	// too and whatever a client filters on. It overrides repositories whose
+	// auto-update is off and each pull request's own choice, and turning it
+	// off leaves both as they were. Drafts, release-please pull requests,
+	// ignored repositories and Dependabot pull requests without commands are
+	// still left alone. Turning it on starts a pass at once, without waiting
+	// for the next refresh. A covered pull request says `page` in
+	// `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
+	// settings. Both start off. Idempotent.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/pull-requests/auto-update/pages (the `SetPageAutoUpdate` operationId).
+	SetPageAutoUpdate(ctx context.Context, body SetPageAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostPullRequestBotRebaseWithBody Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
 	//
 	// One action for every dependency bot. The server reads the pull
@@ -11189,7 +11281,7 @@ type ClientInterface interface {
 	// `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
 	// `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
 	// `auto_merge_intents`, `hidden_pull_requests`, `issue_settings`,
-	// `ignored_title_patterns` or `milestones`, and its `code` is `failed`, `timeout` or
+	// `ignored_title_patterns`, `milestones` or `page_auto_update`, and its `code` is `failed`, `timeout` or
 	// `invalid` (a saved pattern that no longer compiles). The error's own
 	// text is left out. Each `subject` and `code` is recorded once every five
 	// minutes at most, and the next one says how many it left out in
@@ -11275,6 +11367,9 @@ type ClientInterface interface {
 	// merge-stack `job`. No error text is kept. A wait or failure that goes on
 	// is recorded once an hour, and one that comes back after clearing up at
 	// once.
+	// An `automation` event with `page_auto_update` as its `subject` is
+	// somebody turning a page's auto-update setting on or off: its `code` is
+	// `enabled` or `disabled`, `actor` who did it and `attrs.page` which page.
 	//
 	// A `request` event is one request the server answered, with the route
 	// pattern as its `subject`, never the path or query. When somebody signed
@@ -13573,6 +13668,66 @@ func (c *Client) SetPullRequestAutoUpdate(ctx context.Context, body SetPullReque
 	return c.Client.Do(req)
 }
 
+// SetPageAutoUpdateWithBody Keep every pull request on one page up to date
+//
+// Turns one page's auto-update setting on or off: `pullRequests` for the
+// pull requests people opened, `bots` for Dependabot's and Renovate's.
+// While it is on, the server updates a pull request on that page when it
+// falls behind its base branch, or asks its bot to rebase it, new ones
+// too and whatever a client filters on. It overrides repositories whose
+// auto-update is off and each pull request's own choice, and turning it
+// off leaves both as they were. Drafts, release-please pull requests,
+// ignored repositories and Dependabot pull requests without commands are
+// still left alone. Turning it on starts a pass at once, without waiting
+// for the next refresh. A covered pull request says `page` in
+// `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
+// settings. Both start off. Idempotent.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/pull-requests/auto-update/pages (the `SetPageAutoUpdate` operationId).
+func (c *Client) SetPageAutoUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetPageAutoUpdateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetPageAutoUpdate Keep every pull request on one page up to date
+//
+// Turns one page's auto-update setting on or off: `pullRequests` for the
+// pull requests people opened, `bots` for Dependabot's and Renovate's.
+// While it is on, the server updates a pull request on that page when it
+// falls behind its base branch, or asks its bot to rebase it, new ones
+// too and whatever a client filters on. It overrides repositories whose
+// auto-update is off and each pull request's own choice, and turning it
+// off leaves both as they were. Drafts, release-please pull requests,
+// ignored repositories and Dependabot pull requests without commands are
+// still left alone. Turning it on starts a pass at once, without waiting
+// for the next refresh. A covered pull request says `page` in
+// `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
+// settings. Both start off. Idempotent.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/pull-requests/auto-update/pages (the `SetPageAutoUpdate` operationId).
+func (c *Client) SetPageAutoUpdate(ctx context.Context, body SetPageAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetPageAutoUpdateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // PostPullRequestBotRebaseWithBody Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
 //
 // One action for every dependency bot. The server reads the pull
@@ -15083,7 +15238,7 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
 // `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
 // `auto_merge_intents`, `hidden_pull_requests`, `issue_settings`,
-// `ignored_title_patterns` or `milestones`, and its `code` is `failed`, `timeout` or
+// `ignored_title_patterns`, `milestones` or `page_auto_update`, and its `code` is `failed`, `timeout` or
 // `invalid` (a saved pattern that no longer compiles). The error's own
 // text is left out. Each `subject` and `code` is recorded once every five
 // minutes at most, and the next one says how many it left out in
@@ -15169,6 +15324,9 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // merge-stack `job`. No error text is kept. A wait or failure that goes on
 // is recorded once an hour, and one that comes back after clearing up at
 // once.
+// An `automation` event with `page_auto_update` as its `subject` is
+// somebody turning a page's auto-update setting on or off: its `code` is
+// `enabled` or `disabled`, `actor` who did it and `attrs.page` which page.
 //
 // A `request` event is one request the server answered, with the route
 // pattern as its `subject`, never the path or query. When somebody signed
@@ -17290,6 +17448,46 @@ func NewSetPullRequestAutoUpdateRequestWithBody(server string, contentType strin
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetPageAutoUpdateRequest calls the generic SetPageAutoUpdate builder with application/json body
+func NewSetPageAutoUpdateRequest(server string, body SetPageAutoUpdateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetPageAutoUpdateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetPageAutoUpdateRequestWithBody constructs an http.Request for the SetPageAutoUpdate method, with any body, and a specified content type
+func NewSetPageAutoUpdateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/pull-requests/auto-update/pages")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -20827,6 +21025,46 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/pull-requests/auto-update (the `SetPullRequestAutoUpdate` operationId).
 	SetPullRequestAutoUpdateWithResponse(ctx context.Context, body SetPullRequestAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*SetPullRequestAutoUpdateResponse, error)
 
+	// SetPageAutoUpdateWithBodyWithResponse Keep every pull request on one page up to date
+	//
+	// Turns one page's auto-update setting on or off: `pullRequests` for the
+	// pull requests people opened, `bots` for Dependabot's and Renovate's.
+	// While it is on, the server updates a pull request on that page when it
+	// falls behind its base branch, or asks its bot to rebase it, new ones
+	// too and whatever a client filters on. It overrides repositories whose
+	// auto-update is off and each pull request's own choice, and turning it
+	// off leaves both as they were. Drafts, release-please pull requests,
+	// ignored repositories and Dependabot pull requests without commands are
+	// still left alone. Turning it on starts a pass at once, without waiting
+	// for the next refresh. A covered pull request says `page` in
+	// `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
+	// settings. Both start off. Idempotent.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/pull-requests/auto-update/pages (the `SetPageAutoUpdate` operationId).
+	SetPageAutoUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetPageAutoUpdateResponse, error)
+
+	// SetPageAutoUpdateWithResponse Keep every pull request on one page up to date
+	//
+	// Turns one page's auto-update setting on or off: `pullRequests` for the
+	// pull requests people opened, `bots` for Dependabot's and Renovate's.
+	// While it is on, the server updates a pull request on that page when it
+	// falls behind its base branch, or asks its bot to rebase it, new ones
+	// too and whatever a client filters on. It overrides repositories whose
+	// auto-update is off and each pull request's own choice, and turning it
+	// off leaves both as they were. Drafts, release-please pull requests,
+	// ignored repositories and Dependabot pull requests without commands are
+	// still left alone. Turning it on starts a pass at once, without waiting
+	// for the next refresh. A covered pull request says `page` in
+	// `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
+	// settings. Both start off. Idempotent.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/pull-requests/auto-update/pages (the `SetPageAutoUpdate` operationId).
+	SetPageAutoUpdateWithResponse(ctx context.Context, body SetPageAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*SetPageAutoUpdateResponse, error)
+
 	// PostPullRequestBotRebaseWithBodyWithResponse Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
 	//
 	// One action for every dependency bot. The server reads the pull
@@ -21905,7 +22143,7 @@ type ClientWithResponsesInterface interface {
 	// `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
 	// `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
 	// `auto_merge_intents`, `hidden_pull_requests`, `issue_settings`,
-	// `ignored_title_patterns` or `milestones`, and its `code` is `failed`, `timeout` or
+	// `ignored_title_patterns`, `milestones` or `page_auto_update`, and its `code` is `failed`, `timeout` or
 	// `invalid` (a saved pattern that no longer compiles). The error's own
 	// text is left out. Each `subject` and `code` is recorded once every five
 	// minutes at most, and the next one says how many it left out in
@@ -21991,6 +22229,9 @@ type ClientWithResponsesInterface interface {
 	// merge-stack `job`. No error text is kept. A wait or failure that goes on
 	// is recorded once an hour, and one that comes back after clearing up at
 	// once.
+	// An `automation` event with `page_auto_update` as its `subject` is
+	// somebody turning a page's auto-update setting on or off: its `code` is
+	// `enabled` or `disabled`, `actor` who did it and `attrs.page` which page.
 	//
 	// A `request` event is one request the server answered, with the route
 	// pattern as its `subject`, never the path or query. When somebody signed
@@ -24533,6 +24774,61 @@ func (r SetPullRequestAutoUpdateResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetPullRequestAutoUpdateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetPageAutoUpdateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetPageAutoUpdateResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetPageAutoUpdateResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SetPageAutoUpdateResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r SetPageAutoUpdateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetPageAutoUpdateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetPageAutoUpdateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetPageAutoUpdateResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -28843,6 +29139,58 @@ func (c *ClientWithResponses) SetPullRequestAutoUpdateWithResponse(ctx context.C
 	return ParseSetPullRequestAutoUpdateResponse(rsp)
 }
 
+// SetPageAutoUpdateWithBodyWithResponse Keep every pull request on one page up to date
+//
+// Turns one page's auto-update setting on or off: `pullRequests` for the
+// pull requests people opened, `bots` for Dependabot's and Renovate's.
+// While it is on, the server updates a pull request on that page when it
+// falls behind its base branch, or asks its bot to rebase it, new ones
+// too and whatever a client filters on. It overrides repositories whose
+// auto-update is off and each pull request's own choice, and turning it
+// off leaves both as they were. Drafts, release-please pull requests,
+// ignored repositories and Dependabot pull requests without commands are
+// still left alone. Turning it on starts a pass at once, without waiting
+// for the next refresh. A covered pull request says `page` in
+// `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
+// settings. Both start off. Idempotent.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/pull-requests/auto-update/pages (the `SetPageAutoUpdate` operationId).
+func (c *ClientWithResponses) SetPageAutoUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetPageAutoUpdateResponse, error) {
+	rsp, err := c.SetPageAutoUpdateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetPageAutoUpdateResponse(rsp)
+}
+
+// SetPageAutoUpdateWithResponse Keep every pull request on one page up to date
+//
+// Turns one page's auto-update setting on or off: `pullRequests` for the
+// pull requests people opened, `bots` for Dependabot's and Renovate's.
+// While it is on, the server updates a pull request on that page when it
+// falls behind its base branch, or asks its bot to rebase it, new ones
+// too and whatever a client filters on. It overrides repositories whose
+// auto-update is off and each pull request's own choice, and turning it
+// off leaves both as they were. Drafts, release-please pull requests,
+// ignored repositories and Dependabot pull requests without commands are
+// still left alone. Turning it on starts a pass at once, without waiting
+// for the next refresh. A covered pull request says `page` in
+// `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
+// settings. Both start off. Idempotent.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/pull-requests/auto-update/pages (the `SetPageAutoUpdate` operationId).
+func (c *ClientWithResponses) SetPageAutoUpdateWithResponse(ctx context.Context, body SetPageAutoUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*SetPageAutoUpdateResponse, error) {
+	rsp, err := c.SetPageAutoUpdate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetPageAutoUpdateResponse(rsp)
+}
+
 // PostPullRequestBotRebaseWithBodyWithResponse Ask the dependency bot that opened a pull request to rebase it or recreate it, on the signed-in user's behalf
 //
 // One action for every dependency bot. The server reads the pull
@@ -30191,7 +30539,7 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // `webhook_deliveries`, `ignored_repos`, `auto_update_branch_repos`,
 // `rebase_bots_repos`, `pull_request_auto_update`, `queued_actions`,
 // `auto_merge_intents`, `hidden_pull_requests`, `issue_settings`,
-// `ignored_title_patterns` or `milestones`, and its `code` is `failed`, `timeout` or
+// `ignored_title_patterns`, `milestones` or `page_auto_update`, and its `code` is `failed`, `timeout` or
 // `invalid` (a saved pattern that no longer compiles). The error's own
 // text is left out. Each `subject` and `code` is recorded once every five
 // minutes at most, and the next one says how many it left out in
@@ -30277,6 +30625,9 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // merge-stack `job`. No error text is kept. A wait or failure that goes on
 // is recorded once an hour, and one that comes back after clearing up at
 // once.
+// An `automation` event with `page_auto_update` as its `subject` is
+// somebody turning a page's auto-update setting on or off: its `code` is
+// `enabled` or `disabled`, `actor` who did it and `attrs.page` which page.
 //
 // A `request` event is one request the server answered, with the route
 // pattern as its `subject`, never the path or query. When somebody signed
@@ -32501,6 +32852,49 @@ func ParseSetPullRequestAutoUpdateResponse(rsp *http.Response) (*SetPullRequestA
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetPageAutoUpdateResponse parses an HTTP response from a SetPageAutoUpdateWithResponse call
+func ParseSetPageAutoUpdateResponse(rsp *http.Response) (*SetPageAutoUpdateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetPageAutoUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest Error
