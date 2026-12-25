@@ -3504,6 +3504,8 @@ type Error struct {
 	// board needs, or its permissions could not be read. `error` names
 	// the account and, where known, each permission with what it needs
 	// and has.
+	// `setup_held` means another browser is setting the board up, and
+	// `setup_code_required` that a reset board wants its setup code.
 	Code  *string `json:"code,omitempty"`
 	Error string  `json:"error"`
 
@@ -3511,6 +3513,9 @@ type Error struct {
 	// body (a settings save, for instance), named as it appears there,
 	// so a client can mark that input without parsing `error`.
 	Field *string `json:"field,omitempty"`
+
+	// HeldUntil With `setup_held`, when known, the time the other browser's hold ends.
+	HeldUntil *time.Time `json:"heldUntil,omitempty"`
 }
 
 // FacetCounts defines model for FacetCounts.
@@ -6985,6 +6990,8 @@ type RateLimitedError struct {
 	// board needs, or its permissions could not be read. `error` names
 	// the account and, where known, each permission with what it needs
 	// and has.
+	// `setup_held` means another browser is setting the board up, and
+	// `setup_code_required` that a reset board wants its setup code.
 	Code  *string `json:"code,omitempty"`
 	Error string  `json:"error"`
 
@@ -6992,6 +6999,9 @@ type RateLimitedError struct {
 	// body (a settings save, for instance), named as it appears there,
 	// so a client can mark that input without parsing `error`.
 	Field *string `json:"field,omitempty"`
+
+	// HeldUntil With `setup_held`, when known, the time the other browser's hold ends.
+	HeldUntil *time.Time `json:"heldUntil,omitempty"`
 
 	// ResetsAt When the exhausted budget comes back. Absent when the forge didn't say, and when it limited the request with budget still left (GitHub's secondary limit), since no reset time is known then. On Forgejo it comes from the `Retry-After` header.
 	ResetsAt *time.Time `json:"resetsAt,omitempty"`
@@ -7736,6 +7746,10 @@ type SetupForgejo struct {
 	// RedirectUri What the owner enters as the Redirect URI of the app they create on their Forgejo.
 	RedirectUri string `json:"redirectUri"`
 
+	// Registered True for the browser holding the setup of a board that already
+	// has a Forgejo OAuth app saved, as after a reset. Absent otherwise.
+	Registered *bool `json:"registered,omitempty"`
+
 	// RepositoryCount Repositories the board sees on Forgejo as of its last refresh.
 	RepositoryCount int `json:"repositoryCount"`
 
@@ -7817,6 +7831,10 @@ type SetupInstallation struct {
 type SetupResponse struct {
 	Forgejo SetupForgejo `json:"forgejo"`
 	Github  SetupGitHub  `json:"github"`
+
+	// Holding True on a board with no owner, for the browser that holds its
+	// setup. Absent otherwise.
+	Holding *bool `json:"holding,omitempty"`
 
 	// Refreshed Whether the board has finished a refresh since the process started.
 	// False while a forge's first read is still running, since its
@@ -11614,6 +11632,10 @@ type ClientInterface interface {
 	// so zero before that means "not known yet", not "none". It is also
 	// false while a forge's first read is still running.
 	//
+	// The browser holding setup (`POST /api/v1/auth/setup-hold`) gets this
+	// without a session. It holds only what the Forgejo step needs: nothing
+	// is read from a forge, and nothing names a linked account.
+	//
 	// Corresponds with GET /api/v1/setup (the `GetSetup` operationId).
 	GetSetup(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -11623,7 +11645,9 @@ type ClientInterface interface {
 	// sign-in, with a short timeout. The same address rules as
 	// `POST /api/v1/connections/forgejo` apply. Stores nothing. Private and
 	// loopback addresses are allowed on purpose: a Forgejo on a home or office
-	// network is the normal case, so the address is not filtered.
+	// network is the normal case, so the address is not filtered. During
+	// setup without a session (`POST /api/v1/auth/setup-hold`), the instance
+	// has to be reachable from the public internet instead.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11636,7 +11660,9 @@ type ClientInterface interface {
 	// sign-in, with a short timeout. The same address rules as
 	// `POST /api/v1/connections/forgejo` apply. Stores nothing. Private and
 	// loopback addresses are allowed on purpose: a Forgejo on a home or office
-	// network is the normal case, so the address is not filtered.
+	// network is the normal case, so the address is not filtered. During
+	// setup without a session (`POST /api/v1/auth/setup-hold`), the instance
+	// has to be reachable from the public internet instead.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15652,6 +15678,10 @@ func (c *Client) GetSettingsSummary(ctx context.Context, reqEditors ...RequestEd
 // so zero before that means "not known yet", not "none". It is also
 // false while a forge's first read is still running.
 //
+// The browser holding setup (`POST /api/v1/auth/setup-hold`) gets this
+// without a session. It holds only what the Forgejo step needs: nothing
+// is read from a forge, and nothing names a linked account.
+//
 // Corresponds with GET /api/v1/setup (the `GetSetup` operationId).
 func (c *Client) GetSetup(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSetupRequest(c.Server)
@@ -15671,7 +15701,9 @@ func (c *Client) GetSetup(ctx context.Context, reqEditors ...RequestEditorFn) (*
 // sign-in, with a short timeout. The same address rules as
 // `POST /api/v1/connections/forgejo` apply. Stores nothing. Private and
 // loopback addresses are allowed on purpose: a Forgejo on a home or office
-// network is the normal case, so the address is not filtered.
+// network is the normal case, so the address is not filtered. During
+// setup without a session (`POST /api/v1/auth/setup-hold`), the instance
+// has to be reachable from the public internet instead.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15694,7 +15726,9 @@ func (c *Client) VerifyForgejoInstanceWithBody(ctx context.Context, contentType 
 // sign-in, with a short timeout. The same address rules as
 // `POST /api/v1/connections/forgejo` apply. Stores nothing. Private and
 // loopback addresses are allowed on purpose: a Forgejo on a home or office
-// network is the normal case, so the address is not filtered.
+// network is the normal case, so the address is not filtered. During
+// setup without a session (`POST /api/v1/auth/setup-hold`), the instance
+// has to be reachable from the public internet instead.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -22484,6 +22518,10 @@ type ClientWithResponsesInterface interface {
 	// so zero before that means "not known yet", not "none". It is also
 	// false while a forge's first read is still running.
 	//
+	// The browser holding setup (`POST /api/v1/auth/setup-hold`) gets this
+	// without a session. It holds only what the Forgejo step needs: nothing
+	// is read from a forge, and nothing names a linked account.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/setup (the `GetSetup` operationId).
@@ -22495,7 +22533,9 @@ type ClientWithResponsesInterface interface {
 	// sign-in, with a short timeout. The same address rules as
 	// `POST /api/v1/connections/forgejo` apply. Stores nothing. Private and
 	// loopback addresses are allowed on purpose: a Forgejo on a home or office
-	// network is the normal case, so the address is not filtered.
+	// network is the normal case, so the address is not filtered. During
+	// setup without a session (`POST /api/v1/auth/setup-hold`), the instance
+	// has to be reachable from the public internet instead.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22508,7 +22548,9 @@ type ClientWithResponsesInterface interface {
 	// sign-in, with a short timeout. The same address rules as
 	// `POST /api/v1/connections/forgejo` apply. Stores nothing. Private and
 	// loopback addresses are allowed on purpose: a Forgejo on a home or office
-	// network is the normal case, so the address is not filtered.
+	// network is the normal case, so the address is not filtered. During
+	// setup without a session (`POST /api/v1/auth/setup-hold`), the instance
+	// has to be reachable from the public internet instead.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -30929,6 +30971,10 @@ func (c *ClientWithResponses) GetSettingsSummaryWithResponse(ctx context.Context
 // so zero before that means "not known yet", not "none". It is also
 // false while a forge's first read is still running.
 //
+// The browser holding setup (`POST /api/v1/auth/setup-hold`) gets this
+// without a session. It holds only what the Forgejo step needs: nothing
+// is read from a forge, and nothing names a linked account.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/setup (the `GetSetup` operationId).
@@ -30946,7 +30992,9 @@ func (c *ClientWithResponses) GetSetupWithResponse(ctx context.Context, reqEdito
 // sign-in, with a short timeout. The same address rules as
 // `POST /api/v1/connections/forgejo` apply. Stores nothing. Private and
 // loopback addresses are allowed on purpose: a Forgejo on a home or office
-// network is the normal case, so the address is not filtered.
+// network is the normal case, so the address is not filtered. During
+// setup without a session (`POST /api/v1/auth/setup-hold`), the instance
+// has to be reachable from the public internet instead.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -30965,7 +31013,9 @@ func (c *ClientWithResponses) VerifyForgejoInstanceWithBodyWithResponse(ctx cont
 // sign-in, with a short timeout. The same address rules as
 // `POST /api/v1/connections/forgejo` apply. Stores nothing. Private and
 // loopback addresses are allowed on purpose: a Forgejo on a home or office
-// network is the normal case, so the address is not filtered.
+// network is the normal case, so the address is not filtered. During
+// setup without a session (`POST /api/v1/auth/setup-hold`), the instance
+// has to be reachable from the public internet instead.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
