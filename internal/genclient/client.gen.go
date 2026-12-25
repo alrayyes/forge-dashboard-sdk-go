@@ -11267,6 +11267,7 @@ type ClientInterface interface {
 	// An `auth` event is one step of signing in or setting the server up, with
 	// the step as its `subject`: `register`, `sign_in`, `sign_out`,
 	// `forge_sign_in_begin`, `forge_sign_in`, `sign_in_guard`, `passkey_add`,
+	// `setup_code`,
 	// `passkey_remove`, `token_create`, `token_revoke`, `connect`,
 	// `installations`, `app_save`, `app_remove` or `app_manifest`. Its `code`
 	// is `done`, `refused`, `rate_limited`, `error`, `requested`,
@@ -15157,6 +15158,7 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // An `auth` event is one step of signing in or setting the server up, with
 // the step as its `subject`: `register`, `sign_in`, `sign_out`,
 // `forge_sign_in_begin`, `forge_sign_in`, `sign_in_guard`, `passkey_add`,
+// `setup_code`,
 // `passkey_remove`, `token_create`, `token_revoke`, `connect`,
 // `installations`, `app_save`, `app_remove` or `app_manifest`. Its `code`
 // is `done`, `refused`, `rate_limited`, `error`, `requested`,
@@ -21975,6 +21977,7 @@ type ClientWithResponsesInterface interface {
 	// An `auth` event is one step of signing in or setting the server up, with
 	// the step as its `subject`: `register`, `sign_in`, `sign_out`,
 	// `forge_sign_in_begin`, `forge_sign_in`, `sign_in_guard`, `passkey_add`,
+	// `setup_code`,
 	// `passkey_remove`, `token_create`, `token_revoke`, `connect`,
 	// `installations`, `app_save`, `app_remove` or `app_manifest`. Its `code`
 	// is `done`, `refused`, `rate_limited`, `error`, `requested`,
@@ -30257,6 +30260,7 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // An `auth` event is one step of signing in or setting the server up, with
 // the step as its `subject`: `register`, `sign_in`, `sign_out`,
 // `forge_sign_in_begin`, `forge_sign_in`, `sign_in_guard`, `passkey_add`,
+// `setup_code`,
 // `passkey_remove`, `token_create`, `token_revoke`, `connect`,
 // `installations`, `app_save`, `app_remove` or `app_manifest`. Its `code`
 // is `done`, `refused`, `rate_limited`, `error`, `requested`,
