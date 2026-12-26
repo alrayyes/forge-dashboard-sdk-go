@@ -7192,6 +7192,9 @@ type ReleaseCounts struct {
 
 // ReleaseDetails What the release dialog shows for a published release or pre-release.
 type ReleaseDetails struct {
+	// Author Who published it. Null when the forge names nobody, for example a deleted account.
+	Author *Person `json:"author"`
+
 	// Name The release's title. Empty when the forge has none, and then the tag is the title.
 	Name string `json:"name"`
 
