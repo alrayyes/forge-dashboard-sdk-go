@@ -11451,7 +11451,7 @@ type ClientInterface interface {
 	//
 	// A `forge_call` event with `list_checks` as its `subject` and `slow` as
 	// its `code` is a read of a pull request's or a default branch's job list
-	// that took the forge more than two seconds, at `warn` (`info` for one
+	// that took the forge ten seconds or more, at `warn` (`info` for one
 	// that succeeded just after a start). `durationMs` is
 	// how long the read took. `attrs` names the `forge`, the `repo`, the
 	// `kind` (`pull_request` or `main_branch`), the `number` for a pull
@@ -15521,7 +15521,7 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 //
 // A `forge_call` event with `list_checks` as its `subject` and `slow` as
 // its `code` is a read of a pull request's or a default branch's job list
-// that took the forge more than two seconds, at `warn` (`info` for one
+// that took the forge ten seconds or more, at `warn` (`info` for one
 // that succeeded just after a start). `durationMs` is
 // how long the read took. `attrs` names the `forge`, the `repo`, the
 // `kind` (`pull_request` or `main_branch`), the `number` for a pull
@@ -22559,7 +22559,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// A `forge_call` event with `list_checks` as its `subject` and `slow` as
 	// its `code` is a read of a pull request's or a default branch's job list
-	// that took the forge more than two seconds, at `warn` (`info` for one
+	// that took the forge ten seconds or more, at `warn` (`info` for one
 	// that succeeded just after a start). `durationMs` is
 	// how long the read took. `attrs` names the `forge`, the `repo`, the
 	// `kind` (`pull_request` or `main_branch`), the `number` for a pull
@@ -31143,7 +31143,7 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 //
 // A `forge_call` event with `list_checks` as its `subject` and `slow` as
 // its `code` is a read of a pull request's or a default branch's job list
-// that took the forge more than two seconds, at `warn` (`info` for one
+// that took the forge ten seconds or more, at `warn` (`info` for one
 // that succeeded just after a start). `durationMs` is
 // how long the read took. `attrs` names the `forge`, the `repo`, the
 // `kind` (`pull_request` or `main_branch`), the `number` for a pull
