@@ -4456,6 +4456,14 @@ type IssueDetails struct {
 	// without sub-issues (Forgejo). `subIssueProgress` counts all of
 	// them, so a client says when the list is shorter.
 	SubIssues *[]IssueLink `json:"subIssues,omitempty"`
+
+	// TimeSpentSeconds The time logged on a Forgejo issue, added up, in seconds. Forgejo
+	// gives a token that can't write issues only its own entries, so the
+	// total is then its own time. Left out for a GitHub issue, which has no
+	// time tracking, for a pull request, on a repository with time tracking
+	// off, where no time is logged, where the entries go past 10 pages or
+	// couldn't be read, and on a `partial` answer.
+	TimeSpentSeconds *int64 `json:"timeSpentSeconds,omitempty"`
 }
 
 // IssueDetailsKind What the number turned out to be. A forge shares one number space
@@ -9906,6 +9914,12 @@ type ClientInterface interface {
 	// timeline that fails leaves the references read before the failure, or
 	// none, without failing the read.
 	//
+	// `timeSpentSeconds` is Forgejo's tracked time. The same timeline shows
+	// whether any was logged, so an issue with none costs no further request.
+	// One with some, or with a timeline longer than the pages read, costs one
+	// request per page of tracked times, at most 10. A repository with time
+	// tracking off answers that request with a 404, and the field is left out.
+	//
 	// Every text is Markdown exactly as the forge stores it (`format` is
 	// always `markdown`). The server neither converts nor sanitises it, so a
 	// client must render it with raw HTML disabled. Each text is cut at
@@ -13244,6 +13258,12 @@ func (c *Client) CommentOnIssue(ctx context.Context, body CommentOnIssueJSONRequ
 // pages), so the newest references of a longer thread are left out. A
 // timeline that fails leaves the references read before the failure, or
 // none, without failing the read.
+//
+// `timeSpentSeconds` is Forgejo's tracked time. The same timeline shows
+// whether any was logged, so an issue with none costs no further request.
+// One with some, or with a timeline longer than the pages read, costs one
+// request per page of tracked times, at most 10. A repository with time
+// tracking off answers that request with a 404, and the field is left out.
 //
 // Every text is Markdown exactly as the forge stores it (`format` is
 // always `markdown`). The server neither converts nor sanitises it, so a
@@ -20888,6 +20908,12 @@ type ClientWithResponsesInterface interface {
 	// pages), so the newest references of a longer thread are left out. A
 	// timeline that fails leaves the references read before the failure, or
 	// none, without failing the read.
+	//
+	// `timeSpentSeconds` is Forgejo's tracked time. The same timeline shows
+	// whether any was logged, so an issue with none costs no further request.
+	// One with some, or with a timeline longer than the pages read, costs one
+	// request per page of tracked times, at most 10. A repository with time
+	// tracking off answers that request with a 404, and the field is left out.
 	//
 	// Every text is Markdown exactly as the forge stores it (`format` is
 	// always `markdown`). The server neither converts nor sanitises it, so a
@@ -28954,6 +28980,12 @@ func (c *ClientWithResponses) CommentOnIssueWithResponse(ctx context.Context, bo
 // pages), so the newest references of a longer thread are left out. A
 // timeline that fails leaves the references read before the failure, or
 // none, without failing the read.
+//
+// `timeSpentSeconds` is Forgejo's tracked time. The same timeline shows
+// whether any was logged, so an issue with none costs no further request.
+// One with some, or with a timeline longer than the pages read, costs one
+// request per page of tracked times, at most 10. A repository with time
+// tracking off answers that request with a 404, and the field is left out.
 //
 // Every text is Markdown exactly as the forge stores it (`format` is
 // always `markdown`). The server neither converts nor sanitises it, so a
