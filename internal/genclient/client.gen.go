@@ -5014,6 +5014,16 @@ type MainBranch struct {
 	// Absent for a repository with no check.
 	Runs *[]MainBranchRun `json:"runs,omitempty"`
 
+	// ScheduledFailures Each scheduled workflow of the repository whose newest finished
+	// scheduled run failed, ordered by workflow. A later successful
+	// scheduled run of the same workflow removes its entry; a cancelled
+	// or skipped one changes nothing. The server learns them from
+	// workflow run webhooks and, on Forgejo, also from the runs list it
+	// already reads for the row, so they cost no forge request of their
+	// own. A GitHub repository with no webhook reports none. Absent when
+	// there are none.
+	ScheduledFailures *[]ScheduledFailure `json:"scheduledFailures,omitempty"`
+
 	// StaleSince Set when this row is the last known one because its forge, its
 	// installation or its repository couldn't be read, or the rate limit
 	// is spent: the time it was last fetched. Null otherwise. The forge's
@@ -7480,6 +7490,21 @@ type ReviewState struct {
 // approved. "none" means no review activity and nothing
 // required or requested.
 type ReviewStateDecision string
+
+// ScheduledFailure A scheduled workflow whose newest finished run failed.
+type ScheduledFailure struct {
+	// Commit The commit the run was on.
+	Commit string `json:"commit"`
+
+	// FinishedAt When the run finished, or null when the forge didn't say.
+	FinishedAt *time.Time `json:"finishedAt"`
+
+	// Url The failed run's page on the forge.
+	Url string `json:"url"`
+
+	// Workflow The workflow's file name, such as "nightly.yml".
+	Workflow string `json:"workflow"`
+}
 
 // ServerEvent One thing the server did. A field with nothing to say is left out.
 type ServerEvent struct {
