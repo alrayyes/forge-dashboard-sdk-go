@@ -1788,6 +1788,51 @@ func (e ListMilestonesParamsState) Valid() bool {
 	}
 }
 
+// Defines values for ListMilestonesParamsDue.
+const (
+	ListMilestonesParamsDueNone    ListMilestonesParamsDue = "none"
+	ListMilestonesParamsDueOverdue ListMilestonesParamsDue = "overdue"
+	ListMilestonesParamsDueSoon    ListMilestonesParamsDue = "soon"
+)
+
+// Valid indicates whether the value is a known member of the ListMilestonesParamsDue enum.
+func (e ListMilestonesParamsDue) Valid() bool {
+	switch e {
+	case ListMilestonesParamsDueNone:
+		return true
+	case ListMilestonesParamsDueOverdue:
+		return true
+	case ListMilestonesParamsDueSoon:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListMilestonesParamsSort.
+const (
+	ListMilestonesParamsSortDue      ListMilestonesParamsSort = "due"
+	ListMilestonesParamsSortProgress ListMilestonesParamsSort = "progress"
+	ListMilestonesParamsSortRepo     ListMilestonesParamsSort = "repo"
+	ListMilestonesParamsSortUpdated  ListMilestonesParamsSort = "updated"
+)
+
+// Valid indicates whether the value is a known member of the ListMilestonesParamsSort enum.
+func (e ListMilestonesParamsSort) Valid() bool {
+	switch e {
+	case ListMilestonesParamsSortDue:
+		return true
+	case ListMilestonesParamsSortProgress:
+		return true
+	case ListMilestonesParamsSortRepo:
+		return true
+	case ListMilestonesParamsSortUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetMilestoneIssuesParamsState.
 const (
 	GetMilestoneIssuesParamsStateAll    GetMilestoneIssuesParamsState = "all"
@@ -5476,6 +5521,33 @@ type Milestone struct {
 // MilestoneState defines model for Milestone.State.
 type MilestoneState string
 
+// MilestoneCounts How many milestones each filter choice would leave under all the other
+// filters. Only with a page.
+type MilestoneCounts struct {
+	Due struct {
+		Any     int `json:"any"`
+		None    int `json:"none"`
+		Overdue int `json:"overdue"`
+		Soon    int `json:"soon"`
+	} `json:"due"`
+
+	// Forge `all`, and one figure for each forge that has a milestone with no
+	// filter at all, which stays at 0 when the filters leave it none.
+	Forge MilestoneCounts_Forge `json:"forge"`
+	State struct {
+		All    int `json:"all"`
+		Closed int `json:"closed"`
+		Open   int `json:"open"`
+	} `json:"state"`
+}
+
+// MilestoneCounts_Forge `all`, and one figure for each forge that has a milestone with no
+// filter at all, which stays at 0 when the filters leave it none.
+type MilestoneCounts_Forge struct {
+	All                  int            `json:"all"`
+	AdditionalProperties map[string]int `json:"-"`
+}
+
 // MilestoneForge defines model for MilestoneForge.
 type MilestoneForge struct {
 	Forge Forge `json:"forge"`
@@ -5709,6 +5781,13 @@ type MilestoneIssuesMilestoneState string
 
 // MilestoneList defines model for MilestoneList.
 type MilestoneList struct {
+	// All Milestones with no filter at all. Only with a page.
+	All *int `json:"all,omitempty"`
+
+	// Counts How many milestones each filter choice would leave under all the other
+	// filters. Only with a page.
+	Counts *MilestoneCounts `json:"counts,omitempty"`
+
 	// Filling True while a repository's first read has neither finished nor
 	// failed, so a short list is not mistaken for a repository with no
 	// milestones.
@@ -5717,6 +5796,15 @@ type MilestoneList struct {
 	// Forges Each forge that has a repository on the list or being read.
 	Forges     []MilestoneForge  `json:"forges"`
 	Milestones []ListedMilestone `json:"milestones"`
+
+	// Page The page given. Only with a page.
+	Page *int `json:"page,omitempty"`
+
+	// PerPage Only with a page.
+	PerPage *int `json:"perPage,omitempty"`
+
+	// Total Milestones matching every filter. Only with a page.
+	Total *int `json:"total,omitempty"`
 }
 
 // NavCounts `countsByKind` under older names, kept while an open page still reads
@@ -8264,10 +8352,42 @@ type ListMilestonesParams struct {
 
 	// State Only milestones in this state. Both when absent.
 	State *ListMilestonesParamsState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Due `overdue`, `soon` (the next 14 days) or `none` (no due date).
+	// `overdue` and `soon` need `today`.
+	Due *ListMilestonesParamsDue `form:"due,omitempty" json:"due,omitempty"`
+
+	// Today The reader's calendar date.
+	Today *openapi_types.Date `form:"today,omitempty" json:"today,omitempty"`
+
+	// Q Text to find, ignoring case and surrounding space, in the title,
+	// repository or description.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Sort `due` lists the soonest due date first and no date last, `progress`
+	// the largest share of closed issues first, `updated` the last
+	// changed first and `repo` by repository name. A tie goes by
+	// repository name, then number. A page is sorted by `due` when this
+	// is absent. Without a page, an absent `sort` orders by forge,
+	// repository, then number.
+	Sort *ListMilestonesParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Page The page, from 1. A page past the last gives the last, and `page`
+	// in the reply says which it is.
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+
+	// PerPage Milestones per page, 25 when only `page` is given.
+	PerPage *int `form:"perPage,omitempty" json:"perPage,omitempty"`
 }
 
 // ListMilestonesParamsState defines parameters for ListMilestones.
 type ListMilestonesParamsState string
+
+// ListMilestonesParamsDue defines parameters for ListMilestones.
+type ListMilestonesParamsDue string
+
+// ListMilestonesParamsSort defines parameters for ListMilestones.
+type ListMilestonesParamsSort string
 
 // GetMilestoneIssuesParams defines parameters for GetMilestoneIssues.
 type GetMilestoneIssuesParams struct {
@@ -8615,6 +8735,72 @@ type SetInstallationShowOnBoardJSONRequestBody = InstallationShowRequest
 
 // VerifyForgejoInstanceJSONRequestBody defines body for VerifyForgejoInstance for application/json ContentType.
 type VerifyForgejoInstanceJSONRequestBody = VerifyForgejoInstanceRequest
+
+// Getter for additional properties for MilestoneCounts_Forge. Returns the specified
+// element and whether it was found
+func (a MilestoneCounts_Forge) Get(fieldName string) (value int, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for MilestoneCounts_Forge
+func (a *MilestoneCounts_Forge) Set(fieldName string, value int) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]int)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for MilestoneCounts_Forge to handle AdditionalProperties
+func (a *MilestoneCounts_Forge) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["all"]; found {
+		err = json.Unmarshal(raw, &a.All)
+		if err != nil {
+			return fmt.Errorf("error reading 'all': %w", err)
+		}
+		delete(object, "all")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]int)
+		for fieldName, fieldBuf := range object {
+			var fieldVal int
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for MilestoneCounts_Forge to handle AdditionalProperties
+func (a MilestoneCounts_Forge) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["all"], err = json.Marshal(a.All)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'all': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
 
 // AsActionError returns the union data inside the StartMergeStackJob409JSONResponseBody as a ActionError
 func (t StartMergeStackJob409JSONResponseBody) AsActionError() (ActionError, error) {
@@ -10007,8 +10193,8 @@ type ClientInterface interface {
 
 	// ListMilestones List the milestones of every repository, open and closed
 	//
-	// Every milestone of the connected repositories, open and closed, with the
-	// facts to show it: title, description, state, due date, how many issues
+	// The milestones of the connected repositories, open and closed, with the
+	// facts to show them: title, description, state, due date, how many issues
 	// are open and closed, and when it last changed. A repository ignored for
 	// pull requests, or no longer tracked, is left out. A milestone with no
 	// open issues is listed with its closed count. The server states facts
@@ -10030,6 +10216,18 @@ type ClientInterface interface {
 	//
 	// `openCount` and `closedCount` count issues only, pull requests not
 	// included, as the milestone's issues list does.
+	//
+	// Without `page` or `perPage` the reply holds every matching milestone.
+	// With either, it holds one page, along with `total`, `all`, `page`,
+	// `perPage` and `counts`, and needs `today`. Each figure in `counts` is
+	// over the milestones the other filters leave, so it says how many
+	// choosing that option would list. `repository` and `q` apply to every
+	// figure.
+	//
+	// A milestone is overdue when it is open and due before `today`, and in
+	// the next 14 days when it is open and due from `today` to 14 days after
+	// it. The server takes `today` from the caller, so it follows the
+	// reader's time zone.
 	//
 	// Corresponds with GET /api/v1/milestones (the `ListMilestones` operationId).
 	ListMilestones(ctx context.Context, params *ListMilestonesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13510,8 +13708,8 @@ func (c *Client) GetMergeStackJob(ctx context.Context, id string, reqEditors ...
 
 // ListMilestones List the milestones of every repository, open and closed
 //
-// Every milestone of the connected repositories, open and closed, with the
-// facts to show it: title, description, state, due date, how many issues
+// The milestones of the connected repositories, open and closed, with the
+// facts to show them: title, description, state, due date, how many issues
 // are open and closed, and when it last changed. A repository ignored for
 // pull requests, or no longer tracked, is left out. A milestone with no
 // open issues is listed with its closed count. The server states facts
@@ -13533,6 +13731,18 @@ func (c *Client) GetMergeStackJob(ctx context.Context, id string, reqEditors ...
 //
 // `openCount` and `closedCount` count issues only, pull requests not
 // included, as the milestone's issues list does.
+//
+// Without `page` or `perPage` the reply holds every matching milestone.
+// With either, it holds one page, along with `total`, `all`, `page`,
+// `perPage` and `counts`, and needs `today`. Each figure in `counts` is
+// over the milestones the other filters leave, so it says how many
+// choosing that option would list. `repository` and `q` apply to every
+// figure.
+//
+// A milestone is overdue when it is open and due before `today`, and in
+// the next 14 days when it is open and due from `today` to 14 days after
+// it. The server takes `today` from the caller, so it follows the
+// reader's time zone.
 //
 // Corresponds with GET /api/v1/milestones (the `ListMilestones` operationId).
 func (c *Client) ListMilestones(ctx context.Context, params *ListMilestonesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17459,6 +17669,78 @@ func NewListMilestonesRequest(server string, params *ListMilestonesParams) (*htt
 
 		}
 
+		if params.Due != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "due", *params.Due, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Today != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "today", *params.Today, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PerPage != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "perPage", *params.PerPage, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -21114,8 +21396,8 @@ type ClientWithResponsesInterface interface {
 
 	// ListMilestonesWithResponse List the milestones of every repository, open and closed
 	//
-	// Every milestone of the connected repositories, open and closed, with the
-	// facts to show it: title, description, state, due date, how many issues
+	// The milestones of the connected repositories, open and closed, with the
+	// facts to show them: title, description, state, due date, how many issues
 	// are open and closed, and when it last changed. A repository ignored for
 	// pull requests, or no longer tracked, is left out. A milestone with no
 	// open issues is listed with its closed count. The server states facts
@@ -21137,6 +21419,18 @@ type ClientWithResponsesInterface interface {
 	//
 	// `openCount` and `closedCount` count issues only, pull requests not
 	// included, as the milestone's issues list does.
+	//
+	// Without `page` or `perPage` the reply holds every matching milestone.
+	// With either, it holds one page, along with `total`, `all`, `page`,
+	// `perPage` and `counts`, and needs `today`. Each figure in `counts` is
+	// over the milestones the other filters leave, so it says how many
+	// choosing that option would list. `repository` and `q` apply to every
+	// figure.
+	//
+	// A milestone is overdue when it is open and due before `today`, and in
+	// the next 14 days when it is open and due from `today` to 14 days after
+	// it. The server takes `today` from the caller, so it follows the
+	// reader's time zone.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -29366,8 +29660,8 @@ func (c *ClientWithResponses) GetMergeStackJobWithResponse(ctx context.Context, 
 
 // ListMilestonesWithResponse List the milestones of every repository, open and closed
 //
-// Every milestone of the connected repositories, open and closed, with the
-// facts to show it: title, description, state, due date, how many issues
+// The milestones of the connected repositories, open and closed, with the
+// facts to show them: title, description, state, due date, how many issues
 // are open and closed, and when it last changed. A repository ignored for
 // pull requests, or no longer tracked, is left out. A milestone with no
 // open issues is listed with its closed count. The server states facts
@@ -29389,6 +29683,18 @@ func (c *ClientWithResponses) GetMergeStackJobWithResponse(ctx context.Context, 
 //
 // `openCount` and `closedCount` count issues only, pull requests not
 // included, as the milestone's issues list does.
+//
+// Without `page` or `perPage` the reply holds every matching milestone.
+// With either, it holds one page, along with `total`, `all`, `page`,
+// `perPage` and `counts`, and needs `today`. Each figure in `counts` is
+// over the milestones the other filters leave, so it says how many
+// choosing that option would list. `repository` and `q` apply to every
+// figure.
+//
+// A milestone is overdue when it is open and due before `today`, and in
+// the next 14 days when it is open and due from `today` to 14 days after
+// it. The server takes `today` from the caller, so it follows the
+// reader's time zone.
 //
 // Returns a wrapper object for the known response body format(s).
 //
