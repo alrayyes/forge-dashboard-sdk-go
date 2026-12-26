@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/alrayyes/forge-dashboard-sdk-go/v21/internal/specinline"
+	"github.com/alrayyes/forge-dashboard-sdk-go/v22/internal/specinline"
 )
 
 func main() {
