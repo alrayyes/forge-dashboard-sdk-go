@@ -7538,7 +7538,7 @@ type SessionUser struct {
 	// Kind How the session began. A `forge` session started with a connected
 	// forge account and can't disconnect a forge or add a passkey while one
 	// is registered, or remove the last passkey. A request with a personal API token and no cookie
-	// reports `passkey`, since a token can do both.
+	// reports `passkey`.
 	Kind SessionUserKind `json:"kind"`
 
 	// SignedInWith The name of the forge a `forge` session started with, to show as it
@@ -7550,56 +7550,8 @@ type SessionUser struct {
 // SessionUserKind How the session began. A `forge` session started with a connected
 // forge account and can't disconnect a forge or add a passkey while one
 // is registered, or remove the last passkey. A request with a personal API token and no cookie
-// reports `passkey`, since a token can do both.
+// reports `passkey`.
 type SessionUserKind string
-
-// SettingsRequest Changes the signed-in user's saved GitHub/Forgejo configuration. A
-// property left out keeps what is saved, and an empty value clears it.
-// The forges are connected with OAuth and the GitHub App, not through
-// this request.
-// Theme isn't settable here at all — see PUT /api/v1/settings/theme.
-type SettingsRequest struct {
-	// BotAuthors SettingsResponse.botAuthors. It replaces the same list as
-	// renovateAuthors, with the same trimming. Of two different lists,
-	// compared once trimmed, the one that differs from what is saved
-	// wins. A 400 naming `botAuthors`, with nothing saved, only when both
-	// differ from what is saved and from each other.
-	BotAuthors *[]string `json:"botAuthors,omitempty"`
-
-	// BotRebaseLabel SettingsResponse.botRebaseLabel. It saves the same value as
-	// renovateRebaseLabel, so a client can send back the whole object it
-	// read with either one changed: of two different values, the one that
-	// differs from what is saved wins. A 400 naming `botRebaseLabel`,
-	// with nothing saved, only when both differ from what is saved and
-	// from each other.
-	BotRebaseLabel *string `json:"botRebaseLabel,omitempty"`
-
-	// ForgejoUrl Must be a plain `http://` or `https://` base URL with a host,
-	// optionally with a path prefix. One that carries a username,
-	// password, query string or fragment, or has another scheme, is a
-	// 400 naming `forgejoUrl`, and nothing is saved. The error never
-	// repeats the URL.
-	ForgejoUrl *string `json:"forgejoUrl,omitempty"`
-
-	// HideDependencyDashboard Replaces the saved choice; omitting the property keeps it. See
-	// SettingsResponse.hideDependencyDashboard.
-	HideDependencyDashboard *bool `json:"hideDependencyDashboard,omitempty"`
-
-	// IgnoredTitles Replaces the saved list; an empty one clears it, and omitting the
-	// property keeps it. Entries are trimmed; blanks and repeats (ignoring case) are dropped. Each
-	// must compile as a Go RE2 regular expression: one that does not
-	// is a 400 naming `ignoredTitles` and the entry, with the reason in
-	// plain words ("ignoredTitles entry 2, "(": missing closing )"),
-	// and nothing is saved. More than 20 entries, or an entry over 200
-	// characters, is a 400 too. See SettingsResponse.ignoredTitles.
-	IgnoredTitles *[]string `json:"ignoredTitles,omitempty"`
-
-	// RenovateAuthors Replaces the saved list; an empty one clears it, and omitting the
-	// property keeps it. Entries are trimmed; blanks and repeats
-	// (ignoring case) are dropped.
-	RenovateAuthors     *[]string `json:"renovateAuthors,omitempty"`
-	RenovateRebaseLabel *string   `json:"renovateRebaseLabel,omitempty"`
-}
 
 // SettingsResponse The signed-in user's own GitHub/Forgejo configuration. Never
 // includes a forge token's value. The webhook token and secret stay on the
@@ -8729,9 +8681,6 @@ type EnableRebaseBotsJSONRequestBody = WebhookEnsureRequest
 
 // UnignoreRepoJSONRequestBody defines body for UnignoreRepo for application/json ContentType.
 type UnignoreRepoJSONRequestBody = WebhookEnsureRequest
-
-// PutSettingsJSONRequestBody defines body for PutSettings for application/json ContentType.
-type PutSettingsJSONRequestBody = SettingsRequest
 
 // SetInstallationShowOnBoardJSONRequestBody defines body for SetInstallationShowOnBoard for application/json ContentType.
 type SetInstallationShowOnBoardJSONRequestBody = InstallationShowRequest
@@ -11786,82 +11735,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/settings (the `GetSettings` operationId).
 	GetSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// PutSettingsWithBody Save the signed-in user's forge configuration
-	//
-	// Changes only the fields the request sends. An omitted field, or one
-	// sent as `null`, keeps what is saved; an empty string, an empty list
-	// or `false` clears it. No save takes a token. The dashboard reads a
-	// forge through the account linked with OAuth
-	// (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-	// save changes those. A GitHub App connection posts Dependabot
-	// commands as the linked GitHub account.
-	//
-	// When the save changes `forgejoUrl`, the
-	// dashboard rebuilds its forge connections and starts refreshing from
-	// them. Any other save keeps the running
-	// connections, and open dashboard streams are told the new choices.
-	// Two saves rebuild without such a change. One comes after any rebuild
-	// that failed, whatever asked for it. The other sends the token or
-	// `forgejoUrl` while a GitHub App installation is in use, so a permission accepted on GitHub is
-	// read at once.
-	//
-	// The response holds what is saved afterwards, as a following
-	// `GET /api/v1/settings` reports it.
-	//
-	// Saving a `forgejoUrl` that names another instance than the one the
-	// Forgejo choices were made on deletes those choices: the repositories
-	// ignored or set to auto-update, the armed auto-merges, the queued
-	// actions, and the hidden pull requests and webhook deliveries kept per
-	// repository. They are keyed by `owner/repo`, so they would otherwise
-	// act on a same-named repository of the new instance. The delete and
-	// the save are one transaction: a save that fails changes neither. The
-	// same address in another spelling (case, a default port, a trailing
-	// slash) keeps them, and so does a token refresh. GitHub's choices are
-	// never touched.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with PUT /api/v1/settings (the `PutSettings` operationId).
-	PutSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// PutSettings Save the signed-in user's forge configuration
-	//
-	// Changes only the fields the request sends. An omitted field, or one
-	// sent as `null`, keeps what is saved; an empty string, an empty list
-	// or `false` clears it. No save takes a token. The dashboard reads a
-	// forge through the account linked with OAuth
-	// (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-	// save changes those. A GitHub App connection posts Dependabot
-	// commands as the linked GitHub account.
-	//
-	// When the save changes `forgejoUrl`, the
-	// dashboard rebuilds its forge connections and starts refreshing from
-	// them. Any other save keeps the running
-	// connections, and open dashboard streams are told the new choices.
-	// Two saves rebuild without such a change. One comes after any rebuild
-	// that failed, whatever asked for it. The other sends the token or
-	// `forgejoUrl` while a GitHub App installation is in use, so a permission accepted on GitHub is
-	// read at once.
-	//
-	// The response holds what is saved afterwards, as a following
-	// `GET /api/v1/settings` reports it.
-	//
-	// Saving a `forgejoUrl` that names another instance than the one the
-	// Forgejo choices were made on deletes those choices: the repositories
-	// ignored or set to auto-update, the armed auto-merges, the queued
-	// actions, and the hidden pull requests and webhook deliveries kept per
-	// repository. They are keyed by `owner/repo`, so they would otherwise
-	// act on a same-named repository of the new instance. The delete and
-	// the save are one transaction: a save that fails changes neither. The
-	// same address in another spelling (case, a default port, a trailing
-	// slash) keeps them, and so does a token refresh. GitHub's choices are
-	// never touched.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with PUT /api/v1/settings (the `PutSettings` operationId).
-	PutSettings(ctx context.Context, body PutSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetInstallationShowOnBoardWithBody Show a saved GitHub App installation on the board, or hide it
 	//
@@ -15902,102 +15775,6 @@ func (c *Client) GetSettings(ctx context.Context, reqEditors ...RequestEditorFn)
 	return c.Client.Do(req)
 }
 
-// PutSettingsWithBody Save the signed-in user's forge configuration
-//
-// Changes only the fields the request sends. An omitted field, or one
-// sent as `null`, keeps what is saved; an empty string, an empty list
-// or `false` clears it. No save takes a token. The dashboard reads a
-// forge through the account linked with OAuth
-// (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-// save changes those. A GitHub App connection posts Dependabot
-// commands as the linked GitHub account.
-//
-// When the save changes `forgejoUrl`, the
-// dashboard rebuilds its forge connections and starts refreshing from
-// them. Any other save keeps the running
-// connections, and open dashboard streams are told the new choices.
-// Two saves rebuild without such a change. One comes after any rebuild
-// that failed, whatever asked for it. The other sends the token or
-// `forgejoUrl` while a GitHub App installation is in use, so a permission accepted on GitHub is
-// read at once.
-//
-// The response holds what is saved afterwards, as a following
-// `GET /api/v1/settings` reports it.
-//
-// Saving a `forgejoUrl` that names another instance than the one the
-// Forgejo choices were made on deletes those choices: the repositories
-// ignored or set to auto-update, the armed auto-merges, the queued
-// actions, and the hidden pull requests and webhook deliveries kept per
-// repository. They are keyed by `owner/repo`, so they would otherwise
-// act on a same-named repository of the new instance. The delete and
-// the save are one transaction: a save that fails changes neither. The
-// same address in another spelling (case, a default port, a trailing
-// slash) keeps them, and so does a token refresh. GitHub's choices are
-// never touched.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with PUT /api/v1/settings (the `PutSettings` operationId).
-func (c *Client) PutSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPutSettingsRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// PutSettings Save the signed-in user's forge configuration
-//
-// Changes only the fields the request sends. An omitted field, or one
-// sent as `null`, keeps what is saved; an empty string, an empty list
-// or `false` clears it. No save takes a token. The dashboard reads a
-// forge through the account linked with OAuth
-// (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-// save changes those. A GitHub App connection posts Dependabot
-// commands as the linked GitHub account.
-//
-// When the save changes `forgejoUrl`, the
-// dashboard rebuilds its forge connections and starts refreshing from
-// them. Any other save keeps the running
-// connections, and open dashboard streams are told the new choices.
-// Two saves rebuild without such a change. One comes after any rebuild
-// that failed, whatever asked for it. The other sends the token or
-// `forgejoUrl` while a GitHub App installation is in use, so a permission accepted on GitHub is
-// read at once.
-//
-// The response holds what is saved afterwards, as a following
-// `GET /api/v1/settings` reports it.
-//
-// Saving a `forgejoUrl` that names another instance than the one the
-// Forgejo choices were made on deletes those choices: the repositories
-// ignored or set to auto-update, the armed auto-merges, the queued
-// actions, and the hidden pull requests and webhook deliveries kept per
-// repository. They are keyed by `owner/repo`, so they would otherwise
-// act on a same-named repository of the new instance. The delete and
-// the save are one transaction: a save that fails changes neither. The
-// same address in another spelling (case, a default port, a trailing
-// slash) keeps them, and so does a token refresh. GitHub's choices are
-// never touched.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with PUT /api/v1/settings (the `PutSettings` operationId).
-func (c *Client) PutSettings(ctx context.Context, body PutSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPutSettingsRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // SetInstallationShowOnBoardWithBody Show a saved GitHub App installation on the board, or hide it
 //
 // The "Show on board" tick on a saved installation. It applies at once:
@@ -19754,46 +19531,6 @@ func NewGetSettingsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
-// NewPutSettingsRequest calls the generic PutSettings builder with application/json body
-func NewPutSettingsRequest(server string, body PutSettingsJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewPutSettingsRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewPutSettingsRequestWithBody constructs an http.Request for the PutSettings method, with any body, and a specified content type
-func NewPutSettingsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/settings")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
 // NewSetInstallationShowOnBoardRequest calls the generic SetInstallationShowOnBoard builder with application/json body
 func NewSetInstallationShowOnBoardRequest(server string, id int64, body SetInstallationShowOnBoardJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -23017,82 +22754,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/settings (the `GetSettings` operationId).
 	GetSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSettingsResponse, error)
-
-	// PutSettingsWithBodyWithResponse Save the signed-in user's forge configuration
-	//
-	// Changes only the fields the request sends. An omitted field, or one
-	// sent as `null`, keeps what is saved; an empty string, an empty list
-	// or `false` clears it. No save takes a token. The dashboard reads a
-	// forge through the account linked with OAuth
-	// (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-	// save changes those. A GitHub App connection posts Dependabot
-	// commands as the linked GitHub account.
-	//
-	// When the save changes `forgejoUrl`, the
-	// dashboard rebuilds its forge connections and starts refreshing from
-	// them. Any other save keeps the running
-	// connections, and open dashboard streams are told the new choices.
-	// Two saves rebuild without such a change. One comes after any rebuild
-	// that failed, whatever asked for it. The other sends the token or
-	// `forgejoUrl` while a GitHub App installation is in use, so a permission accepted on GitHub is
-	// read at once.
-	//
-	// The response holds what is saved afterwards, as a following
-	// `GET /api/v1/settings` reports it.
-	//
-	// Saving a `forgejoUrl` that names another instance than the one the
-	// Forgejo choices were made on deletes those choices: the repositories
-	// ignored or set to auto-update, the armed auto-merges, the queued
-	// actions, and the hidden pull requests and webhook deliveries kept per
-	// repository. They are keyed by `owner/repo`, so they would otherwise
-	// act on a same-named repository of the new instance. The delete and
-	// the save are one transaction: a save that fails changes neither. The
-	// same address in another spelling (case, a default port, a trailing
-	// slash) keeps them, and so does a token refresh. GitHub's choices are
-	// never touched.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /api/v1/settings (the `PutSettings` operationId).
-	PutSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutSettingsResponse, error)
-
-	// PutSettingsWithResponse Save the signed-in user's forge configuration
-	//
-	// Changes only the fields the request sends. An omitted field, or one
-	// sent as `null`, keeps what is saved; an empty string, an empty list
-	// or `false` clears it. No save takes a token. The dashboard reads a
-	// forge through the account linked with OAuth
-	// (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-	// save changes those. A GitHub App connection posts Dependabot
-	// commands as the linked GitHub account.
-	//
-	// When the save changes `forgejoUrl`, the
-	// dashboard rebuilds its forge connections and starts refreshing from
-	// them. Any other save keeps the running
-	// connections, and open dashboard streams are told the new choices.
-	// Two saves rebuild without such a change. One comes after any rebuild
-	// that failed, whatever asked for it. The other sends the token or
-	// `forgejoUrl` while a GitHub App installation is in use, so a permission accepted on GitHub is
-	// read at once.
-	//
-	// The response holds what is saved afterwards, as a following
-	// `GET /api/v1/settings` reports it.
-	//
-	// Saving a `forgejoUrl` that names another instance than the one the
-	// Forgejo choices were made on deletes those choices: the repositories
-	// ignored or set to auto-update, the armed auto-merges, the queued
-	// actions, and the hidden pull requests and webhook deliveries kept per
-	// repository. They are keyed by `owner/repo`, so they would otherwise
-	// act on a same-named repository of the new instance. The delete and
-	// the save are one transaction: a save that fails changes neither. The
-	// same address in another spelling (case, a default port, a trailing
-	// slash) keeps them, and so does a token refresh. GitHub's choices are
-	// never touched.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /api/v1/settings (the `PutSettings` operationId).
-	PutSettingsWithResponse(ctx context.Context, body PutSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutSettingsResponse, error)
 
 	// SetInstallationShowOnBoardWithBodyWithResponse Show a saved GitHub App installation on the board, or hide it
 	//
@@ -27634,68 +27295,6 @@ func (r GetSettingsResponse) ContentType() string {
 	return ""
 }
 
-type PutSettingsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *SettingsResponse
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *Error
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *Error
-	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r PutSettingsResponse) GetJSON200() *SettingsResponse {
-	return r.JSON200
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r PutSettingsResponse) GetJSON400() *Error {
-	return r.JSON400
-}
-
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r PutSettingsResponse) GetJSON401() *Error {
-	return r.JSON401
-}
-
-// GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r PutSettingsResponse) GetJSON500() *Error {
-	return r.JSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r PutSettingsResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r PutSettingsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r PutSettingsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r PutSettingsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type SetInstallationShowOnBoardResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31642,94 +31241,6 @@ func (c *ClientWithResponses) GetSettingsWithResponse(ctx context.Context, reqEd
 	return ParseGetSettingsResponse(rsp)
 }
 
-// PutSettingsWithBodyWithResponse Save the signed-in user's forge configuration
-//
-// Changes only the fields the request sends. An omitted field, or one
-// sent as `null`, keeps what is saved; an empty string, an empty list
-// or `false` clears it. No save takes a token. The dashboard reads a
-// forge through the account linked with OAuth
-// (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-// save changes those. A GitHub App connection posts Dependabot
-// commands as the linked GitHub account.
-//
-// When the save changes `forgejoUrl`, the
-// dashboard rebuilds its forge connections and starts refreshing from
-// them. Any other save keeps the running
-// connections, and open dashboard streams are told the new choices.
-// Two saves rebuild without such a change. One comes after any rebuild
-// that failed, whatever asked for it. The other sends the token or
-// `forgejoUrl` while a GitHub App installation is in use, so a permission accepted on GitHub is
-// read at once.
-//
-// The response holds what is saved afterwards, as a following
-// `GET /api/v1/settings` reports it.
-//
-// Saving a `forgejoUrl` that names another instance than the one the
-// Forgejo choices were made on deletes those choices: the repositories
-// ignored or set to auto-update, the armed auto-merges, the queued
-// actions, and the hidden pull requests and webhook deliveries kept per
-// repository. They are keyed by `owner/repo`, so they would otherwise
-// act on a same-named repository of the new instance. The delete and
-// the save are one transaction: a save that fails changes neither. The
-// same address in another spelling (case, a default port, a trailing
-// slash) keeps them, and so does a token refresh. GitHub's choices are
-// never touched.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /api/v1/settings (the `PutSettings` operationId).
-func (c *ClientWithResponses) PutSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutSettingsResponse, error) {
-	rsp, err := c.PutSettingsWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParsePutSettingsResponse(rsp)
-}
-
-// PutSettingsWithResponse Save the signed-in user's forge configuration
-//
-// Changes only the fields the request sends. An omitted field, or one
-// sent as `null`, keeps what is saved; an empty string, an empty list
-// or `false` clears it. No save takes a token. The dashboard reads a
-// forge through the account linked with OAuth
-// (`/api/v1/connections/{forge}`) or a GitHub App installation, and no
-// save changes those. A GitHub App connection posts Dependabot
-// commands as the linked GitHub account.
-//
-// When the save changes `forgejoUrl`, the
-// dashboard rebuilds its forge connections and starts refreshing from
-// them. Any other save keeps the running
-// connections, and open dashboard streams are told the new choices.
-// Two saves rebuild without such a change. One comes after any rebuild
-// that failed, whatever asked for it. The other sends the token or
-// `forgejoUrl` while a GitHub App installation is in use, so a permission accepted on GitHub is
-// read at once.
-//
-// The response holds what is saved afterwards, as a following
-// `GET /api/v1/settings` reports it.
-//
-// Saving a `forgejoUrl` that names another instance than the one the
-// Forgejo choices were made on deletes those choices: the repositories
-// ignored or set to auto-update, the armed auto-merges, the queued
-// actions, and the hidden pull requests and webhook deliveries kept per
-// repository. They are keyed by `owner/repo`, so they would otherwise
-// act on a same-named repository of the new instance. The delete and
-// the save are one transaction: a save that fails changes neither. The
-// same address in another spelling (case, a default port, a trailing
-// slash) keeps them, and so does a token refresh. GitHub's choices are
-// never touched.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /api/v1/settings (the `PutSettings` operationId).
-func (c *ClientWithResponses) PutSettingsWithResponse(ctx context.Context, body PutSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutSettingsResponse, error) {
-	rsp, err := c.PutSettings(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParsePutSettingsResponse(rsp)
-}
-
 // SetInstallationShowOnBoardWithBodyWithResponse Show a saved GitHub App installation on the board, or hide it
 //
 // The "Show on board" tick on a saved installation. It applies at once:
@@ -35517,53 +35028,6 @@ func ParseGetSettingsResponse(rsp *http.Response) (*GetSettingsResponse, error) 
 			return nil, err
 		}
 		response.JSON401 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParsePutSettingsResponse parses an HTTP response from a PutSettingsWithResponse call
-func ParsePutSettingsResponse(rsp *http.Response) (*PutSettingsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &PutSettingsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest SettingsResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON500 = &dest
 
 	}
 
