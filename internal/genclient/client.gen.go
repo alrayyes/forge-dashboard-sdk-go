@@ -7507,6 +7507,19 @@ type ScheduledFailure struct {
 	// FinishedAt When the run finished, or null when the forge didn't say.
 	FinishedAt *time.Time `json:"finishedAt"`
 
+	// Hidden True while this item is hidden. Absent otherwise.
+	Hidden *bool `json:"hidden,omitempty"`
+
+	// HiddenUntil When the hide ends by itself. Absent when it has no end.
+	HiddenUntil *time.Time `json:"hiddenUntil,omitempty"`
+
+	// HideId Names this workflow's streak of failures to POST
+	// /api/v1/needs-you/hide and /unhide, as kind `scheduledFailure`. It
+	// holds over later failed runs, and over cancelled and skipped ones. A
+	// failure after a run that passed has another one. Send it back as it
+	// is, and don't read anything into it.
+	HideId string `json:"hideId"`
+
 	// Url The failed run's page on the forge.
 	Url string `json:"url"`
 
