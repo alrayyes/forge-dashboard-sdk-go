@@ -9394,7 +9394,11 @@ type ClientInterface interface {
 	// than the board asks for, with the level it has (`none` or `read`).
 	// Optional ones (`workflows`, `vulnerability_alerts`,
 	// `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
-	// `optional: true`, and a client doesn't warn about them. An empty list
+	// `optional: true`, and a client doesn't warn about them. `deployments`
+	// has two levels: `read` is listed while the app has none of it, and
+	// `write`, which only approving a waiting deployment needs (it also lets
+	// the app create deployments), only once `read` is granted. Tell them apart
+	// by `required`. An empty list
 	// means nothing is missing. It is `null` when permissions could not be
 	// checked because GitHub could not be asked.
 	// `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
@@ -12657,7 +12661,11 @@ func (c *Client) RemoveGitHubApp(ctx context.Context, reqEditors ...RequestEdito
 // than the board asks for, with the level it has (`none` or `read`).
 // Optional ones (`workflows`, `vulnerability_alerts`,
 // `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
-// `optional: true`, and a client doesn't warn about them. An empty list
+// `optional: true`, and a client doesn't warn about them. `deployments`
+// has two levels: `read` is listed while the app has none of it, and
+// `write`, which only approving a waiting deployment needs (it also lets
+// the app create deployments), only once `read` is granted. Tell them apart
+// by `required`. An empty list
 // means nothing is missing. It is `null` when permissions could not be
 // checked because GitHub could not be asked.
 // `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
@@ -20673,7 +20681,11 @@ type ClientWithResponsesInterface interface {
 	// than the board asks for, with the level it has (`none` or `read`).
 	// Optional ones (`workflows`, `vulnerability_alerts`,
 	// `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
-	// `optional: true`, and a client doesn't warn about them. An empty list
+	// `optional: true`, and a client doesn't warn about them. `deployments`
+	// has two levels: `read` is listed while the app has none of it, and
+	// `write`, which only approving a waiting deployment needs (it also lets
+	// the app create deployments), only once `read` is granted. Tell them apart
+	// by `required`. An empty list
 	// means nothing is missing. It is `null` when permissions could not be
 	// checked because GitHub could not be asked.
 	// `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
@@ -28902,7 +28914,11 @@ func (c *ClientWithResponses) RemoveGitHubAppWithResponse(ctx context.Context, r
 // than the board asks for, with the level it has (`none` or `read`).
 // Optional ones (`workflows`, `vulnerability_alerts`,
 // `secret_scanning_alerts`, `repository_advisories`, `security_events`, `deployments`) are listed with
-// `optional: true`, and a client doesn't warn about them. An empty list
+// `optional: true`, and a client doesn't warn about them. `deployments`
+// has two levels: `read` is listed while the app has none of it, and
+// `write`, which only approving a waiting deployment needs (it also lets
+// the app create deployments), only once `read` is granted. Tell them apart
+// by `required`. An empty list
 // means nothing is missing. It is `null` when permissions could not be
 // checked because GitHub could not be asked.
 // `webhook` says whether the board was asked to set the app's webhook, and whether that worked (see `GitHubApp.webhook`).
