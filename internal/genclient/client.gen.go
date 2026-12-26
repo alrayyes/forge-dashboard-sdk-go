@@ -2009,6 +2009,10 @@ type ActionError struct {
 	// failed, and the run isn't one it may rerun as a whole. Asking again
 	// gives the same answer; rerun it on the forge.
 	//
+	// `forge_refused` means no other code fits and `message` is the
+	// forge's own sentence, so it can be shown as what the forge said.
+	// With `unknown` the sentence is this server's.
+	//
 	// `unsupported` belongs to the dependency-bot actions: the bot has
 	// no such action (Renovate has no recreate) or doesn't run on that
 	// forge (Dependabot on Forgejo). Nothing was sent to the forge.
@@ -2036,7 +2040,8 @@ type ActionError struct {
 	// auto-merge: already clean, use Merge).
 	Code string `json:"code"`
 
-	// Error The same string every Error carries. With `code: unknown` it
+	// Error The same string every Error carries. With `code: unknown` or
+	// `forge_refused` it
 	// is the same plain words as `message`, since the raw text
 	// (internal prefixes, API paths, URLs) goes to the server log.
 	// With any other code it is the forge's own text, for logs.
@@ -2049,12 +2054,13 @@ type ActionError struct {
 	MergedBy *string `json:"mergedBy,omitempty"`
 
 	// Message A short reason in plain words, safe to show a person, always.
-	// With `code: unknown` it is the forge's own sentence when that
-	// reads as one, "The forge didn't answer. Try again in a moment."
-	// when the forge was unreachable (including a 502, 503 or 504),
-	// and "The forge refused this action and gave no reason."
-	// otherwise. It never holds an internal prefix, an API path, a
-	// URL or JSON.
+	// With `code: forge_refused` it is the forge's own sentence. With
+	// `code: unknown` it is one of this server's sentences, for example
+	// that the forge didn't answer (including a 502, 503 or 504), that the
+	// sign-in expired, that a repository, run or job wasn't found, that
+	// there is nothing to rerun, that the branch changed while updating,
+	// or that the forge refused and gave no reason. It never holds an
+	// internal prefix, an API path, a URL or JSON.
 	Message string `json:"message"`
 
 	// RequestId Only with `forge_error`, and only when the forge sent one (GitHub's `X-GitHub-Request-Id`). What the forge's support asks for.
@@ -7499,6 +7505,50 @@ type ReviewState struct {
 // required or requested.
 type ReviewStateDecision string
 
+// RunWorkflowRequest defines model for RunWorkflowRequest.
+type RunWorkflowRequest struct {
+	Forge Forge `json:"forge"`
+
+	// FullName The repository, as "owner/repo".
+	FullName string `json:"fullName"`
+
+	// Inputs The inputs by name, each as text. A boolean is "true" or "false".
+	Inputs *map[string]string `json:"inputs,omitempty"`
+
+	// Ref The branch or tag to run it on.
+	Ref string `json:"ref"`
+
+	// Workflow A workflow's `file` from GET /api/v1/workflows.
+	Workflow string `json:"workflow"`
+}
+
+// RunnableWorkflow defines model for RunnableWorkflow.
+type RunnableWorkflow struct {
+	// File The workflow's file name, which is what runs it.
+	File string `json:"file"`
+
+	// Inputs What the workflow asks for, in the order the file declares it.
+	Inputs []WorkflowInput `json:"inputs"`
+
+	// Name The workflow's own name, or its file name when it has none.
+	Name string `json:"name"`
+
+	// Url The workflow's page on its forge.
+	Url string `json:"url"`
+}
+
+// RunnableWorkflows defines model for RunnableWorkflows.
+type RunnableWorkflows struct {
+	// CanRun `false` when the connection is known to lack the permission to start
+	// a run. `true` otherwise, and the forge still has the final say.
+	CanRun bool `json:"canRun"`
+
+	// Reason Which permission is missing, when `canRun` is `false`. Left out
+	// otherwise.
+	Reason    *string            `json:"reason,omitempty"`
+	Workflows []RunnableWorkflow `json:"workflows"`
+}
+
 // ScheduledFailure A scheduled workflow whose newest finished run failed.
 type ScheduledFailure struct {
 	// Commit The commit the run was on.
@@ -8146,6 +8196,22 @@ type WebhookFactStats struct {
 	Since time.Time `json:"since"`
 }
 
+// WorkflowInput defines model for WorkflowInput.
+type WorkflowInput struct {
+	// Default The declared default, as written. Left out when there is none.
+	Default     *string `json:"default,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Name        string  `json:"name"`
+
+	// Options The values a `choice` input takes.
+	Options  *[]string `json:"options,omitempty"`
+	Required bool      `json:"required"`
+
+	// Type The forge's word for the input: `string`, `boolean`, `choice`,
+	// `number` or `environment`. `string` when the file names none.
+	Type string `json:"type"`
+}
+
 // HeaderBackgroundRead Examples: true
 type HeaderBackgroundRead = string
 
@@ -8626,6 +8692,18 @@ type GetServerEventFacetsParamsInitiator string
 // GetServerEventFacetsParamsMinSeverity defines parameters for GetServerEventFacets.
 type GetServerEventFacetsParamsMinSeverity string
 
+// ListRunnableWorkflowsParams defines parameters for ListRunnableWorkflows.
+type ListRunnableWorkflowsParams struct {
+	Forge Forge `form:"forge" json:"forge"`
+
+	// FullName "owner/repo", matching a Repo.fullName from GET /api/v1/dashboard.
+	FullName string `form:"fullName" json:"fullName"`
+
+	// Ref The branch or tag to read the workflow files from. Left out, the
+	// default branch.
+	Ref *string `form:"ref,omitempty" json:"ref,omitempty"`
+}
+
 // BeginAuthOAuthJSONRequestBody defines body for BeginAuthOAuth for application/json ContentType.
 type BeginAuthOAuthJSONRequestBody = AuthOAuthBeginRequest
 
@@ -8733,6 +8811,9 @@ type SetInstallationShowOnBoardJSONRequestBody = InstallationShowRequest
 
 // VerifyForgejoInstanceJSONRequestBody defines body for VerifyForgejoInstance for application/json ContentType.
 type VerifyForgejoInstanceJSONRequestBody = VerifyForgejoInstanceRequest
+
+// RunWorkflowJSONRequestBody defines body for RunWorkflow for application/json ContentType.
+type RunWorkflowJSONRequestBody = RunWorkflowRequest
 
 // Getter for additional properties for MilestoneCounts_Forge. Returns the specified
 // element and whether it was found
@@ -10832,7 +10913,8 @@ type ClientInterface interface {
 	// every client gets the same reason without parsing forge text. A
 	// pull request that is already merged or closed answers
 	// `already_merged` / `already_closed`. If the re-read itself fails,
-	// the original forge error is returned with `code: unknown`.
+	// the original forge error is returned with `code: unknown`, or
+	// `forge_refused` when it reads as a sentence.
 	//
 	// `expectedHeadSha` pins the merge to the commit the caller looked at:
 	// GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
@@ -10871,7 +10953,8 @@ type ClientInterface interface {
 	// every client gets the same reason without parsing forge text. A
 	// pull request that is already merged or closed answers
 	// `already_merged` / `already_closed`. If the re-read itself fails,
-	// the original forge error is returned with `code: unknown`.
+	// the original forge error is returned with `code: unknown`, or
+	// `forge_refused` when it reads as a sentence.
 	//
 	// `expectedHeadSha` pins the merge to the commit the caller looked at:
 	// GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
@@ -11995,6 +12078,68 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/status (the `GetStatus` operationId).
 	GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListRunnableWorkflows List a repository's workflows that can be run by hand
+	//
+	// The workflows with a `workflow_dispatch` trigger, each with the inputs
+	// it declares. Ask it before `POST /api/v1/workflows/run`, to offer the
+	// workflows and ask for their required inputs.
+	//
+	// It is read from the forge on demand: one request for the workflow
+	// directory on GitHub, up to three on Forgejo (`.forgejo/workflows`,
+	// then `.gitea/workflows`, then `.github/workflows`, the first that
+	// exists), plus one for each file that is new or changed since the
+	// server last read it. A repository with no workflow directory, or a
+	// `ref` the forge doesn't know, answers an empty list. A file that isn't
+	// readable YAML, or is over 512 KiB, is left out. At most 100 files are
+	// read.
+	//
+	// What one workflow returns is bounded: at most 100 inputs and 100
+	// options an input, and 32 KiB of input text. A longer name or
+	// description is shortened. A longer input name, option, default or type
+	// is left out.
+	//
+	// `canRun` is `false` when the GitHub App installation that reads the
+	// repository is known to lack Actions write access, and `reason` says so.
+	// It reuses what the server already holds about the installation, asking
+	// GitHub at most once a minute.
+	//
+	// Corresponds with GET /api/v1/workflows (the `ListRunnableWorkflows` operationId).
+	ListRunnableWorkflows(ctx context.Context, params *ListRunnableWorkflowsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RunWorkflowWithBody Run a workflow by hand, on the signed-in user's behalf
+	//
+	// Asks the forge to run a workflow that has a `workflow_dispatch` trigger
+	// on a branch or tag. It answers once the forge has accepted, not when the
+	// run has started. The server then reads again what the repository shows
+	// as running, so a run on the default branch or on a pull request's
+	// branch reaches the board. A run on any other branch isn't on the board.
+	//
+	// The forge checks the ref and the inputs, and its own words come back as
+	// `message` when it refuses. It is never queued for a rate-limit reset,
+	// since the branch may have moved by then.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/workflows/run (the `RunWorkflow` operationId).
+	RunWorkflowWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RunWorkflow Run a workflow by hand, on the signed-in user's behalf
+	//
+	// Asks the forge to run a workflow that has a `workflow_dispatch` trigger
+	// on a branch or tag. It answers once the forge has accepted, not when the
+	// run has started. The server then reads again what the repository shows
+	// as running, so a run on the default branch or on a pull request's
+	// branch reaches the board. A run on any other branch isn't on the board.
+	//
+	// The forge checks the ref and the inputs, and its own words come back as
+	// `message` when it refuses. It is never queued for a rate-limit reset,
+	// since the branch may have moved by then.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/workflows/run (the `RunWorkflow` operationId).
+	RunWorkflow(ctx context.Context, body RunWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetVersion The running server's own version
 	//
@@ -14507,7 +14652,8 @@ func (c *Client) HidePullRequest(ctx context.Context, body HidePullRequestJSONRe
 // every client gets the same reason without parsing forge text. A
 // pull request that is already merged or closed answers
 // `already_merged` / `already_closed`. If the re-read itself fails,
-// the original forge error is returned with `code: unknown`.
+// the original forge error is returned with `code: unknown`, or
+// `forge_refused` when it reads as a sentence.
 //
 // `expectedHeadSha` pins the merge to the commit the caller looked at:
 // GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
@@ -14556,7 +14702,8 @@ func (c *Client) MergePullRequestWithBody(ctx context.Context, contentType strin
 // every client gets the same reason without parsing forge text. A
 // pull request that is already merged or closed answers
 // `already_merged` / `already_closed`. If the re-read itself fails,
-// the original forge error is returned with `code: unknown`.
+// the original forge error is returned with `code: unknown`, or
+// `forge_refused` when it reads as a sentence.
 //
 // `expectedHeadSha` pins the merge to the commit the caller looked at:
 // GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
@@ -16132,6 +16279,98 @@ func (c *Client) GetWebhookFactStats(ctx context.Context, reqEditors ...RequestE
 // Corresponds with GET /api/v1/status (the `GetStatus` operationId).
 func (c *Client) GetStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListRunnableWorkflows List a repository's workflows that can be run by hand
+//
+// The workflows with a `workflow_dispatch` trigger, each with the inputs
+// it declares. Ask it before `POST /api/v1/workflows/run`, to offer the
+// workflows and ask for their required inputs.
+//
+// It is read from the forge on demand: one request for the workflow
+// directory on GitHub, up to three on Forgejo (`.forgejo/workflows`,
+// then `.gitea/workflows`, then `.github/workflows`, the first that
+// exists), plus one for each file that is new or changed since the
+// server last read it. A repository with no workflow directory, or a
+// `ref` the forge doesn't know, answers an empty list. A file that isn't
+// readable YAML, or is over 512 KiB, is left out. At most 100 files are
+// read.
+//
+// What one workflow returns is bounded: at most 100 inputs and 100
+// options an input, and 32 KiB of input text. A longer name or
+// description is shortened. A longer input name, option, default or type
+// is left out.
+//
+// `canRun` is `false` when the GitHub App installation that reads the
+// repository is known to lack Actions write access, and `reason` says so.
+// It reuses what the server already holds about the installation, asking
+// GitHub at most once a minute.
+//
+// Corresponds with GET /api/v1/workflows (the `ListRunnableWorkflows` operationId).
+func (c *Client) ListRunnableWorkflows(ctx context.Context, params *ListRunnableWorkflowsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRunnableWorkflowsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RunWorkflowWithBody Run a workflow by hand, on the signed-in user's behalf
+//
+// Asks the forge to run a workflow that has a `workflow_dispatch` trigger
+// on a branch or tag. It answers once the forge has accepted, not when the
+// run has started. The server then reads again what the repository shows
+// as running, so a run on the default branch or on a pull request's
+// branch reaches the board. A run on any other branch isn't on the board.
+//
+// The forge checks the ref and the inputs, and its own words come back as
+// `message` when it refuses. It is never queued for a rate-limit reset,
+// since the branch may have moved by then.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/workflows/run (the `RunWorkflow` operationId).
+func (c *Client) RunWorkflowWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRunWorkflowRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RunWorkflow Run a workflow by hand, on the signed-in user's behalf
+//
+// Asks the forge to run a workflow that has a `workflow_dispatch` trigger
+// on a branch or tag. It answers once the forge has accepted, not when the
+// run has started. The server then reads again what the repository shows
+// as running, so a run on the default branch or on a pull request's
+// branch reaches the board. A run on any other branch isn't on the board.
+//
+// The forge checks the ref and the inputs, and its own words come back as
+// `message` when it refuses. It is never queued for a rate-limit reset,
+// since the branch may have moved by then.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/workflows/run (the `RunWorkflow` operationId).
+func (c *Client) RunWorkflow(ctx context.Context, body RunWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRunWorkflowRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -19838,6 +20077,116 @@ func NewGetStatusRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewListRunnableWorkflowsRequest constructs an http.Request for the ListRunnableWorkflows method
+func NewListRunnableWorkflowsRequest(server string, params *ListRunnableWorkflowsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/workflows")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "forge", params.Forge, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fullName", params.FullName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Ref != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ref", *params.Ref, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRunWorkflowRequest calls the generic RunWorkflow builder with application/json body
+func NewRunWorkflowRequest(server string, body RunWorkflowJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRunWorkflowRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRunWorkflowRequestWithBody constructs an http.Request for the RunWorkflow method, with any body, and a specified content type
+func NewRunWorkflowRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/workflows/run")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetVersionRequest constructs an http.Request for the GetVersion method
 func NewGetVersionRequest(server string) (*http.Request, error) {
 	var err error
@@ -21845,7 +22194,8 @@ type ClientWithResponsesInterface interface {
 	// every client gets the same reason without parsing forge text. A
 	// pull request that is already merged or closed answers
 	// `already_merged` / `already_closed`. If the re-read itself fails,
-	// the original forge error is returned with `code: unknown`.
+	// the original forge error is returned with `code: unknown`, or
+	// `forge_refused` when it reads as a sentence.
 	//
 	// `expectedHeadSha` pins the merge to the commit the caller looked at:
 	// GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
@@ -21884,7 +22234,8 @@ type ClientWithResponsesInterface interface {
 	// every client gets the same reason without parsing forge text. A
 	// pull request that is already merged or closed answers
 	// `already_merged` / `already_closed`. If the re-read itself fails,
-	// the original forge error is returned with `code: unknown`.
+	// the original forge error is returned with `code: unknown`, or
+	// `forge_refused` when it reads as a sentence.
 	//
 	// `expectedHeadSha` pins the merge to the commit the caller looked at:
 	// GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
@@ -23038,6 +23389,70 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/status (the `GetStatus` operationId).
 	GetStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetStatusResponse, error)
+
+	// ListRunnableWorkflowsWithResponse List a repository's workflows that can be run by hand
+	//
+	// The workflows with a `workflow_dispatch` trigger, each with the inputs
+	// it declares. Ask it before `POST /api/v1/workflows/run`, to offer the
+	// workflows and ask for their required inputs.
+	//
+	// It is read from the forge on demand: one request for the workflow
+	// directory on GitHub, up to three on Forgejo (`.forgejo/workflows`,
+	// then `.gitea/workflows`, then `.github/workflows`, the first that
+	// exists), plus one for each file that is new or changed since the
+	// server last read it. A repository with no workflow directory, or a
+	// `ref` the forge doesn't know, answers an empty list. A file that isn't
+	// readable YAML, or is over 512 KiB, is left out. At most 100 files are
+	// read.
+	//
+	// What one workflow returns is bounded: at most 100 inputs and 100
+	// options an input, and 32 KiB of input text. A longer name or
+	// description is shortened. A longer input name, option, default or type
+	// is left out.
+	//
+	// `canRun` is `false` when the GitHub App installation that reads the
+	// repository is known to lack Actions write access, and `reason` says so.
+	// It reuses what the server already holds about the installation, asking
+	// GitHub at most once a minute.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/workflows (the `ListRunnableWorkflows` operationId).
+	ListRunnableWorkflowsWithResponse(ctx context.Context, params *ListRunnableWorkflowsParams, reqEditors ...RequestEditorFn) (*ListRunnableWorkflowsResponse, error)
+
+	// RunWorkflowWithBodyWithResponse Run a workflow by hand, on the signed-in user's behalf
+	//
+	// Asks the forge to run a workflow that has a `workflow_dispatch` trigger
+	// on a branch or tag. It answers once the forge has accepted, not when the
+	// run has started. The server then reads again what the repository shows
+	// as running, so a run on the default branch or on a pull request's
+	// branch reaches the board. A run on any other branch isn't on the board.
+	//
+	// The forge checks the ref and the inputs, and its own words come back as
+	// `message` when it refuses. It is never queued for a rate-limit reset,
+	// since the branch may have moved by then.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/workflows/run (the `RunWorkflow` operationId).
+	RunWorkflowWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RunWorkflowResponse, error)
+
+	// RunWorkflowWithResponse Run a workflow by hand, on the signed-in user's behalf
+	//
+	// Asks the forge to run a workflow that has a `workflow_dispatch` trigger
+	// on a branch or tag. It answers once the forge has accepted, not when the
+	// run has started. The server then reads again what the repository shows
+	// as running, so a run on the default branch or on a pull request's
+	// branch reaches the board. A run on any other branch isn't on the board.
+	//
+	// The forge checks the ref and the inputs, and its own words come back as
+	// `message` when it refuses. It is never queued for a rate-limit reset,
+	// since the branch may have moved by then.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/workflows/run (the `RunWorkflow` operationId).
+	RunWorkflowWithResponse(ctx context.Context, body RunWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*RunWorkflowResponse, error)
 
 	// GetVersionWithResponse The running server's own version
 	//
@@ -27771,6 +28186,172 @@ func (r GetStatusResponse) ContentType() string {
 	return ""
 }
 
+type ListRunnableWorkflowsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RunnableWorkflows
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitedError
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListRunnableWorkflowsResponse) GetJSON200() *RunnableWorkflows {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListRunnableWorkflowsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListRunnableWorkflowsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListRunnableWorkflowsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListRunnableWorkflowsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ListRunnableWorkflowsResponse) GetJSON429() *RateLimitedError {
+	return r.JSON429
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r ListRunnableWorkflowsResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r ListRunnableWorkflowsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRunnableWorkflowsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRunnableWorkflowsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRunnableWorkflowsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RunWorkflowResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ActionError
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ActionError
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ActionError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *ActionError
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ActionError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RunWorkflowResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RunWorkflowResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RunWorkflowResponse) GetJSON403() *ActionError {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RunWorkflowResponse) GetJSON404() *ActionError {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RunWorkflowResponse) GetJSON409() *ActionError {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RunWorkflowResponse) GetJSON429() *ActionError {
+	return r.JSON429
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r RunWorkflowResponse) GetJSON502() *ActionError {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r RunWorkflowResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RunWorkflowResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RunWorkflowResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RunWorkflowResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetVersionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -30115,7 +30696,8 @@ func (c *ClientWithResponses) HidePullRequestWithResponse(ctx context.Context, b
 // every client gets the same reason without parsing forge text. A
 // pull request that is already merged or closed answers
 // `already_merged` / `already_closed`. If the re-read itself fails,
-// the original forge error is returned with `code: unknown`.
+// the original forge error is returned with `code: unknown`, or
+// `forge_refused` when it reads as a sentence.
 //
 // `expectedHeadSha` pins the merge to the commit the caller looked at:
 // GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
@@ -30160,7 +30742,8 @@ func (c *ClientWithResponses) MergePullRequestWithBodyWithResponse(ctx context.C
 // every client gets the same reason without parsing forge text. A
 // pull request that is already merged or closed answers
 // `already_merged` / `already_closed`. If the re-read itself fails,
-// the original forge error is returned with `code: unknown`.
+// the original forge error is returned with `code: unknown`, or
+// `forge_refused` when it reads as a sentence.
 //
 // `expectedHeadSha` pins the merge to the commit the caller looked at:
 // GitHub gets it as `sha`, Forgejo as `head_commit_id`. When the head
@@ -31590,6 +32173,88 @@ func (c *ClientWithResponses) GetStatusWithResponse(ctx context.Context, reqEdit
 		return nil, err
 	}
 	return ParseGetStatusResponse(rsp)
+}
+
+// ListRunnableWorkflowsWithResponse List a repository's workflows that can be run by hand
+//
+// The workflows with a `workflow_dispatch` trigger, each with the inputs
+// it declares. Ask it before `POST /api/v1/workflows/run`, to offer the
+// workflows and ask for their required inputs.
+//
+// It is read from the forge on demand: one request for the workflow
+// directory on GitHub, up to three on Forgejo (`.forgejo/workflows`,
+// then `.gitea/workflows`, then `.github/workflows`, the first that
+// exists), plus one for each file that is new or changed since the
+// server last read it. A repository with no workflow directory, or a
+// `ref` the forge doesn't know, answers an empty list. A file that isn't
+// readable YAML, or is over 512 KiB, is left out. At most 100 files are
+// read.
+//
+// What one workflow returns is bounded: at most 100 inputs and 100
+// options an input, and 32 KiB of input text. A longer name or
+// description is shortened. A longer input name, option, default or type
+// is left out.
+//
+// `canRun` is `false` when the GitHub App installation that reads the
+// repository is known to lack Actions write access, and `reason` says so.
+// It reuses what the server already holds about the installation, asking
+// GitHub at most once a minute.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/workflows (the `ListRunnableWorkflows` operationId).
+func (c *ClientWithResponses) ListRunnableWorkflowsWithResponse(ctx context.Context, params *ListRunnableWorkflowsParams, reqEditors ...RequestEditorFn) (*ListRunnableWorkflowsResponse, error) {
+	rsp, err := c.ListRunnableWorkflows(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRunnableWorkflowsResponse(rsp)
+}
+
+// RunWorkflowWithBodyWithResponse Run a workflow by hand, on the signed-in user's behalf
+//
+// Asks the forge to run a workflow that has a `workflow_dispatch` trigger
+// on a branch or tag. It answers once the forge has accepted, not when the
+// run has started. The server then reads again what the repository shows
+// as running, so a run on the default branch or on a pull request's
+// branch reaches the board. A run on any other branch isn't on the board.
+//
+// The forge checks the ref and the inputs, and its own words come back as
+// `message` when it refuses. It is never queued for a rate-limit reset,
+// since the branch may have moved by then.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/workflows/run (the `RunWorkflow` operationId).
+func (c *ClientWithResponses) RunWorkflowWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RunWorkflowResponse, error) {
+	rsp, err := c.RunWorkflowWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRunWorkflowResponse(rsp)
+}
+
+// RunWorkflowWithResponse Run a workflow by hand, on the signed-in user's behalf
+//
+// Asks the forge to run a workflow that has a `workflow_dispatch` trigger
+// on a branch or tag. It answers once the forge has accepted, not when the
+// run has started. The server then reads again what the repository shows
+// as running, so a run on the default branch or on a pull request's
+// branch reaches the board. A run on any other branch isn't on the board.
+//
+// The forge checks the ref and the inputs, and its own words come back as
+// `message` when it refuses. It is never queued for a rate-limit reset,
+// since the branch may have moved by then.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/workflows/run (the `RunWorkflow` operationId).
+func (c *ClientWithResponses) RunWorkflowWithResponse(ctx context.Context, body RunWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*RunWorkflowResponse, error) {
+	rsp, err := c.RunWorkflow(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRunWorkflowResponse(rsp)
 }
 
 // GetVersionWithResponse The running server's own version
@@ -35397,6 +36062,145 @@ func ParseGetStatusResponse(rsp *http.Response) (*GetStatusResponse, error) {
 			headers.CacheControl = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListRunnableWorkflowsResponse parses an HTTP response from a ListRunnableWorkflowsWithResponse call
+func ParseListRunnableWorkflowsResponse(rsp *http.Response) (*ListRunnableWorkflowsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRunnableWorkflowsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RunnableWorkflows
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitedError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRunWorkflowResponse parses an HTTP response from a RunWorkflowWithResponse call
+func ParseRunWorkflowResponse(rsp *http.Response) (*RunWorkflowResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RunWorkflowResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
 	}
 
 	return response, nil
