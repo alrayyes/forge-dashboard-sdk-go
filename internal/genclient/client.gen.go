@@ -5467,10 +5467,12 @@ type MergeStackJob struct {
 	// Members The pull request numbers, bottom first. Fixed when the job starts.
 	Members []int `json:"members"`
 
-	// Merged How many members have merged.
+	// Merged How many members have merged. Below the length of `members` on a
+	// `done` job whose last member is only in the merge queue.
 	Merged int `json:"merged"`
 
-	// Message Plain words naming the member and the reason.
+	// Message Plain words naming the member and the reason. A `done` job has one
+	// only when its last member is in the merge queue.
 	Message *string `json:"message,omitempty"`
 
 	// Phase What a running job is doing at its current member.
@@ -5479,7 +5481,8 @@ type MergeStackJob struct {
 	// RetryAt When a job backing off (rate limit, forge down) next asks the forge.
 	RetryAt *time.Time `json:"retryAt,omitempty"`
 
-	// Status `queued` and `running` are live. `done` merged every member.
+	// Status `queued` and `running` are live. `done` merged every member, or
+	// put the last one in its merge queue, which `message` says.
 	// `refused` changed nothing because the stack isn't one the job
 	// merges. `failed` stopped at a member for a reason a person has
 	// to act on; `code` and `message` say which.
@@ -5490,7 +5493,8 @@ type MergeStackJob struct {
 // MergeStackJobPhase What a running job is doing at its current member.
 type MergeStackJobPhase string
 
-// MergeStackJobStatus `queued` and `running` are live. `done` merged every member.
+// MergeStackJobStatus `queued` and `running` are live. `done` merged every member, or
+// put the last one in its merge queue, which `message` says.
 // `refused` changed nothing because the stack isn't one the job
 // merges. `failed` stopped at a member for a reason a person has
 // to act on; `code` and `message` say which.
@@ -6922,6 +6926,11 @@ type PullRequestHideRequest struct {
 
 	// Number Matching a PullRequest.number from GET /api/v1/dashboard.
 	Number int `json:"number"`
+}
+
+// PullRequestMergeQueued The pull request is in the merge queue and hasn't merged yet.
+type PullRequestMergeQueued struct {
+	Queued bool `json:"queued"`
 }
 
 // PullRequestMergeRequest Which pull request to merge, and whether to delete its source branch afterwards.
@@ -10946,6 +10955,13 @@ type ClientInterface interface {
 	// gets 409 `already_up_to_date` from this server, which never asks the
 	// forge.
 	//
+	// A base branch that requires a merge queue, which only GitHub has,
+	// can't be merged directly. The pull request is added to the queue and
+	// the answer is 202: nothing has merged yet, so it stays open and its
+	// branch is kept, whatever `deleteBranch` says. The queue picks the
+	// merge method. When GitHub won't add it, the answer is 409 with
+	// GitHub's own reason as `message`.
+	//
 	// `deleteBranch: true` also asks for the pull request's source branch
 	// to be deleted once the merge has landed. The merge never depends on
 	// it: a branch that can't or shouldn't be deleted leaves the merge
@@ -10985,6 +11001,13 @@ type ClientInterface interface {
 	// `merge` in `allowedActions`. A Merge posted for one anyway
 	// gets 409 `already_up_to_date` from this server, which never asks the
 	// forge.
+	//
+	// A base branch that requires a merge queue, which only GitHub has,
+	// can't be merged directly. The pull request is added to the queue and
+	// the answer is 202: nothing has merged yet, so it stays open and its
+	// branch is kept, whatever `deleteBranch` says. The queue picks the
+	// merge method. When GitHub won't add it, the answer is 409 with
+	// GitHub's own reason as `message`.
 	//
 	// `deleteBranch: true` also asks for the pull request's source branch
 	// to be deleted once the merge has landed. The merge never depends on
@@ -14685,6 +14708,13 @@ func (c *Client) HidePullRequest(ctx context.Context, body HidePullRequestJSONRe
 // gets 409 `already_up_to_date` from this server, which never asks the
 // forge.
 //
+// A base branch that requires a merge queue, which only GitHub has,
+// can't be merged directly. The pull request is added to the queue and
+// the answer is 202: nothing has merged yet, so it stays open and its
+// branch is kept, whatever `deleteBranch` says. The queue picks the
+// merge method. When GitHub won't add it, the answer is 409 with
+// GitHub's own reason as `message`.
+//
 // `deleteBranch: true` also asks for the pull request's source branch
 // to be deleted once the merge has landed. The merge never depends on
 // it: a branch that can't or shouldn't be deleted leaves the merge
@@ -14734,6 +14764,13 @@ func (c *Client) MergePullRequestWithBody(ctx context.Context, contentType strin
 // `merge` in `allowedActions`. A Merge posted for one anyway
 // gets 409 `already_up_to_date` from this server, which never asks the
 // forge.
+//
+// A base branch that requires a merge queue, which only GitHub has,
+// can't be merged directly. The pull request is added to the queue and
+// the answer is 202: nothing has merged yet, so it stays open and its
+// branch is kept, whatever `deleteBranch` says. The queue picks the
+// merge method. When GitHub won't add it, the answer is 409 with
+// GitHub's own reason as `message`.
 //
 // `deleteBranch: true` also asks for the pull request's source branch
 // to be deleted once the merge has landed. The merge never depends on
@@ -22227,6 +22264,13 @@ type ClientWithResponsesInterface interface {
 	// gets 409 `already_up_to_date` from this server, which never asks the
 	// forge.
 	//
+	// A base branch that requires a merge queue, which only GitHub has,
+	// can't be merged directly. The pull request is added to the queue and
+	// the answer is 202: nothing has merged yet, so it stays open and its
+	// branch is kept, whatever `deleteBranch` says. The queue picks the
+	// merge method. When GitHub won't add it, the answer is 409 with
+	// GitHub's own reason as `message`.
+	//
 	// `deleteBranch: true` also asks for the pull request's source branch
 	// to be deleted once the merge has landed. The merge never depends on
 	// it: a branch that can't or shouldn't be deleted leaves the merge
@@ -22266,6 +22310,13 @@ type ClientWithResponsesInterface interface {
 	// `merge` in `allowedActions`. A Merge posted for one anyway
 	// gets 409 `already_up_to_date` from this server, which never asks the
 	// forge.
+	//
+	// A base branch that requires a merge queue, which only GitHub has,
+	// can't be merged directly. The pull request is added to the queue and
+	// the answer is 202: nothing has merged yet, so it stays open and its
+	// branch is kept, whatever `deleteBranch` says. The queue picks the
+	// merge method. When GitHub won't add it, the answer is 409 with
+	// GitHub's own reason as `message`.
 	//
 	// `deleteBranch: true` also asks for the pull request's source branch
 	// to be deleted once the merge has landed. The merge never depends on
@@ -26330,6 +26381,8 @@ type MergePullRequestResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PullRequestMergeResult
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *PullRequestMergeQueued
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -26351,6 +26404,11 @@ type MergePullRequestResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r MergePullRequestResponse) GetJSON200() *PullRequestMergeResult {
 	return r.JSON200
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r MergePullRequestResponse) GetJSON202() *PullRequestMergeQueued {
+	return r.JSON202
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -30729,6 +30787,13 @@ func (c *ClientWithResponses) HidePullRequestWithResponse(ctx context.Context, b
 // gets 409 `already_up_to_date` from this server, which never asks the
 // forge.
 //
+// A base branch that requires a merge queue, which only GitHub has,
+// can't be merged directly. The pull request is added to the queue and
+// the answer is 202: nothing has merged yet, so it stays open and its
+// branch is kept, whatever `deleteBranch` says. The queue picks the
+// merge method. When GitHub won't add it, the answer is 409 with
+// GitHub's own reason as `message`.
+//
 // `deleteBranch: true` also asks for the pull request's source branch
 // to be deleted once the merge has landed. The merge never depends on
 // it: a branch that can't or shouldn't be deleted leaves the merge
@@ -30774,6 +30839,13 @@ func (c *ClientWithResponses) MergePullRequestWithBodyWithResponse(ctx context.C
 // `merge` in `allowedActions`. A Merge posted for one anyway
 // gets 409 `already_up_to_date` from this server, which never asks the
 // forge.
+//
+// A base branch that requires a merge queue, which only GitHub has,
+// can't be merged directly. The pull request is added to the queue and
+// the answer is 202: nothing has merged yet, so it stays open and its
+// branch is kept, whatever `deleteBranch` says. The queue picks the
+// merge method. When GitHub won't add it, the answer is 409 with
+// GitHub's own reason as `message`.
 //
 // `deleteBranch: true` also asks for the pull request's source branch
 // to be deleted once the merge has landed. The merge never depends on
@@ -34647,6 +34719,13 @@ func ParseMergePullRequestResponse(rsp *http.Response) (*MergePullRequestRespons
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest PullRequestMergeQueued
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
 
 	case rsp.StatusCode == 204:
 		break // No content-type
