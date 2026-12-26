@@ -8197,6 +8197,12 @@ type RefreshDashboardParams struct {
 	IncludeHidden *QueryIncludeHidden `form:"includeHidden,omitempty" json:"includeHidden,omitempty"`
 }
 
+// ListClosedIssuesParams defines parameters for ListClosedIssues.
+type ListClosedIssuesParams struct {
+	// IfNoneMatch The `ETag` of the list already held.
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
 // GetIssueDetailsParams defines parameters for GetIssueDetails.
 type GetIssueDetailsParams struct {
 	Forge Forge `form:"forge" json:"forge"`
@@ -9653,8 +9659,11 @@ type ClientInterface interface {
 	// `filling` is true while a forge's first read of the window is still
 	// running, so a list that looks short is not mistaken for a quiet period.
 	//
+	// The list can be long, so the reply carries an `ETag`. Send it back as
+	// `If-None-Match` and an unchanged list answers 304 with no body.
+	//
 	// Corresponds with GET /api/v1/issues/closed (the `ListClosedIssues` operationId).
-	ListClosedIssues(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListClosedIssues(ctx context.Context, params *ListClosedIssuesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CommentOnIssueWithBody Post a comment on one issue, on the signed-in user's behalf
 	//
@@ -13023,9 +13032,12 @@ func (c *Client) CloseIssue(ctx context.Context, body CloseIssueJSONRequestBody,
 // `filling` is true while a forge's first read of the window is still
 // running, so a list that looks short is not mistaken for a quiet period.
 //
+// The list can be long, so the reply carries an `ETag`. Send it back as
+// `If-None-Match` and an unchanged list answers 304 with no body.
+//
 // Corresponds with GET /api/v1/issues/closed (the `ListClosedIssues` operationId).
-func (c *Client) ListClosedIssues(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListClosedIssuesRequest(c.Server)
+func (c *Client) ListClosedIssues(ctx context.Context, params *ListClosedIssuesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListClosedIssuesRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -16973,7 +16985,7 @@ func NewCloseIssueRequestWithBody(server string, contentType string, body io.Rea
 }
 
 // NewListClosedIssuesRequest constructs an http.Request for the ListClosedIssues method
-func NewListClosedIssuesRequest(server string) (*http.Request, error) {
+func NewListClosedIssuesRequest(server string, params *ListClosedIssuesParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -16994,6 +17006,21 @@ func NewListClosedIssuesRequest(server string) (*http.Request, error) {
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IfNoneMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
 	}
 
 	return req, nil
@@ -20729,10 +20756,13 @@ type ClientWithResponsesInterface interface {
 	// `filling` is true while a forge's first read of the window is still
 	// running, so a list that looks short is not mistaken for a quiet period.
 	//
+	// The list can be long, so the reply carries an `ETag`. Send it back as
+	// `If-None-Match` and an unchanged list answers 304 with no body.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/issues/closed (the `ListClosedIssues` operationId).
-	ListClosedIssuesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListClosedIssuesResponse, error)
+	ListClosedIssuesWithResponse(ctx context.Context, params *ListClosedIssuesParams, reqEditors ...RequestEditorFn) (*ListClosedIssuesResponse, error)
 
 	// CommentOnIssueWithBodyWithResponse Post a comment on one issue, on the signed-in user's behalf
 	//
@@ -24153,6 +24183,11 @@ func (r CloseIssueResponse) ContentType() string {
 	return ""
 }
 
+// ListClosedIssuesResponse200Headers the declared response headers of an HTTP 200 response for ListClosedIssues
+type ListClosedIssuesResponse200Headers struct {
+	ETag *string
+}
+
 type ListClosedIssuesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -24160,6 +24195,8 @@ type ListClosedIssuesResponse struct {
 	JSON200 *ClosedIssues
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListClosedIssuesResponse200Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -28893,11 +28930,14 @@ func (c *ClientWithResponses) CloseIssueWithResponse(ctx context.Context, body C
 // `filling` is true while a forge's first read of the window is still
 // running, so a list that looks short is not mistaken for a quiet period.
 //
+// The list can be long, so the reply carries an `ETag`. Send it back as
+// `If-None-Match` and an unchanged list answers 304 with no body.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/issues/closed (the `ListClosedIssues` operationId).
-func (c *ClientWithResponses) ListClosedIssuesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListClosedIssuesResponse, error) {
-	rsp, err := c.ListClosedIssues(ctx, reqEditors...)
+func (c *ClientWithResponses) ListClosedIssuesWithResponse(ctx context.Context, params *ListClosedIssuesParams, reqEditors ...RequestEditorFn) (*ListClosedIssuesResponse, error) {
+	rsp, err := c.ListClosedIssues(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -32639,6 +32679,9 @@ func ParseListClosedIssuesResponse(rsp *http.Response) (*ListClosedIssuesRespons
 		}
 		response.JSON200 = &dest
 
+	case rsp.StatusCode == 304:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -32646,6 +32689,19 @@ func ParseListClosedIssuesResponse(rsp *http.Response) (*ListClosedIssuesRespons
 		}
 		response.JSON401 = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListClosedIssuesResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil
