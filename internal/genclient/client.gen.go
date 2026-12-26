@@ -2739,6 +2739,11 @@ type CancelRunRequest struct {
 
 // Check One job/check run against a pull request's head commit.
 type Check struct {
+	// Approvable Present and true when the check is a run waiting for an approval
+	// that `POST /api/v1/checks/approve-run` can give. A client decides
+	// on this, not on the forge.
+	Approvable *bool `json:"approvable,omitempty"`
+
 	// CompletedAt When the forge says the job finished. Absent while it runs, and
 	// when the forge doesn't say.
 	CompletedAt *time.Time `json:"completedAt,omitempty"`
@@ -2795,6 +2800,16 @@ type Check struct {
 	// the check isn't a job the token can read (a third-party check,
 	// a forge with no step data, a token without access).
 	FailedStep *string `json:"failedStep,omitempty"`
+
+	// HeadOwner The owner of the repository that commit is in, a fork's owner for
+	// a fork's run, so a client can compare `base...headOwner:headSha`.
+	// Absent on every other check.
+	HeadOwner *string `json:"headOwner,omitempty"`
+
+	// HeadSha The commit an `approvable` check's run is for, which can be older
+	// than the row's. Send it back as `expectedHeadSha`. Absent on every
+	// other check.
+	HeadSha *string `json:"headSha,omitempty"`
 
 	// JobAttempt Which attempt of this job alone it is, on a forge that numbers
 	// attempts per job. Forgejo does: a rerun bumps only the job asked
@@ -2855,7 +2870,9 @@ type Check struct {
 	// `POST /api/v1/checks/cancel-run`. Present on every Actions job,
 	// finished or not; only a job that is queued or running has
 	// anything left to cancel, which a client reads from `status`. A
-	// third-party check and a legacy commit status have none.
+	// third-party check and a legacy commit status have none. A GitHub
+	// workflow held for approval has one and no `jobId`, to pass to
+	// `POST /api/v1/checks/approve-run`.
 	//
 	// A Forgejo run whose jobs couldn't be read is listed as one check
 	// named for the run, with a `runId` and no `jobId`. A client treats
