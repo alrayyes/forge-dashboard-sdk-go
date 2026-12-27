@@ -729,6 +729,24 @@ func (e ForgeHealthCause) Valid() bool {
 	}
 }
 
+// Defines values for ForgeHealthStartingReason.
+const (
+	Reconnect   ForgeHealthStartingReason = "reconnect"
+	ServerStart ForgeHealthStartingReason = "server_start"
+)
+
+// Valid indicates whether the value is a known member of the ForgeHealthStartingReason enum.
+func (e ForgeHealthStartingReason) Valid() bool {
+	switch e {
+	case Reconnect:
+		return true
+	case ServerStart:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ForgeNotificationKind.
 const (
 	Assigned      ForgeNotificationKind = "assigned"
@@ -3967,7 +3985,7 @@ type ForgeHealth struct {
 	// while the forge is not down. "starting" is the same fact as
 	// the `starting` flag, and goes when that flag does: the rows are the
 	// ones the last run saved and no fetch from the forge has answered in
-	// time since the app started.
+	// time, for the reason `startingReason` gives.
 	// "slow" means the forge has not answered yet and is not counted as
 	// down. Either a refresh a person asked for stopped waiting after one
 	// minute and the fetch is still running, which counts as no miss, or
@@ -4071,8 +4089,8 @@ type ForgeHealth struct {
 	StaleRepoCount *int `json:"staleRepoCount,omitempty"`
 
 	// StaleSince Present when the last refresh against this forge failed, or the
-	// forge has not been asked yet since the app started (see
-	// starting), and the pull requests, issues and repos in the
+	// forge has not been asked yet (see
+	// starting and startingReason), and the pull requests, issues and repos in the
 	// response are the last good ones, fetched at this time, instead of
 	// none. Cleared, with the forge reading as reachable again, once a
 	// webhook refresh has made every repo of the forge current, even
@@ -4089,7 +4107,8 @@ type ForgeHealth struct {
 
 	// Starting True while the rows shown for this forge are the ones the last run
 	// saved and no fetch from the forge has answered in time since the
-	// app started. `reachable` is then false and errorKind is absent: it
+	// server started, or since it began reading the forge again (see
+	// `startingReason`). `reachable` is then false and errorKind is absent: it
 	// is not in error, it has not been heard from. A first fetch that
 	// passes the scheduled deadline of three minutes, and a pass skipped
 	// behind it, leave this entry as it is, and the late answer is
@@ -4104,6 +4123,16 @@ type ForgeHealth struct {
 	// and never "unreachable".
 	Starting *bool `json:"starting,omitempty"`
 
+	// StartingReason Why the forge has not been heard from, present only while
+	// `starting` is true. "server_start" means the server has just
+	// started. "reconnect" means the server kept running and is reading
+	// the forge again, after a forge was connected or its settings
+	// changed. A settings change reads every forge again, so each one
+	// with saved rows that has not answered yet says "reconnect". A
+	// client words the two differently, and treats the rows and their
+	// actions the same way for both.
+	StartingReason *ForgeHealthStartingReason `json:"startingReason,omitempty"`
+
 	// UpstreamStatus The 5xx status the forge answered with, set only when errorKind is upstream_error. The forge is not shown as down until three fetches in a row have failed, whatever the cause, with the latest a 5xx, a timeout, a reset or a host resource fault; one failure among healthy ones changes nothing.
 	UpstreamStatus *int `json:"upstreamStatus,omitempty"`
 }
@@ -4112,7 +4141,7 @@ type ForgeHealth struct {
 // while the forge is not down. "starting" is the same fact as
 // the `starting` flag, and goes when that flag does: the rows are the
 // ones the last run saved and no fetch from the forge has answered in
-// time since the app started.
+// time, for the reason `startingReason` gives.
 // "slow" means the forge has not answered yet and is not counted as
 // down. Either a refresh a person asked for stopped waiting after one
 // minute and the fetch is still running, which counts as no miss, or
@@ -4130,6 +4159,16 @@ type ForgeHealth struct {
 // errorKind). A client words it, "slow to answer" or "starting up",
 // and does not call the rows live.
 type ForgeHealthCause string
+
+// ForgeHealthStartingReason Why the forge has not been heard from, present only while
+// `starting` is true. "server_start" means the server has just
+// started. "reconnect" means the server kept running and is reading
+// the forge again, after a forge was connected or its settings
+// changed. A settings change reads every forge again, so each one
+// with saved rows that has not answered yet says "reconnect". A
+// client words the two differently, and treats the rows and their
+// actions the same way for both.
+type ForgeHealthStartingReason string
 
 // ForgeNotification defines model for ForgeNotification.
 type ForgeNotification struct {
