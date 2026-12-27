@@ -18,6 +18,57 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for ActionsAllowanceAccountPlanReason.
+const (
+	ActionsAllowanceAccountPlanReasonNoAnswer     ActionsAllowanceAccountPlanReason = "no_answer"
+	ActionsAllowanceAccountPlanReasonNotAllowed   ActionsAllowanceAccountPlanReason = "not_allowed"
+	ActionsAllowanceAccountPlanReasonUnrecognized ActionsAllowanceAccountPlanReason = "unrecognized"
+)
+
+// Valid indicates whether the value is a known member of the ActionsAllowanceAccountPlanReason enum.
+func (e ActionsAllowanceAccountPlanReason) Valid() bool {
+	switch e {
+	case ActionsAllowanceAccountPlanReasonNoAnswer:
+		return true
+	case ActionsAllowanceAccountPlanReasonNotAllowed:
+		return true
+	case ActionsAllowanceAccountPlanReasonUnrecognized:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ActionsAllowanceAccountStatus.
+const (
+	ActionsAllowanceAccountStatusNoAnswer        ActionsAllowanceAccountStatus = "no_answer"
+	ActionsAllowanceAccountStatusNotAllowed      ActionsAllowanceAccountStatus = "not_allowed"
+	ActionsAllowanceAccountStatusOk              ActionsAllowanceAccountStatus = "ok"
+	ActionsAllowanceAccountStatusOlderBilling    ActionsAllowanceAccountStatus = "older_billing"
+	ActionsAllowanceAccountStatusPersonalAccount ActionsAllowanceAccountStatus = "personal_account"
+	ActionsAllowanceAccountStatusPlanUnknown     ActionsAllowanceAccountStatus = "plan_unknown"
+)
+
+// Valid indicates whether the value is a known member of the ActionsAllowanceAccountStatus enum.
+func (e ActionsAllowanceAccountStatus) Valid() bool {
+	switch e {
+	case ActionsAllowanceAccountStatusNoAnswer:
+		return true
+	case ActionsAllowanceAccountStatusNotAllowed:
+		return true
+	case ActionsAllowanceAccountStatusOk:
+		return true
+	case ActionsAllowanceAccountStatusOlderBilling:
+		return true
+	case ActionsAllowanceAccountStatusPersonalAccount:
+		return true
+	case ActionsAllowanceAccountStatusPlanUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdvisoryListRefreshFailed.
 const (
 	AdvisoryListRefreshFailedFailed    AdvisoryListRefreshFailed = "failed"
@@ -2151,6 +2202,52 @@ type ActionLock struct {
 	// budget, `graphql` those that spend the GraphQL budget.
 	Scope string `json:"scope"`
 }
+
+// ActionsAllowance defines model for ActionsAllowance.
+type ActionsAllowance struct {
+	Accounts []ActionsAllowanceAccount `json:"accounts"`
+
+	// Month The calendar month in UTC, as `2026-03`.
+	Month string `json:"month"`
+}
+
+// ActionsAllowanceAccount defines model for ActionsAllowanceAccount.
+type ActionsAllowanceAccount struct {
+	Account     string   `json:"account"`
+	IncludedUsd *float32 `json:"includedUsd,omitempty"`
+
+	// Plan GitHub's name of the plan, only with `ok`.
+	Plan *string `json:"plan,omitempty"`
+
+	// PlanReason Why the plan is unknown, only with `plan_unknown`.
+	PlanReason   *ActionsAllowanceAccountPlanReason `json:"planReason,omitempty"`
+	RemainingUsd *float32                           `json:"remainingUsd,omitempty"`
+
+	// Status `ok` has every figure. `plan_unknown` has what was used and no
+	// allowance, for the reason in `planReason`. `not_allowed`: the
+	// App or the installation lacks the permission, or GitHub refused.
+	// `older_billing`: GitHub has no usage report for the account, as
+	// for one not on the enhanced billing platform. `no_answer`: GitHub
+	// could not be asked. `personal_account`: not read for a person's
+	// account.
+	Status ActionsAllowanceAccountStatus `json:"status"`
+
+	// UsedMinutes The month's compute minutes on the same repositories, paid ones included.
+	UsedMinutes *float32 `json:"usedMinutes,omitempty"`
+	UsedUsd     *float32 `json:"usedUsd,omitempty"`
+}
+
+// ActionsAllowanceAccountPlanReason Why the plan is unknown, only with `plan_unknown`.
+type ActionsAllowanceAccountPlanReason string
+
+// ActionsAllowanceAccountStatus `ok` has every figure. `plan_unknown` has what was used and no
+// allowance, for the reason in `planReason`. `not_allowed`: the
+// App or the installation lacks the permission, or GitHub refused.
+// `older_billing`: GitHub has no usage report for the account, as
+// for one not on the enhanced billing platform. `no_answer`: GitHub
+// could not be asked. `personal_account`: not read for a person's
+// account.
+type ActionsAllowanceAccountStatus string
 
 // Advisories The open dependency advisories on a repository's default branch, read
 // from GitHub's Dependabot alerts, or for a Forgejo repository from the
@@ -9157,6 +9254,34 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// GetActionsAllowance What is left of this month's included GitHub Actions use
+	//
+	// One entry per organization the GitHub App is installed on, enabled and
+	// not hidden, for the current calendar month in UTC. Personal accounts
+	// are listed as `personal_account` with no figures: GitHub reports a
+	// person's usage only to that person's own token, which this server
+	// doesn't use for it. Forgejo has no billing, so it never appears.
+	// `accounts` is empty with no GitHub App in use.
+	//
+	// `usedUsd` is the discounted amount of the month's Actions and Copilot
+	// sandbox compute on repositories that aren't public. Storage, self-hosted
+	// runners and public repositories are left out. A repository the board
+	// hasn't read counts as private, which can overstate the figure. One made
+	// public during the month takes its earlier use out, which understates
+	// it. `includedUsd` comes from
+	// the organization's plan and
+	// [GitHub's published amounts](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
+	// and `remainingUsd` is the difference, never below zero. A figure that
+	// isn't known is left out, never sent as zero.
+	//
+	// Reading it needs the App's optional organization permissions
+	// `organization_administration` and `organization_plan`, both read.
+	// A reading is kept for 15 minutes, and a failed or refused one for one
+	// minute.
+	//
+	// Corresponds with GET /api/v1/actions-allowance (the `GetActionsAllowance` operationId).
+	GetActionsAllowance(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAuthMethods Which ways of signing in the login page can offer
 	//
 	// Unauthenticated, and never cached (`Cache-Control: no-store`), because
@@ -9721,7 +9846,8 @@ type ClientInterface interface {
 	// and `workflows`; read for `checks`, `statuses`, `administration`,
 	// `vulnerability_alerts`, `secret_scanning_alerts`,
 	// `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
-	// `organization_self_hosted_runners` and `members`, both read. The
+	// `organization_self_hosted_runners`, `members`,
+	// `organization_administration` and `organization_plan`, all read. The
 	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
@@ -9776,7 +9902,8 @@ type ClientInterface interface {
 	// and `workflows`; read for `checks`, `statuses`, `administration`,
 	// `vulnerability_alerts`, `secret_scanning_alerts`,
 	// `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
-	// `organization_self_hosted_runners` and `members`, both read. The
+	// `organization_self_hosted_runners`, `members`,
+	// `organization_administration` and `organization_plan`, all read. The
 	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
@@ -12335,6 +12462,44 @@ type ClientInterface interface {
 	GetVersion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
+// GetActionsAllowance What is left of this month's included GitHub Actions use
+//
+// One entry per organization the GitHub App is installed on, enabled and
+// not hidden, for the current calendar month in UTC. Personal accounts
+// are listed as `personal_account` with no figures: GitHub reports a
+// person's usage only to that person's own token, which this server
+// doesn't use for it. Forgejo has no billing, so it never appears.
+// `accounts` is empty with no GitHub App in use.
+//
+// `usedUsd` is the discounted amount of the month's Actions and Copilot
+// sandbox compute on repositories that aren't public. Storage, self-hosted
+// runners and public repositories are left out. A repository the board
+// hasn't read counts as private, which can overstate the figure. One made
+// public during the month takes its earlier use out, which understates
+// it. `includedUsd` comes from
+// the organization's plan and
+// [GitHub's published amounts](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
+// and `remainingUsd` is the difference, never below zero. A figure that
+// isn't known is left out, never sent as zero.
+//
+// Reading it needs the App's optional organization permissions
+// `organization_administration` and `organization_plan`, both read.
+// A reading is kept for 15 minutes, and a failed or refused one for one
+// minute.
+//
+// Corresponds with GET /api/v1/actions-allowance (the `GetActionsAllowance` operationId).
+func (c *Client) GetActionsAllowance(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetActionsAllowanceRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetAuthMethods Which ways of signing in the login page can offer
 //
 // Unauthenticated, and never cached (`Cache-Control: no-store`), because
@@ -13049,7 +13214,8 @@ func (c *Client) FinishGitHubAppManifest(ctx context.Context, params *FinishGitH
 // and `workflows`; read for `checks`, `statuses`, `administration`,
 // `vulnerability_alerts`, `secret_scanning_alerts`,
 // `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
-// `organization_self_hosted_runners` and `members`, both read. The
+// `organization_self_hosted_runners`, `members`,
+// `organization_administration` and `organization_plan`, all read. The
 // suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
@@ -13114,7 +13280,8 @@ func (c *Client) StartGitHubAppManifestWithBody(ctx context.Context, contentType
 // and `workflows`; read for `checks`, `statuses`, `administration`,
 // `vulnerability_alerts`, `secret_scanning_alerts`,
 // `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
-// `organization_self_hosted_runners` and `members`, both read. The
+// `organization_self_hosted_runners`, `members`,
+// `organization_administration` and `organization_plan`, all read. The
 // suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
@@ -16631,6 +16798,33 @@ func (c *Client) GetVersion(ctx context.Context, reqEditors ...RequestEditorFn) 
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewGetActionsAllowanceRequest constructs an http.Request for the GetActionsAllowance method
+func NewGetActionsAllowanceRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/actions-allowance")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewGetAuthMethodsRequest constructs an http.Request for the GetAuthMethods method
@@ -20513,6 +20707,36 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// GetActionsAllowanceWithResponse What is left of this month's included GitHub Actions use
+	//
+	// One entry per organization the GitHub App is installed on, enabled and
+	// not hidden, for the current calendar month in UTC. Personal accounts
+	// are listed as `personal_account` with no figures: GitHub reports a
+	// person's usage only to that person's own token, which this server
+	// doesn't use for it. Forgejo has no billing, so it never appears.
+	// `accounts` is empty with no GitHub App in use.
+	//
+	// `usedUsd` is the discounted amount of the month's Actions and Copilot
+	// sandbox compute on repositories that aren't public. Storage, self-hosted
+	// runners and public repositories are left out. A repository the board
+	// hasn't read counts as private, which can overstate the figure. One made
+	// public during the month takes its earlier use out, which understates
+	// it. `includedUsd` comes from
+	// the organization's plan and
+	// [GitHub's published amounts](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
+	// and `remainingUsd` is the difference, never below zero. A figure that
+	// isn't known is left out, never sent as zero.
+	//
+	// Reading it needs the App's optional organization permissions
+	// `organization_administration` and `organization_plan`, both read.
+	// A reading is kept for 15 minutes, and a failed or refused one for one
+	// minute.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/actions-allowance (the `GetActionsAllowance` operationId).
+	GetActionsAllowanceWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetActionsAllowanceResponse, error)
+
 	// GetAuthMethodsWithResponse Which ways of signing in the login page can offer
 	//
 	// Unauthenticated, and never cached (`Cache-Control: no-store`), because
@@ -21091,7 +21315,8 @@ type ClientWithResponsesInterface interface {
 	// and `workflows`; read for `checks`, `statuses`, `administration`,
 	// `vulnerability_alerts`, `secret_scanning_alerts`,
 	// `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
-	// `organization_self_hosted_runners` and `members`, both read. The
+	// `organization_self_hosted_runners`, `members`,
+	// `organization_administration` and `organization_plan`, all read. The
 	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
@@ -21146,7 +21371,8 @@ type ClientWithResponsesInterface interface {
 	// and `workflows`; read for `checks`, `statuses`, `administration`,
 	// `vulnerability_alerts`, `secret_scanning_alerts`,
 	// `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
-	// `organization_self_hosted_runners` and `members`, both read. The
+	// `organization_self_hosted_runners`, `members`,
+	// `organization_administration` and `organization_plan`, all read. The
 	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
@@ -23765,6 +23991,61 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/version (the `GetVersion` operationId).
 	GetVersionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVersionResponse, error)
+}
+
+type GetActionsAllowanceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ActionsAllowance
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetActionsAllowanceResponse) GetJSON200() *ActionsAllowance {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetActionsAllowanceResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetActionsAllowanceResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetActionsAllowanceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetActionsAllowanceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetActionsAllowanceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetActionsAllowanceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // GetAuthMethodsResponse200Headers the declared response headers of an HTTP 200 response for GetAuthMethods
@@ -28786,6 +29067,42 @@ func (r GetVersionResponse) ContentType() string {
 	return ""
 }
 
+// GetActionsAllowanceWithResponse What is left of this month's included GitHub Actions use
+//
+// One entry per organization the GitHub App is installed on, enabled and
+// not hidden, for the current calendar month in UTC. Personal accounts
+// are listed as `personal_account` with no figures: GitHub reports a
+// person's usage only to that person's own token, which this server
+// doesn't use for it. Forgejo has no billing, so it never appears.
+// `accounts` is empty with no GitHub App in use.
+//
+// `usedUsd` is the discounted amount of the month's Actions and Copilot
+// sandbox compute on repositories that aren't public. Storage, self-hosted
+// runners and public repositories are left out. A repository the board
+// hasn't read counts as private, which can overstate the figure. One made
+// public during the month takes its earlier use out, which understates
+// it. `includedUsd` comes from
+// the organization's plan and
+// [GitHub's published amounts](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
+// and `remainingUsd` is the difference, never below zero. A figure that
+// isn't known is left out, never sent as zero.
+//
+// Reading it needs the App's optional organization permissions
+// `organization_administration` and `organization_plan`, both read.
+// A reading is kept for 15 minutes, and a failed or refused one for one
+// minute.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/actions-allowance (the `GetActionsAllowance` operationId).
+func (c *ClientWithResponses) GetActionsAllowanceWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetActionsAllowanceResponse, error) {
+	rsp, err := c.GetActionsAllowance(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetActionsAllowanceResponse(rsp)
+}
+
 // GetAuthMethodsWithResponse Which ways of signing in the login page can offer
 //
 // Unauthenticated, and never cached (`Cache-Control: no-store`), because
@@ -29454,7 +29771,8 @@ func (c *ClientWithResponses) FinishGitHubAppManifestWithResponse(ctx context.Co
 // and `workflows`; read for `checks`, `statuses`, `administration`,
 // `vulnerability_alerts`, `secret_scanning_alerts`,
 // `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
-// `organization_self_hosted_runners` and `members`, both read. The
+// `organization_self_hosted_runners`, `members`,
+// `organization_administration` and `organization_plan`, all read. The
 // suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
@@ -29515,7 +29833,8 @@ func (c *ClientWithResponses) StartGitHubAppManifestWithBodyWithResponse(ctx con
 // and `workflows`; read for `checks`, `statuses`, `administration`,
 // `vulnerability_alerts`, `secret_scanning_alerts`,
 // `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
-// `organization_self_hosted_runners` and `members`, both read. The
+// `organization_self_hosted_runners`, `members`,
+// `organization_administration` and `organization_plan`, all read. The
 // suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
@@ -32710,6 +33029,46 @@ func (c *ClientWithResponses) GetVersionWithResponse(ctx context.Context, reqEdi
 		return nil, err
 	}
 	return ParseGetVersionResponse(rsp)
+}
+
+// ParseGetActionsAllowanceResponse parses an HTTP response from a GetActionsAllowanceWithResponse call
+func ParseGetActionsAllowanceResponse(rsp *http.Response) (*GetActionsAllowanceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetActionsAllowanceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ActionsAllowance
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseGetAuthMethodsResponse parses an HTTP response from a GetAuthMethodsWithResponse call
