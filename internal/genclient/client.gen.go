@@ -2246,8 +2246,9 @@ type ActionsAllowanceAccount struct {
 	// App or the installation lacks the permission, or GitHub refused.
 	// `older_billing`: GitHub has no usage report for the account, as
 	// for one not on the enhanced billing platform. `no_answer`: GitHub
-	// could not be asked. `personal_account`: not read for a person's
-	// account.
+	// could not be asked. `personal_account`: a person's account that
+	// isn't the linked GitHub account, or whose link needs signing in
+	// again.
 	Status ActionsAllowanceAccountStatus `json:"status"`
 
 	// UsedMinutes The month's compute minutes on the same repositories, paid ones included.
@@ -2263,8 +2264,9 @@ type ActionsAllowanceAccountPlanReason string
 // App or the installation lacks the permission, or GitHub refused.
 // `older_billing`: GitHub has no usage report for the account, as
 // for one not on the enhanced billing platform. `no_answer`: GitHub
-// could not be asked. `personal_account`: not read for a person's
-// account.
+// could not be asked. `personal_account`: a person's account that
+// isn't the linked GitHub account, or whose link needs signing in
+// again.
 type ActionsAllowanceAccountStatus string
 
 // Advisories The open dependency advisories on a repository's default branch, read
@@ -9329,12 +9331,12 @@ type ClientInterface interface {
 
 	// GetActionsAllowance What is left of this month's included GitHub Actions use
 	//
-	// One entry per organization the GitHub App is installed on, enabled and
-	// not hidden, for the current calendar month in UTC. Personal accounts
-	// are listed as `personal_account` with no figures: GitHub reports a
-	// person's usage only to that person's own token, which this server
-	// doesn't use for it. Forgejo has no billing, so it never appears.
-	// `accounts` is empty with no GitHub App in use.
+	// One entry per account the GitHub App is installed on, enabled and not
+	// hidden, for the current calendar month in UTC. GitHub reports a
+	// person's usage only to that person's own token, so a personal account
+	// has figures only when it is the linked GitHub account, and any other is
+	// listed as `personal_account` with none. Forgejo has no billing, so it
+	// never appears. `accounts` is empty with no GitHub App in use.
 	//
 	// `usedUsd` is the discounted amount of the month's Actions and Copilot
 	// sandbox compute on repositories that aren't public. Storage, self-hosted
@@ -9342,13 +9344,15 @@ type ClientInterface interface {
 	// hasn't read counts as private, which can overstate the figure. One made
 	// public during the month takes its earlier use out, which understates
 	// it. `includedUsd` comes from
-	// the organization's plan and
+	// the account's plan and
 	// [GitHub's published amounts](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
 	// and `remainingUsd` is the difference, never below zero. A figure that
 	// isn't known is left out, never sent as zero.
 	//
-	// Reading it needs the App's optional organization permissions
-	// `organization_administration` and `organization_plan`, both read.
+	// An organization needs the App's optional organization permissions
+	// `organization_administration` and `organization_plan`, both read. A
+	// personal account needs the App's optional account permission Plan
+	// read, added by hand and approved by that person.
 	// A reading is kept for 15 minutes, and a failed or refused one for one
 	// minute.
 	//
@@ -12554,12 +12558,12 @@ type ClientInterface interface {
 
 // GetActionsAllowance What is left of this month's included GitHub Actions use
 //
-// One entry per organization the GitHub App is installed on, enabled and
-// not hidden, for the current calendar month in UTC. Personal accounts
-// are listed as `personal_account` with no figures: GitHub reports a
-// person's usage only to that person's own token, which this server
-// doesn't use for it. Forgejo has no billing, so it never appears.
-// `accounts` is empty with no GitHub App in use.
+// One entry per account the GitHub App is installed on, enabled and not
+// hidden, for the current calendar month in UTC. GitHub reports a
+// person's usage only to that person's own token, so a personal account
+// has figures only when it is the linked GitHub account, and any other is
+// listed as `personal_account` with none. Forgejo has no billing, so it
+// never appears. `accounts` is empty with no GitHub App in use.
 //
 // `usedUsd` is the discounted amount of the month's Actions and Copilot
 // sandbox compute on repositories that aren't public. Storage, self-hosted
@@ -12567,13 +12571,15 @@ type ClientInterface interface {
 // hasn't read counts as private, which can overstate the figure. One made
 // public during the month takes its earlier use out, which understates
 // it. `includedUsd` comes from
-// the organization's plan and
+// the account's plan and
 // [GitHub's published amounts](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
 // and `remainingUsd` is the difference, never below zero. A figure that
 // isn't known is left out, never sent as zero.
 //
-// Reading it needs the App's optional organization permissions
-// `organization_administration` and `organization_plan`, both read.
+// An organization needs the App's optional organization permissions
+// `organization_administration` and `organization_plan`, both read. A
+// personal account needs the App's optional account permission Plan
+// read, added by hand and approved by that person.
 // A reading is kept for 15 minutes, and a failed or refused one for one
 // minute.
 //
@@ -20892,12 +20898,12 @@ type ClientWithResponsesInterface interface {
 
 	// GetActionsAllowanceWithResponse What is left of this month's included GitHub Actions use
 	//
-	// One entry per organization the GitHub App is installed on, enabled and
-	// not hidden, for the current calendar month in UTC. Personal accounts
-	// are listed as `personal_account` with no figures: GitHub reports a
-	// person's usage only to that person's own token, which this server
-	// doesn't use for it. Forgejo has no billing, so it never appears.
-	// `accounts` is empty with no GitHub App in use.
+	// One entry per account the GitHub App is installed on, enabled and not
+	// hidden, for the current calendar month in UTC. GitHub reports a
+	// person's usage only to that person's own token, so a personal account
+	// has figures only when it is the linked GitHub account, and any other is
+	// listed as `personal_account` with none. Forgejo has no billing, so it
+	// never appears. `accounts` is empty with no GitHub App in use.
 	//
 	// `usedUsd` is the discounted amount of the month's Actions and Copilot
 	// sandbox compute on repositories that aren't public. Storage, self-hosted
@@ -20905,13 +20911,15 @@ type ClientWithResponsesInterface interface {
 	// hasn't read counts as private, which can overstate the figure. One made
 	// public during the month takes its earlier use out, which understates
 	// it. `includedUsd` comes from
-	// the organization's plan and
+	// the account's plan and
 	// [GitHub's published amounts](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
 	// and `remainingUsd` is the difference, never below zero. A figure that
 	// isn't known is left out, never sent as zero.
 	//
-	// Reading it needs the App's optional organization permissions
-	// `organization_administration` and `organization_plan`, both read.
+	// An organization needs the App's optional organization permissions
+	// `organization_administration` and `organization_plan`, both read. A
+	// personal account needs the App's optional account permission Plan
+	// read, added by hand and approved by that person.
 	// A reading is kept for 15 minutes, and a failed or refused one for one
 	// minute.
 	//
@@ -29368,12 +29376,12 @@ func (r GetVersionResponse) ContentType() string {
 
 // GetActionsAllowanceWithResponse What is left of this month's included GitHub Actions use
 //
-// One entry per organization the GitHub App is installed on, enabled and
-// not hidden, for the current calendar month in UTC. Personal accounts
-// are listed as `personal_account` with no figures: GitHub reports a
-// person's usage only to that person's own token, which this server
-// doesn't use for it. Forgejo has no billing, so it never appears.
-// `accounts` is empty with no GitHub App in use.
+// One entry per account the GitHub App is installed on, enabled and not
+// hidden, for the current calendar month in UTC. GitHub reports a
+// person's usage only to that person's own token, so a personal account
+// has figures only when it is the linked GitHub account, and any other is
+// listed as `personal_account` with none. Forgejo has no billing, so it
+// never appears. `accounts` is empty with no GitHub App in use.
 //
 // `usedUsd` is the discounted amount of the month's Actions and Copilot
 // sandbox compute on repositories that aren't public. Storage, self-hosted
@@ -29381,13 +29389,15 @@ func (r GetVersionResponse) ContentType() string {
 // hasn't read counts as private, which can overstate the figure. One made
 // public during the month takes its earlier use out, which understates
 // it. `includedUsd` comes from
-// the organization's plan and
+// the account's plan and
 // [GitHub's published amounts](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
 // and `remainingUsd` is the difference, never below zero. A figure that
 // isn't known is left out, never sent as zero.
 //
-// Reading it needs the App's optional organization permissions
-// `organization_administration` and `organization_plan`, both read.
+// An organization needs the App's optional organization permissions
+// `organization_administration` and `organization_plan`, both read. A
+// personal account needs the App's optional account permission Plan
+// read, added by hand and approved by that person.
 // A reading is kept for 15 minutes, and a failed or refused one for one
 // minute.
 //
