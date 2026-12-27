@@ -9941,7 +9941,8 @@ type ClientInterface interface {
 	// `vulnerability_alerts`, `secret_scanning_alerts`,
 	// `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
 	// `organization_self_hosted_runners`, `members`,
-	// `organization_administration` and `organization_plan`, all read. The
+	// `organization_administration`, `organization_plan` and
+	// `organization_personal_access_tokens`, all read. The
 	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
@@ -9997,7 +9998,8 @@ type ClientInterface interface {
 	// `vulnerability_alerts`, `secret_scanning_alerts`,
 	// `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
 	// `organization_self_hosted_runners`, `members`,
-	// `organization_administration` and `organization_plan`, all read. The
+	// `organization_administration`, `organization_plan` and
+	// `organization_personal_access_tokens`, all read. The
 	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
@@ -13338,7 +13340,8 @@ func (c *Client) FinishGitHubAppManifest(ctx context.Context, params *FinishGitH
 // `vulnerability_alerts`, `secret_scanning_alerts`,
 // `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
 // `organization_self_hosted_runners`, `members`,
-// `organization_administration` and `organization_plan`, all read. The
+// `organization_administration`, `organization_plan` and
+// `organization_personal_access_tokens`, all read. The
 // suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
@@ -13404,7 +13407,8 @@ func (c *Client) StartGitHubAppManifestWithBody(ctx context.Context, contentType
 // `vulnerability_alerts`, `secret_scanning_alerts`,
 // `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
 // `organization_self_hosted_runners`, `members`,
-// `organization_administration` and `organization_plan`, all read. The
+// `organization_administration`, `organization_plan` and
+// `organization_personal_access_tokens`, all read. The
 // suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
@@ -21526,7 +21530,8 @@ type ClientWithResponsesInterface interface {
 	// `vulnerability_alerts`, `secret_scanning_alerts`,
 	// `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
 	// `organization_self_hosted_runners`, `members`,
-	// `organization_administration` and `organization_plan`, all read. The
+	// `organization_administration`, `organization_plan` and
+	// `organization_personal_access_tokens`, all read. The
 	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
@@ -21582,7 +21587,8 @@ type ClientWithResponsesInterface interface {
 	// `vulnerability_alerts`, `secret_scanning_alerts`,
 	// `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
 	// `organization_self_hosted_runners`, `members`,
-	// `organization_administration` and `organization_plan`, all read. The
+	// `organization_administration`, `organization_plan` and
+	// `organization_personal_access_tokens`, all read. The
 	// suggested `name` is
 	// unique and at most 34 characters; the person can change it on GitHub.
 	//
@@ -30106,7 +30112,8 @@ func (c *ClientWithResponses) FinishGitHubAppManifestWithResponse(ctx context.Co
 // `vulnerability_alerts`, `secret_scanning_alerts`,
 // `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
 // `organization_self_hosted_runners`, `members`,
-// `organization_administration` and `organization_plan`, all read. The
+// `organization_administration`, `organization_plan` and
+// `organization_personal_access_tokens`, all read. The
 // suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
@@ -30168,7 +30175,8 @@ func (c *ClientWithResponses) StartGitHubAppManifestWithBodyWithResponse(ctx con
 // `vulnerability_alerts`, `secret_scanning_alerts`,
 // `repository_advisories`, `security_events`, `deployments` and `metadata`. Its organization permissions are
 // `organization_self_hosted_runners`, `members`,
-// `organization_administration` and `organization_plan`, all read. The
+// `organization_administration`, `organization_plan` and
+// `organization_personal_access_tokens`, all read. The
 // suggested `name` is
 // unique and at most 34 characters; the person can change it on GitHub.
 //
