@@ -678,6 +678,48 @@ func (e ForgeHealthCause) Valid() bool {
 	}
 }
 
+// Defines values for ForgeNotificationKind.
+const (
+	Assigned      ForgeNotificationKind = "assigned"
+	Mention       ForgeNotificationKind = "mention"
+	ReviewRequest ForgeNotificationKind = "reviewRequest"
+)
+
+// Valid indicates whether the value is a known member of the ForgeNotificationKind enum.
+func (e ForgeNotificationKind) Valid() bool {
+	switch e {
+	case Assigned:
+		return true
+	case Mention:
+		return true
+	case ReviewRequest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ForgeNotificationsForgejo.
+const (
+	ForgeNotificationsForgejoOff         ForgeNotificationsForgejo = "off"
+	ForgeNotificationsForgejoOn          ForgeNotificationsForgejo = "on"
+	ForgeNotificationsForgejoUnavailable ForgeNotificationsForgejo = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the ForgeNotificationsForgejo enum.
+func (e ForgeNotificationsForgejo) Valid() bool {
+	switch e {
+	case ForgeNotificationsForgejoOff:
+		return true
+	case ForgeNotificationsForgejoOn:
+		return true
+	case ForgeNotificationsForgejoUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GitHubAppWebhook.
 const (
 	NotSet    GitHubAppWebhook = "not_set"
@@ -3968,6 +4010,58 @@ type ForgeHealth struct {
 // errorKind). A client words it, "slow to answer" or "starting up",
 // and does not call the rows live.
 type ForgeHealthCause string
+
+// ForgeNotification defines model for ForgeNotification.
+type ForgeNotification struct {
+	// At When the mention, assignment or request happened, or the
+	// notification's last update where the forge shows no event for it.
+	At    time.Time `json:"at"`
+	Forge Forge     `json:"forge"`
+
+	// FullName The repository, as owner/name.
+	FullName string `json:"fullName"`
+
+	// Hidden True while this item is hidden. Absent otherwise.
+	Hidden *bool `json:"hidden,omitempty"`
+
+	// HiddenUntil When the hide ends by itself. Absent when it has none.
+	HiddenUntil *time.Time `json:"hiddenUntil,omitempty"`
+
+	// HideId Names what put the item here to POST /api/v1/needs-you/hide and
+	// /unhide, as kind `notification`. A later mention has another one.
+	// Send it back as it is, and don't read anything into it.
+	HideId        *string `json:"hideId,omitempty"`
+	IsPullRequest bool    `json:"isPullRequest"`
+
+	// Kind What is true of the item: the account was mentioned in it, is
+	// assigned to it, or has its review requested. Where more than one
+	// holds, the newest wins.
+	Kind   ForgeNotificationKind `json:"kind"`
+	Number int                   `json:"number"`
+	Title  string                `json:"title"`
+
+	// Url The issue or pull request on the forge.
+	Url string `json:"url"`
+}
+
+// ForgeNotificationKind What is true of the item: the account was mentioned in it, is
+// assigned to it, or has its review requested. Where more than one
+// holds, the newest wins.
+type ForgeNotificationKind string
+
+// ForgeNotifications defines model for ForgeNotifications.
+type ForgeNotifications struct {
+	// Forgejo `on` when the list was read. `off` when the linked account did not
+	// grant `read:notification`, or no Forgejo is connected.
+	// `unavailable` when Forgejo refuses to list them.
+	Forgejo       ForgeNotificationsForgejo `json:"forgejo"`
+	Notifications []ForgeNotification       `json:"notifications"`
+}
+
+// ForgeNotificationsForgejo `on` when the list was read. `off` when the linked account did not
+// grant `read:notification`, or no Forgejo is connected.
+// `unavailable` when Forgejo refuses to list them.
+type ForgeNotificationsForgejo string
 
 // ForgejoInstanceCheck defines model for ForgejoInstanceCheck.
 type ForgejoInstanceCheck struct {
@@ -7702,6 +7796,11 @@ type SettingsResponse struct {
 	// none is linked. Never a token.
 	ForgejoLogin string `json:"forgejoLogin"`
 
+	// ForgejoNotifications True when the connected Forgejo link was granted
+	// `read:notification`, so the forge's notifications can be read.
+	// Absent otherwise.
+	ForgejoNotifications *bool `json:"forgejoNotifications,omitempty"`
+
 	// ForgejoOAuthConnected Whether a Forgejo account is linked with OAuth. It says only
 	// that one is on file; the access and refresh tokens are never
 	// returned.
@@ -7847,6 +7946,7 @@ type SettingsSummary struct {
 	// account is linked, and until the address has been read.
 	ForgejoAvatarUrl        *string `json:"forgejoAvatarUrl,omitempty"`
 	ForgejoLogin            string  `json:"forgejoLogin"`
+	ForgejoNotifications    *bool   `json:"forgejoNotifications,omitempty"`
 	ForgejoOAuthConnected   bool    `json:"forgejoOAuthConnected"`
 	ForgejoOAuthNeedsSignIn *bool   `json:"forgejoOAuthNeedsSignIn,omitempty"`
 	ForgejoSignInEnabled    *bool   `json:"forgejoSignInEnabled,omitempty"`
@@ -7921,7 +8021,8 @@ type SetupForgejo struct {
 	// RepositoryCount Repositories the board sees on Forgejo as of its last refresh.
 	RepositoryCount int `json:"repositoryCount"`
 
-	// Scopes The permissions the dashboard asks for, as Forgejo names them.
+	// Scopes The permissions the next sign-in asks for, as Forgejo names them.
+	// `read:notification` is among them only once it was granted.
 	Scopes []string `json:"scopes"`
 }
 
@@ -9743,7 +9844,8 @@ type ClientInterface interface {
 	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
 	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-	// `account_unreadable`, `forge_unreachable`, `rate_limited` or
+	// `account_unreadable`, `forge_unreachable`, `rate_limited`,
+	// `grant_exists` (see `SetupErrorCode`; Forgejo only) or
 	// `internal`. `forge_unreachable` means the forge didn't answer, or
 	// answered with a server error. When the account is the linked one but
 	// the forge has rejected the link stored for it (a revoked or expired
@@ -9859,6 +9961,26 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/dashboard/refresh (the `RefreshDashboard` operationId).
 	RefreshDashboard(ctx context.Context, params *RefreshDashboardParams, body RefreshDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListForgeNotifications The unread forge notifications that need the account
+	//
+	// Each followed Forgejo issue or pull request with an unread notification
+	// that mentions the account, is assigned to it or asks for its own review
+	// (a request made of a team has no entry),
+	// newest first, one entry per item. Read or done on Forgejo, it is gone
+	// at the next read. A repository ignored for pull requests or for issues
+	// has none of that kind. GitHub notifications aren't listed.
+	//
+	// `forgejo` is `off` when the linked account did not grant
+	// `read:notification`, and then Forgejo is not asked.
+	//
+	// Nothing is marked as read on Forgejo. A list is kept for a minute and a
+	// refusal for five, so a reload isn't another read. The list is never in
+	// the dashboard snapshot or the stream. The answer is sent with
+	// `Cache-Control: no-store`.
+	//
+	// Corresponds with GET /api/v1/forge-notifications (the `ListForgeNotifications` operationId).
+	ListForgeNotifications(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CloseIssueWithBody Close one issue, on the signed-in user's behalf
 	//
@@ -13070,7 +13192,8 @@ func (c *Client) StartGitHubAppManifest(ctx context.Context, body StartGitHubApp
 // chosen at begin, else `/`. Anything else redirects to `/login.html` with
 // `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 // `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-// `account_unreadable`, `forge_unreachable`, `rate_limited` or
+// `account_unreadable`, `forge_unreachable`, `rate_limited`,
+// `grant_exists` (see `SetupErrorCode`; Forgejo only) or
 // `internal`. `forge_unreachable` means the forge didn't answer, or
 // answered with a server error. When the account is the linked one but
 // the forge has rejected the link stored for it (a revoked or expired
@@ -13227,6 +13350,36 @@ func (c *Client) RefreshDashboardWithBody(ctx context.Context, params *RefreshDa
 // Corresponds with POST /api/v1/dashboard/refresh (the `RefreshDashboard` operationId).
 func (c *Client) RefreshDashboard(ctx context.Context, params *RefreshDashboardParams, body RefreshDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRefreshDashboardRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListForgeNotifications The unread forge notifications that need the account
+//
+// Each followed Forgejo issue or pull request with an unread notification
+// that mentions the account, is assigned to it or asks for its own review
+// (a request made of a team has no entry),
+// newest first, one entry per item. Read or done on Forgejo, it is gone
+// at the next read. A repository ignored for pull requests or for issues
+// has none of that kind. GitHub notifications aren't listed.
+//
+// `forgejo` is `off` when the linked account did not grant
+// `read:notification`, and then Forgejo is not asked.
+//
+// Nothing is marked as read on Forgejo. A list is kept for a minute and a
+// refusal for five, so a reload isn't another read. The list is never in
+// the dashboard snapshot or the stream. The answer is sent with
+// `Cache-Control: no-store`.
+//
+// Corresponds with GET /api/v1/forge-notifications (the `ListForgeNotifications` operationId).
+func (c *Client) ListForgeNotifications(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListForgeNotificationsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -17296,6 +17449,33 @@ func NewRefreshDashboardRequestWithBody(server string, params *RefreshDashboardP
 	return req, nil
 }
 
+// NewListForgeNotificationsRequest constructs an http.Request for the ListForgeNotifications method
+func NewListForgeNotificationsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/forge-notifications")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCloseIssueRequest calls the generic CloseIssue builder with application/json body
 func NewCloseIssueRequest(server string, body CloseIssueJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -21034,7 +21214,8 @@ type ClientWithResponsesInterface interface {
 	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
 	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-	// `account_unreadable`, `forge_unreachable`, `rate_limited` or
+	// `account_unreadable`, `forge_unreachable`, `rate_limited`,
+	// `grant_exists` (see `SetupErrorCode`; Forgejo only) or
 	// `internal`. `forge_unreachable` means the forge didn't answer, or
 	// answered with a server error. When the account is the linked one but
 	// the forge has rejected the link stored for it (a revoked or expired
@@ -21156,6 +21337,28 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/dashboard/refresh (the `RefreshDashboard` operationId).
 	RefreshDashboardWithResponse(ctx context.Context, params *RefreshDashboardParams, body RefreshDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*RefreshDashboardResponse, error)
+
+	// ListForgeNotificationsWithResponse The unread forge notifications that need the account
+	//
+	// Each followed Forgejo issue or pull request with an unread notification
+	// that mentions the account, is assigned to it or asks for its own review
+	// (a request made of a team has no entry),
+	// newest first, one entry per item. Read or done on Forgejo, it is gone
+	// at the next read. A repository ignored for pull requests or for issues
+	// has none of that kind. GitHub notifications aren't listed.
+	//
+	// `forgejo` is `off` when the linked account did not grant
+	// `read:notification`, and then Forgejo is not asked.
+	//
+	// Nothing is marked as read on Forgejo. A list is kept for a minute and a
+	// refusal for five, so a reload isn't another read. The list is never in
+	// the dashboard snapshot or the stream. The answer is sent with
+	// `Cache-Control: no-store`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/forge-notifications (the `ListForgeNotifications` operationId).
+	ListForgeNotificationsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListForgeNotificationsResponse, error)
 
 	// CloseIssueWithBodyWithResponse Close one issue, on the signed-in user's behalf
 	//
@@ -24621,6 +24824,89 @@ func (r RefreshDashboardResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RefreshDashboardResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListForgeNotificationsResponse200Headers the declared response headers of an HTTP 200 response for ListForgeNotifications
+type ListForgeNotificationsResponse200Headers struct {
+	CacheControl *string
+}
+
+type ListForgeNotificationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ForgeNotifications
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListForgeNotificationsResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListForgeNotificationsResponse) GetJSON200() *ForgeNotifications {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListForgeNotificationsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListForgeNotificationsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ListForgeNotificationsResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListForgeNotificationsResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r ListForgeNotificationsResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r ListForgeNotificationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListForgeNotificationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListForgeNotificationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListForgeNotificationsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -29303,7 +29589,8 @@ func (c *ClientWithResponses) StartGitHubAppManifestWithResponse(ctx context.Con
 // chosen at begin, else `/`. Anything else redirects to `/login.html` with
 // `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
 // `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-// `account_unreadable`, `forge_unreachable`, `rate_limited` or
+// `account_unreadable`, `forge_unreachable`, `rate_limited`,
+// `grant_exists` (see `SetupErrorCode`; Forgejo only) or
 // `internal`. `forge_unreachable` means the forge didn't answer, or
 // answered with a server error. When the account is the linked one but
 // the forge has rejected the link stored for it (a revoked or expired
@@ -29454,6 +29741,34 @@ func (c *ClientWithResponses) RefreshDashboardWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseRefreshDashboardResponse(rsp)
+}
+
+// ListForgeNotificationsWithResponse The unread forge notifications that need the account
+//
+// Each followed Forgejo issue or pull request with an unread notification
+// that mentions the account, is assigned to it or asks for its own review
+// (a request made of a team has no entry),
+// newest first, one entry per item. Read or done on Forgejo, it is gone
+// at the next read. A repository ignored for pull requests or for issues
+// has none of that kind. GitHub notifications aren't listed.
+//
+// `forgejo` is `off` when the linked account did not grant
+// `read:notification`, and then Forgejo is not asked.
+//
+// Nothing is marked as read on Forgejo. A list is kept for a minute and a
+// refusal for five, so a reload isn't another read. The list is never in
+// the dashboard snapshot or the stream. The answer is sent with
+// `Cache-Control: no-store`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/forge-notifications (the `ListForgeNotifications` operationId).
+func (c *ClientWithResponses) ListForgeNotificationsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListForgeNotificationsResponse, error) {
+	rsp, err := c.ListForgeNotifications(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListForgeNotificationsResponse(rsp)
 }
 
 // CloseIssueWithBodyWithResponse Close one issue, on the signed-in user's behalf
@@ -33250,6 +33565,80 @@ func ParseRefreshDashboardResponse(rsp *http.Response) (*RefreshDashboardRespons
 				return nil, err
 			}
 			headers.RetryAfter = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListForgeNotificationsResponse parses an HTTP response from a ListForgeNotificationsWithResponse call
+func ParseListForgeNotificationsResponse(rsp *http.Response) (*ListForgeNotificationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListForgeNotificationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ForgeNotifications
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListForgeNotificationsResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
 		}
 		response.Headers200 = &headers
 	}
