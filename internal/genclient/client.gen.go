@@ -2250,8 +2250,14 @@ type ActionsAllowance struct {
 
 // ActionsAllowanceAccount defines model for ActionsAllowanceAccount.
 type ActionsAllowanceAccount struct {
-	Account     string   `json:"account"`
-	IncludedUsd *float32 `json:"includedUsd,omitempty"`
+	Account string `json:"account"`
+
+	// ApprovalNeeded Only with `not_allowed`, and only for the linked account: the App
+	// asks for the account permission Plan and GitHub refused the read
+	// all the same. The person has to authorize the App again, by linking
+	// the account again. GitHub sends no email about it.
+	ApprovalNeeded *bool    `json:"approvalNeeded,omitempty"`
+	IncludedUsd    *float32 `json:"includedUsd,omitempty"`
 
 	// Plan GitHub's name of the plan, only with `ok`.
 	Plan *string `json:"plan,omitempty"`
@@ -9393,7 +9399,7 @@ type ClientInterface interface {
 	// An organization needs the App's optional organization permissions
 	// `organization_administration` and `organization_plan`, both read. A
 	// personal account needs the App's optional account permission Plan
-	// read, added by hand and approved by that person.
+	// read, added by hand and authorized by that person.
 	// A reading is kept for 15 minutes, and a failed or refused one for one
 	// minute.
 	//
@@ -12622,7 +12628,7 @@ type ClientInterface interface {
 // An organization needs the App's optional organization permissions
 // `organization_administration` and `organization_plan`, both read. A
 // personal account needs the App's optional account permission Plan
-// read, added by hand and approved by that person.
+// read, added by hand and authorized by that person.
 // A reading is kept for 15 minutes, and a failed or refused one for one
 // minute.
 //
@@ -20964,7 +20970,7 @@ type ClientWithResponsesInterface interface {
 	// An organization needs the App's optional organization permissions
 	// `organization_administration` and `organization_plan`, both read. A
 	// personal account needs the App's optional account permission Plan
-	// read, added by hand and approved by that person.
+	// read, added by hand and authorized by that person.
 	// A reading is kept for 15 minutes, and a failed or refused one for one
 	// minute.
 	//
@@ -29444,7 +29450,7 @@ func (r GetVersionResponse) ContentType() string {
 // An organization needs the App's optional organization permissions
 // `organization_administration` and `organization_plan`, both read. A
 // personal account needs the App's optional account permission Plan
-// read, added by hand and approved by that person.
+// read, added by hand and authorized by that person.
 // A reading is kept for 15 minutes, and a failed or refused one for one
 // minute.
 //
