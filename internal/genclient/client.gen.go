@@ -1173,6 +1173,24 @@ func (e MergeFactsState) Valid() bool {
 	}
 }
 
+// Defines values for MergeQueuePlaceState.
+const (
+	MergeQueuePlaceStateDropped MergeQueuePlaceState = "dropped"
+	MergeQueuePlaceStateQueued  MergeQueuePlaceState = "queued"
+)
+
+// Valid indicates whether the value is a known member of the MergeQueuePlaceState enum.
+func (e MergeQueuePlaceState) Valid() bool {
+	switch e {
+	case MergeQueuePlaceStateDropped:
+		return true
+	case MergeQueuePlaceStateQueued:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MergeStackJobPhase.
 const (
 	Merging     MergeStackJobPhase = "merging"
@@ -5702,6 +5720,24 @@ type MergeFacts struct {
 // MergeFactsState The chip. Empty when `held` is false.
 type MergeFactsState string
 
+// MergeQueuePlace A pull request's place in its GitHub merge queue, or why it left the
+// queue without merging. Absent on every other pull request.
+type MergeQueuePlace struct {
+	// Position The position GitHub gives a queued pull request.
+	Position *int `json:"position,omitempty"`
+
+	// Reason Why a dropped pull request left. `none` is GitHub giving no reason,
+	// `other` one this service doesn't know.
+	Reason *string              `json:"reason,omitempty"`
+	State  MergeQueuePlaceState `json:"state"`
+
+	// Unmergeable GitHub says the queued pull request can't merge as it is.
+	Unmergeable *bool `json:"unmergeable,omitempty"`
+}
+
+// MergeQueuePlaceState defines model for MergeQueuePlace.State.
+type MergeQueuePlaceState string
+
 // MergeStackJob A stack being merged in order.
 type MergeStackJob struct {
 	// Base The branch the bottom member targets, and the one each child is pointed at once its parent merges.
@@ -6774,6 +6810,10 @@ type PullRequest struct {
 	// a change made since the last read shows in the merge before it
 	// shows here.
 	MergeMethod *PullRequestMergeMethod `json:"mergeMethod,omitempty"`
+
+	// MergeQueuePlace A pull request's place in its GitHub merge queue, or why it left the
+	// queue without merging. Absent on every other pull request.
+	MergeQueuePlace *MergeQueuePlace `json:"mergeQueuePlace,omitempty"`
 
 	// MergeStatus A pull request's mergeable/blocked state, as coarse as every forge
 	// this service talks to can agree on. "blocked" covers anything
