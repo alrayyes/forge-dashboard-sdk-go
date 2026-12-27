@@ -3757,6 +3757,21 @@ type FailedInstallation struct {
 	InstallationId int64 `json:"installationId"`
 }
 
+// FailedJob One job of a workflow run that failed.
+type FailedJob struct {
+	// Attempt Which attempt of the run or job this is. Absent when the forge didn't say.
+	Attempt *int `json:"attempt,omitempty"`
+
+	// CompletedAt When the job finished. Absent when the forge didn't say.
+	CompletedAt *time.Time `json:"completedAt,omitempty"`
+
+	// JobId The id to pass to GET /api/v1/checks/log.
+	JobId int `json:"jobId"`
+
+	// Name The job's name.
+	Name string `json:"name"`
+}
+
 // Forge defines model for Forge.
 type Forge string
 
@@ -7807,6 +7822,14 @@ type ScheduledFailure struct {
 	Workflow string `json:"workflow"`
 }
 
+// ScheduledRunFailedJobs defines model for ScheduledRunFailedJobs.
+type ScheduledRunFailedJobs struct {
+	Jobs []FailedJob `json:"jobs"`
+
+	// Reason Why `jobs` is empty, as a sentence a person can read. Absent otherwise.
+	Reason *string `json:"reason,omitempty"`
+}
+
 // ServerEvent One thing the server did. A field with nothing to say is left out.
 type ServerEvent struct {
 	Actor *string `json:"actor,omitempty"`
@@ -8514,6 +8537,17 @@ type GetCheckLogParams struct {
 	// most 2,000 characters) instead of its output. Forgejo only; any
 	// other forge answers 400.
 	Excerpt *bool `form:"excerpt,omitempty" json:"excerpt,omitempty"`
+}
+
+// GetScheduledRunFailedJobsParams defines parameters for GetScheduledRunFailedJobs.
+type GetScheduledRunFailedJobsParams struct {
+	Forge Forge `form:"forge" json:"forge"`
+
+	// FullName "owner/repo" of the repository the workflow is in.
+	FullName string `form:"fullName" json:"fullName"`
+
+	// Workflow Matching a ScheduledFailure.workflow.
+	Workflow string `form:"workflow" json:"workflow"`
 }
 
 // DisconnectGitHub200JSONResponseBodyRevoked defines parameters for DisconnectGitHub.
@@ -9496,6 +9530,23 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/checks/log (the `GetCheckLog` operationId).
 	GetCheckLog(ctx context.Context, params *GetCheckLogParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetScheduledRunFailedJobs List the failed jobs of a failed scheduled run, on demand
+	//
+	// The failed jobs behind one of a row's `scheduledFailures`, so a client
+	// can read each one's output through `/api/v1/checks/log`. The run is the
+	// one the dashboard keeps for the workflow; the caller does not name it.
+	//
+	// On GitHub these are the jobs of the run's newest attempt that failed or
+	// timed out; on Forgejo, the jobs that failed. A run with none, a run
+	// whose jobs are gone, a Forgejo with no job list and a run with more
+	// jobs than can be read answer 200 with an empty list and a `reason`.
+	//
+	// Only for a repository the dashboard tracks for you; any other answers
+	// 404 without asking the forge.
+	//
+	// Corresponds with GET /api/v1/checks/scheduled-run (the `GetScheduledRunFailedJobs` operationId).
+	GetScheduledRunFailedJobs(ctx context.Context, params *GetScheduledRunFailedJobsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DisconnectGitHub Unlink the GitHub account
 	//
@@ -12775,6 +12826,33 @@ func (c *Client) CancelWorkflowRun(ctx context.Context, body CancelWorkflowRunJS
 // Corresponds with GET /api/v1/checks/log (the `GetCheckLog` operationId).
 func (c *Client) GetCheckLog(ctx context.Context, params *GetCheckLogParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetCheckLogRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetScheduledRunFailedJobs List the failed jobs of a failed scheduled run, on demand
+//
+// The failed jobs behind one of a row's `scheduledFailures`, so a client
+// can read each one's output through `/api/v1/checks/log`. The run is the
+// one the dashboard keeps for the workflow; the caller does not name it.
+//
+// On GitHub these are the jobs of the run's newest attempt that failed or
+// timed out; on Forgejo, the jobs that failed. A run with none, a run
+// whose jobs are gone, a Forgejo with no job list and a run with more
+// jobs than can be read answer 200 with an empty list and a `reason`.
+//
+// Only for a repository the dashboard tracks for you; any other answers
+// 404 without asking the forge.
+//
+// Corresponds with GET /api/v1/checks/scheduled-run (the `GetScheduledRunFailedJobs` operationId).
+func (c *Client) GetScheduledRunFailedJobs(ctx context.Context, params *GetScheduledRunFailedJobsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetScheduledRunFailedJobsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -17070,6 +17148,72 @@ func NewGetCheckLogRequest(server string, params *GetCheckLogParams) (*http.Requ
 	return req, nil
 }
 
+// NewGetScheduledRunFailedJobsRequest constructs an http.Request for the GetScheduledRunFailedJobs method
+func NewGetScheduledRunFailedJobsRequest(server string, params *GetScheduledRunFailedJobsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/checks/scheduled-run")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "forge", params.Forge, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fullName", params.FullName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "workflow", params.Workflow, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewDisconnectGitHubRequest constructs an http.Request for the DisconnectGitHub method
 func NewDisconnectGitHubRequest(server string) (*http.Request, error) {
 	var err error
@@ -20958,6 +21102,25 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/checks/log (the `GetCheckLog` operationId).
 	GetCheckLogWithResponse(ctx context.Context, params *GetCheckLogParams, reqEditors ...RequestEditorFn) (*GetCheckLogResponse, error)
 
+	// GetScheduledRunFailedJobsWithResponse List the failed jobs of a failed scheduled run, on demand
+	//
+	// The failed jobs behind one of a row's `scheduledFailures`, so a client
+	// can read each one's output through `/api/v1/checks/log`. The run is the
+	// one the dashboard keeps for the workflow; the caller does not name it.
+	//
+	// On GitHub these are the jobs of the run's newest attempt that failed or
+	// timed out; on Forgejo, the jobs that failed. A run with none, a run
+	// whose jobs are gone, a Forgejo with no job list and a run with more
+	// jobs than can be read answer 200 with an empty list and a `reason`.
+	//
+	// Only for a repository the dashboard tracks for you; any other answers
+	// 404 without asking the forge.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/checks/scheduled-run (the `GetScheduledRunFailedJobs` operationId).
+	GetScheduledRunFailedJobsWithResponse(ctx context.Context, params *GetScheduledRunFailedJobsParams, reqEditors ...RequestEditorFn) (*GetScheduledRunFailedJobsResponse, error)
+
 	// DisconnectGitHubWithResponse Unlink the GitHub account
 	//
 	// Asks GitHub to revoke the App's grant for the linked user, if there is
@@ -24402,6 +24565,103 @@ func (r GetCheckLogResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetCheckLogResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetScheduledRunFailedJobsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ScheduledRunFailedJobs
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetScheduledRunFailedJobsResponse) GetJSON200() *ScheduledRunFailedJobs {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetScheduledRunFailedJobsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetScheduledRunFailedJobsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetScheduledRunFailedJobsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetScheduledRunFailedJobsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetScheduledRunFailedJobsResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetScheduledRunFailedJobsResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetScheduledRunFailedJobsResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetScheduledRunFailedJobsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetScheduledRunFailedJobsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetScheduledRunFailedJobsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetScheduledRunFailedJobsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetScheduledRunFailedJobsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -29366,6 +29626,31 @@ func (c *ClientWithResponses) GetCheckLogWithResponse(ctx context.Context, param
 	return ParseGetCheckLogResponse(rsp)
 }
 
+// GetScheduledRunFailedJobsWithResponse List the failed jobs of a failed scheduled run, on demand
+//
+// The failed jobs behind one of a row's `scheduledFailures`, so a client
+// can read each one's output through `/api/v1/checks/log`. The run is the
+// one the dashboard keeps for the workflow; the caller does not name it.
+//
+// On GitHub these are the jobs of the run's newest attempt that failed or
+// timed out; on Forgejo, the jobs that failed. A run with none, a run
+// whose jobs are gone, a Forgejo with no job list and a run with more
+// jobs than can be read answer 200 with an empty list and a `reason`.
+//
+// Only for a repository the dashboard tracks for you; any other answers
+// 404 without asking the forge.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/checks/scheduled-run (the `GetScheduledRunFailedJobs` operationId).
+func (c *ClientWithResponses) GetScheduledRunFailedJobsWithResponse(ctx context.Context, params *GetScheduledRunFailedJobsParams, reqEditors ...RequestEditorFn) (*GetScheduledRunFailedJobsResponse, error) {
+	rsp, err := c.GetScheduledRunFailedJobs(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetScheduledRunFailedJobsResponse(rsp)
+}
+
 // DisconnectGitHubWithResponse Unlink the GitHub account
 //
 // Asks GitHub to revoke the App's grant for the linked user, if there is
@@ -33360,6 +33645,88 @@ func ParseGetCheckLogResponse(rsp *http.Response) (*GetCheckLogResponse, error) 
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetScheduledRunFailedJobsResponse parses an HTTP response from a GetScheduledRunFailedJobsWithResponse call
+func ParseGetScheduledRunFailedJobsResponse(rsp *http.Response) (*GetScheduledRunFailedJobsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetScheduledRunFailedJobsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ScheduledRunFailedJobs
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest Error
