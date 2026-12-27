@@ -1341,6 +1341,42 @@ func (e MilestoneIssuesMilestoneState) Valid() bool {
 	}
 }
 
+// Defines values for NeedsYouList.
+const (
+	NeedsYouListAccessChanges        NeedsYouList = "access-changes"
+	NeedsYouListAccessTokens         NeedsYouList = "access-tokens"
+	NeedsYouListForgeNotifications   NeedsYouList = "forge-notifications"
+	NeedsYouListLeakedSecrets        NeedsYouList = "leaked-secrets"
+	NeedsYouListMainBranches         NeedsYouList = "main-branches"
+	NeedsYouListOfflineRunners       NeedsYouList = "offline-runners"
+	NeedsYouListPushMirrors          NeedsYouList = "push-mirrors"
+	NeedsYouListVulnerabilityReports NeedsYouList = "vulnerability-reports"
+)
+
+// Valid indicates whether the value is a known member of the NeedsYouList enum.
+func (e NeedsYouList) Valid() bool {
+	switch e {
+	case NeedsYouListAccessChanges:
+		return true
+	case NeedsYouListAccessTokens:
+		return true
+	case NeedsYouListForgeNotifications:
+		return true
+	case NeedsYouListLeakedSecrets:
+		return true
+	case NeedsYouListMainBranches:
+		return true
+	case NeedsYouListOfflineRunners:
+		return true
+	case NeedsYouListPushMirrors:
+		return true
+	case NeedsYouListVulnerabilityReports:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PageAutoUpdateRequestPage.
 const (
 	Bots         PageAutoUpdateRequestPage = "bots"
@@ -3450,7 +3486,8 @@ type ConnectionAuthorizeResponse struct {
 // each is shown. Pull requests are grouped by their `kind`, and leave out
 // ignored repos, drafts and hidden pull requests whatever `includeDrafts`
 // and `includeHidden` ask for. Always present, with zeros when there is
-// nothing. Main branches aren't counted: a client counts the rows.
+// nothing. Main branches aren't counted: a client counts the rows,
+// apart from the failed runs and deployments in `needsYou`.
 // `leakedSecrets` is the one fact about them: how many open leaked
 // secrets the followed repositories have, for the key on the Branches
 // link. It is a count only; the alerts are served to a signed-in session
@@ -3482,6 +3519,12 @@ type CountsByKind struct {
 	// unread and no open milestone is known, so a client shows no number
 	// rather than a zero it would have to take back.
 	Milestones *NavIssueCount `json:"milestones,omitempty"`
+
+	// NeedsYou How much needs the account, for the number beside the avatar. Left out
+	// until every list has been read once, so an unread list never looks like
+	// nothing to do. MCP's `get_dashboard` leaves it out, like the lists it
+	// counts.
+	NeedsYou *NeedsYouCount `json:"needsYou,omitempty"`
 
 	// Regular The numbers for one group of pull requests. `running`, `queued`,
 	// `failed`,
@@ -3517,7 +3560,8 @@ type Dashboard struct {
 	// each is shown. Pull requests are grouped by their `kind`, and leave out
 	// ignored repos, drafts and hidden pull requests whatever `includeDrafts`
 	// and `includeHidden` ask for. Always present, with zeros when there is
-	// nothing. Main branches aren't counted: a client counts the rows.
+	// nothing. Main branches aren't counted: a client counts the rows,
+	// apart from the failed runs and deployments in `needsYou`.
 	// `leakedSecrets` is the one fact about them: how many open leaked
 	// secrets the followed repositories have, for the key on the Branches
 	// link. It is a count only; the alerts are served to a signed-in session
@@ -6267,6 +6311,26 @@ type NavPullRequestCount struct {
 	// Total How many pull requests are in the group.
 	Total int `json:"total"`
 }
+
+// NeedsYouCount How much needs the account, for the number beside the avatar. Left out
+// until every list has been read once, so an unread list never looks like
+// nothing to do. MCP's `get_dashboard` leaves it out, like the lists it
+// counts.
+type NeedsYouCount struct {
+	// Total Open lines, hidden and dismissed ones left out.
+	Total int `json:"total"`
+
+	// Unread The lists that could not be read in full. Their last lines are still
+	// counted, so `total` covers what is known. A list the forge refuses,
+	// for a missing permission or a feature that is off, is not named.
+	Unread []NeedsYouList `json:"unread"`
+
+	// Urgent The open lines that report something broken or exposed. A forge notification and an access token running out only warn.
+	Urgent int `json:"urgent"`
+}
+
+// NeedsYouList defines model for NeedsYouList.
+type NeedsYouList string
 
 // PageAutoUpdate Which pages keep every pull request up to date
 // (PUT /api/v1/pull-requests/auto-update/pages).
