@@ -11795,8 +11795,12 @@ type ClientInterface interface {
 
 	// GetPullRequestRerunnable Say whether Rerun failed checks would find a job on one pull request, without rerunning anything
 	//
-	// Reads what POST /api/v1/pull-requests/rerun-checks reads and restarts
-	// nothing: on GitHub the failed check runs on the head commit, each mapped
+	// Restarts nothing. On GitHub, a current check list the server holds for
+	// the head commit answers either way. A list brought up to date from
+	// webhook deliveries, or the deliveries alone, answers only yes. None of
+	// these costs a forge request. Otherwise, and for a row being read again,
+	// it reads what POST /api/v1/pull-requests/rerun-checks reads:
+	// on GitHub the failed check runs on the head commit, each mapped
 	// to its workflow run; on Forgejo the Actions runs on the head
 	// commit and the jobs of the cancelled ones that can still count, after the same version check. The bulk "Rerun failed checks"
 	// control asks it for each failing row, to sort them before it sends a
@@ -11809,9 +11813,9 @@ type ClientInterface interface {
 	// run is too old, the token can't write to Actions), which only the rerun
 	// learns.
 	//
-	// This costs forge requests on every call (the pull request, its check
-	// runs and one job lookup per failed check on GitHub), so it is never part
-	// of the snapshot.
+	// A read costs forge requests (the pull request, its check runs and one
+	// job lookup per failed check on GitHub), and Forgejo is read on every
+	// call, so the answer is never part of the snapshot.
 	//
 	// Corresponds with GET /api/v1/pull-requests/rerunnable (the `GetPullRequestRerunnable` operationId).
 	GetPullRequestRerunnable(ctx context.Context, params *GetPullRequestRerunnableParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -15729,8 +15733,12 @@ func (c *Client) RerunPullRequestChecks(ctx context.Context, body RerunPullReque
 
 // GetPullRequestRerunnable Say whether Rerun failed checks would find a job on one pull request, without rerunning anything
 //
-// Reads what POST /api/v1/pull-requests/rerun-checks reads and restarts
-// nothing: on GitHub the failed check runs on the head commit, each mapped
+// Restarts nothing. On GitHub, a current check list the server holds for
+// the head commit answers either way. A list brought up to date from
+// webhook deliveries, or the deliveries alone, answers only yes. None of
+// these costs a forge request. Otherwise, and for a row being read again,
+// it reads what POST /api/v1/pull-requests/rerun-checks reads:
+// on GitHub the failed check runs on the head commit, each mapped
 // to its workflow run; on Forgejo the Actions runs on the head
 // commit and the jobs of the cancelled ones that can still count, after the same version check. The bulk "Rerun failed checks"
 // control asks it for each failing row, to sort them before it sends a
@@ -15743,9 +15751,9 @@ func (c *Client) RerunPullRequestChecks(ctx context.Context, body RerunPullReque
 // run is too old, the token can't write to Actions), which only the rerun
 // learns.
 //
-// This costs forge requests on every call (the pull request, its check
-// runs and one job lookup per failed check on GitHub), so it is never part
-// of the snapshot.
+// A read costs forge requests (the pull request, its check runs and one
+// job lookup per failed check on GitHub), and Forgejo is read on every
+// call, so the answer is never part of the snapshot.
 //
 // Corresponds with GET /api/v1/pull-requests/rerunnable (the `GetPullRequestRerunnable` operationId).
 func (c *Client) GetPullRequestRerunnable(ctx context.Context, params *GetPullRequestRerunnableParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -23424,8 +23432,12 @@ type ClientWithResponsesInterface interface {
 
 	// GetPullRequestRerunnableWithResponse Say whether Rerun failed checks would find a job on one pull request, without rerunning anything
 	//
-	// Reads what POST /api/v1/pull-requests/rerun-checks reads and restarts
-	// nothing: on GitHub the failed check runs on the head commit, each mapped
+	// Restarts nothing. On GitHub, a current check list the server holds for
+	// the head commit answers either way. A list brought up to date from
+	// webhook deliveries, or the deliveries alone, answers only yes. None of
+	// these costs a forge request. Otherwise, and for a row being read again,
+	// it reads what POST /api/v1/pull-requests/rerun-checks reads:
+	// on GitHub the failed check runs on the head commit, each mapped
 	// to its workflow run; on Forgejo the Actions runs on the head
 	// commit and the jobs of the cancelled ones that can still count, after the same version check. The bulk "Rerun failed checks"
 	// control asks it for each failing row, to sort them before it sends a
@@ -23438,9 +23450,9 @@ type ClientWithResponsesInterface interface {
 	// run is too old, the token can't write to Actions), which only the rerun
 	// learns.
 	//
-	// This costs forge requests on every call (the pull request, its check
-	// runs and one job lookup per failed check on GitHub), so it is never part
-	// of the snapshot.
+	// A read costs forge requests (the pull request, its check runs and one
+	// job lookup per failed check on GitHub), and Forgejo is read on every
+	// call, so the answer is never part of the snapshot.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -32329,8 +32341,12 @@ func (c *ClientWithResponses) RerunPullRequestChecksWithResponse(ctx context.Con
 
 // GetPullRequestRerunnableWithResponse Say whether Rerun failed checks would find a job on one pull request, without rerunning anything
 //
-// Reads what POST /api/v1/pull-requests/rerun-checks reads and restarts
-// nothing: on GitHub the failed check runs on the head commit, each mapped
+// Restarts nothing. On GitHub, a current check list the server holds for
+// the head commit answers either way. A list brought up to date from
+// webhook deliveries, or the deliveries alone, answers only yes. None of
+// these costs a forge request. Otherwise, and for a row being read again,
+// it reads what POST /api/v1/pull-requests/rerun-checks reads:
+// on GitHub the failed check runs on the head commit, each mapped
 // to its workflow run; on Forgejo the Actions runs on the head
 // commit and the jobs of the cancelled ones that can still count, after the same version check. The bulk "Rerun failed checks"
 // control asks it for each failing row, to sort them before it sends a
@@ -32343,9 +32359,9 @@ func (c *ClientWithResponses) RerunPullRequestChecksWithResponse(ctx context.Con
 // run is too old, the token can't write to Actions), which only the rerun
 // learns.
 //
-// This costs forge requests on every call (the pull request, its check
-// runs and one job lookup per failed check on GitHub), so it is never part
-// of the snapshot.
+// A read costs forge requests (the pull request, its check runs and one
+// job lookup per failed check on GitHub), and Forgejo is read on every
+// call, so the answer is never part of the snapshot.
 //
 // Returns a wrapper object for the known response body format(s).
 //
