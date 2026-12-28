@@ -2733,6 +2733,11 @@ type AutoMergeStatus struct {
 	// label (`ForgeCapabilities.label`) in its place.
 	Message string `json:"message"`
 
+	// Notice The reason as a row's box, on a `stopped` status that has short
+	// words for it. Absent otherwise, and the row then shows its pill and
+	// `message`.
+	Notice *Notice `json:"notice,omitempty"`
+
 	// State `waiting` clears by itself: checks still running, a draft, a
 	// stack parent that hasn't merged, a rate limit. It also covers a
 	// behind pull request in a repo that requires up-to-date branches
@@ -5844,6 +5849,9 @@ type MergeFactsState string
 // MergeQueuePlace A pull request's place in its GitHub merge queue, or why it left the
 // queue without merging. Absent on every other pull request.
 type MergeQueuePlace struct {
+	// Notice Why a dropped pull request left, as a row's box. Absent while queued.
+	Notice *Notice `json:"notice,omitempty"`
+
 	// Position The position GitHub gives a queued pull request.
 	Position *int `json:"position,omitempty"`
 
@@ -6403,6 +6411,20 @@ type NeedsYouCount struct {
 // NeedsYouList defines model for NeedsYouList.
 type NeedsYouList string
 
+// Notice A reason as a row shows it in a box: a title of a few words and one
+// short line. A sentence that would name the forge says "the forge", and
+// the page puts the forge's label in its place.
+type Notice struct {
+	// Level How serious it is. Treat one you don't know as `warning`.
+	Level string `json:"level"`
+	Line  string `json:"line"`
+	Title string `json:"title"`
+
+	// UnansweredLine Show this in place of `line` while the forge isn't answering, when
+	// `line` would ask for something that can't be done then.
+	UnansweredLine *string `json:"unansweredLine,omitempty"`
+}
+
 // PageAutoUpdate Which pages keep every pull request up to date
 // (PUT /api/v1/pull-requests/auto-update/pages).
 type PageAutoUpdate struct {
@@ -6803,6 +6825,11 @@ type PullRequest struct {
 	// ConflictFiles The files the refusal named, when it named any. Left out unless
 	// conflictConfirmed is true.
 	ConflictFiles *[]string `json:"conflictFiles,omitempty"`
+
+	// ConflictNotice The row's box for a conflict the forge hasn't confirmed. Present
+	// only then, beside `status`, which says something else while the
+	// forge isn't answering.
+	ConflictNotice *Notice `json:"conflictNotice,omitempty"`
 
 	// ConversationComments How many ordinary comments the pull request's conversation has,
 	// apart from `reviewComments`. A review's own body is not a comment.
@@ -7437,6 +7464,12 @@ type PullRequestStatus struct {
 
 	// Next What unlocks it or what to do about it, when there is something.
 	Next *string `json:"next,omitempty"`
+
+	// Notice The reason as a row's box: an empty pull request, a stacked one, one
+	// the forge blocks, one whose only run was cancelled and one waiting
+	// for approval. Absent for every other reason, and a client then shows
+	// `message` and `next`.
+	Notice *Notice `json:"notice,omitempty"`
 
 	// Reason The same values as `AllowedAction.blocked.reason`.
 	Reason *string `json:"reason,omitempty"`
