@@ -4479,6 +4479,31 @@ type GitHubAppPermissionGranted string
 // GitHubAppPermissionRequired defines model for GitHubAppPermission.Required.
 type GitHubAppPermissionRequired string
 
+// GitHubAppReplacement defines model for GitHubAppReplacement.
+type GitHubAppReplacement struct {
+	// AppsUrl The owner's list of GitHub Apps.
+	AppsUrl string `json:"appsUrl"`
+
+	// DeleteUrl The old app's Advanced page on GitHub, where it is deleted. Empty when its slug is not known.
+	DeleteUrl string `json:"deleteUrl"`
+
+	// OldAppGone True once GitHub no longer knows the old app. The board then has no app in use.
+	OldAppGone bool `json:"oldAppGone"`
+
+	// OldAppMissing True while GitHub rejects the saved key or doesn't know the app and
+	// the board has not switched off it yet. `POST
+	// .../github/app/replacement/check` does that.
+	OldAppMissing bool `json:"oldAppMissing"`
+
+	// Owner The login that owned the old app, and is to own the new one.
+	Owner string `json:"owner"`
+
+	// OwnerType GitHub's kind for the owner. A client sends `owner` to the manifest
+	// request only for `Organization`, and treats another value as
+	// `User`.
+	OwnerType string `json:"ownerType"`
+}
+
 // GitHubAppStatus defines model for GitHubAppStatus.
 type GitHubAppStatus struct {
 	// App The app in effect, or null when there is none.
@@ -4489,6 +4514,9 @@ type GitHubAppStatus struct {
 
 	// PublicAddress Whether GitHub can be expected to reach the board's address (`RP_ORIGIN`). False for localhost and private addresses.
 	PublicAddress bool `json:"publicAddress"`
+
+	// Replacement An unfinished replacement of the saved app, or null.
+	Replacement *GitHubAppReplacement `json:"replacement"`
 
 	// SavedUnreadable True when an app is saved but can't be opened with this server's `ENCRYPTION_KEY`. `app` is then null.
 	SavedUnreadable bool `json:"savedUnreadable"`
