@@ -3973,6 +3973,9 @@ type ForgeCapabilities struct {
 	// Label The forge's name as a person reads it, such as `GitHub`.
 	Label string `json:"label"`
 
+	// NotificationMarks Whether this forge's notifications can mark a pull request or issue as needing the account. A client doesn't offer to filter to what needs you when no connected forge says `true`. Optional so a client written before it still reads the object; the server always sends it.
+	NotificationMarks *bool `json:"notificationMarks,omitempty"`
+
 	// RateLimitKind Whether the forge counts requests. `limited` means it does and reports a budget in `rateLimits`; a `limited` forge with no budget in `rateLimits` has not reported one, and a client says so. `unlimited` means the forge has no request limit, so there is never a budget to report and a client says it has no limit. `unreported` means the server has no answer for this forge, which is not the same as `unlimited`; a client says nothing was reported. A client treats a value it doesn't know like `unreported` and doesn't guess from the forge's identifier. Optional so a client written before it still reads the object; the server always sends it.
 	RateLimitKind *string `json:"rateLimitKind,omitempty"`
 
