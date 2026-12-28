@@ -749,19 +749,40 @@ func (e ForgeHealthStartingReason) Valid() bool {
 
 // Defines values for ForgeNotificationKind.
 const (
-	Assigned      ForgeNotificationKind = "assigned"
-	Mention       ForgeNotificationKind = "mention"
-	ReviewRequest ForgeNotificationKind = "reviewRequest"
+	ForgeNotificationKindAssigned      ForgeNotificationKind = "assigned"
+	ForgeNotificationKindMention       ForgeNotificationKind = "mention"
+	ForgeNotificationKindReviewRequest ForgeNotificationKind = "reviewRequest"
 )
 
 // Valid indicates whether the value is a known member of the ForgeNotificationKind enum.
 func (e ForgeNotificationKind) Valid() bool {
 	switch e {
-	case Assigned:
+	case ForgeNotificationKindAssigned:
 		return true
-	case Mention:
+	case ForgeNotificationKindMention:
 		return true
-	case ReviewRequest:
+	case ForgeNotificationKindReviewRequest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ForgeNotificationKinds.
+const (
+	ForgeNotificationKindsAssigned      ForgeNotificationKinds = "assigned"
+	ForgeNotificationKindsMention       ForgeNotificationKinds = "mention"
+	ForgeNotificationKindsReviewRequest ForgeNotificationKinds = "reviewRequest"
+)
+
+// Valid indicates whether the value is a known member of the ForgeNotificationKinds enum.
+func (e ForgeNotificationKinds) Valid() bool {
+	switch e {
+	case ForgeNotificationKindsAssigned:
+		return true
+	case ForgeNotificationKindsMention:
+		return true
+	case ForgeNotificationKindsReviewRequest:
 		return true
 	default:
 		return false
@@ -4281,9 +4302,13 @@ type ForgeNotification struct {
 	// Kind What is true of the item: the account was mentioned in it, is
 	// assigned to it, or has its review requested. Where more than one
 	// holds, the newest wins.
-	Kind   ForgeNotificationKind `json:"kind"`
-	Number int                   `json:"number"`
-	Title  string                `json:"title"`
+	Kind ForgeNotificationKind `json:"kind"`
+
+	// Kinds Every reason that holds, in the order review request, assigned,
+	// mention. It includes `kind`.
+	Kinds  []ForgeNotificationKinds `json:"kinds"`
+	Number int                      `json:"number"`
+	Title  string                   `json:"title"`
 
 	// Url The issue or pull request on the forge.
 	Url string `json:"url"`
@@ -4293,6 +4318,9 @@ type ForgeNotification struct {
 // assigned to it, or has its review requested. Where more than one
 // holds, the newest wins.
 type ForgeNotificationKind string
+
+// ForgeNotificationKinds defines model for ForgeNotification.Kinds.
+type ForgeNotificationKinds string
 
 // ForgeNotifications defines model for ForgeNotifications.
 type ForgeNotifications struct {
