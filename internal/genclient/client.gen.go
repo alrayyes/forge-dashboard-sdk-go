@@ -3477,6 +3477,13 @@ type ClosingIssue struct {
 	Url string `json:"url"`
 }
 
+// ConnectedForge defines model for ConnectedForge.
+type ConnectedForge struct {
+	// Capabilities What one forge can do, as facts a client reads instead of testing the forge's name. A forge this service learns to talk to is one more set of values here, so a client that reads these needs no change for it.
+	Capabilities ForgeCapabilities `json:"capabilities"`
+	Forge        Forge             `json:"forge"`
+}
+
 // ConnectionAuthorizeResponse defines model for ConnectionAuthorizeResponse.
 type ConnectionAuthorizeResponse struct {
 	AuthorizeUrl string `json:"authorizeUrl"`
@@ -3555,6 +3562,14 @@ type Dashboard struct {
 	// present, empty when there are none. A client shows each one once,
 	// matched on `forge`, `fullName`, `number` and `mergedAt`.
 	AutoMerged []AutoMergedPullRequest `json:"autoMerged"`
+
+	// ConnectedForges Every forge the user is connected to, with what it can do, also
+	// one `forges` has no entry for yet: a webhook or a stored list can
+	// show a forge's rows before its first full read. A client takes a
+	// forge's label and `brandMark` from here as well as from `forges`.
+	// It says nothing about health. Always present on
+	// GET /api/v1/dashboard; the stream's `board` event leaves it out.
+	ConnectedForges *[]ConnectedForge `json:"connectedForges,omitempty"`
 
 	// CountsByKind The board's numbers by the data they count, so a client decides where
 	// each is shown. Pull requests are grouped by their `kind`, and leave out
