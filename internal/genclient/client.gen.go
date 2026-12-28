@@ -3952,6 +3952,9 @@ type ForgeApiStats struct {
 
 // ForgeCapabilities What one forge can do, as facts a client reads instead of testing the forge's name. A forge this service learns to talk to is one more set of values here, so a client that reads these needs no change for it.
 type ForgeCapabilities struct {
+	// ActionsAllowance Whether accounts on this forge can have a monthly Actions allowance, so that `GET /api/v1/actions-allowance` may answer with one. A client holds a place for it while it reads only when a connected forge says `true`. Optional so a client written before it still reads the object; the server always sends it.
+	ActionsAllowance *bool `json:"actionsAllowance,omitempty"`
+
 	// AdvisorySource Where the repository advisories come from. Open-ended, so a new source is not a breaking change; today `dependabot` and `osv`. A client keys its advisory wording (notice text, unreadable reasons) by this value, not by the forge's name, and says something neutral for a source it has no words for.
 	AdvisorySource string `json:"advisorySource"`
 
