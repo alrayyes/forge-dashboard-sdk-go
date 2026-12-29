@@ -1731,6 +1731,114 @@ func (e ReviewStateDecision) Valid() bool {
 	}
 }
 
+// Defines values for ScheduleReason.
+const (
+	ScheduleReasonBudget     ScheduleReason = "budget"
+	ScheduleReasonFailed     ScheduleReason = "failed"
+	ScheduleReasonNotReadYet ScheduleReason = "notReadYet"
+	ScheduleReasonOutOfReach ScheduleReason = "outOfReach"
+)
+
+// Valid indicates whether the value is a known member of the ScheduleReason enum.
+func (e ScheduleReason) Valid() bool {
+	switch e {
+	case ScheduleReasonBudget:
+		return true
+	case ScheduleReasonFailed:
+		return true
+	case ScheduleReasonNotReadYet:
+		return true
+	case ScheduleReasonOutOfReach:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScheduleRunStatus.
+const (
+	ScheduleRunStatusAwaitingApproval ScheduleRunStatus = "awaitingApproval"
+	ScheduleRunStatusCancelled        ScheduleRunStatus = "cancelled"
+	ScheduleRunStatusFailure          ScheduleRunStatus = "failure"
+	ScheduleRunStatusOther            ScheduleRunStatus = "other"
+	ScheduleRunStatusQueued           ScheduleRunStatus = "queued"
+	ScheduleRunStatusRunning          ScheduleRunStatus = "running"
+	ScheduleRunStatusSkipped          ScheduleRunStatus = "skipped"
+	ScheduleRunStatusSuccess          ScheduleRunStatus = "success"
+)
+
+// Valid indicates whether the value is a known member of the ScheduleRunStatus enum.
+func (e ScheduleRunStatus) Valid() bool {
+	switch e {
+	case ScheduleRunStatusAwaitingApproval:
+		return true
+	case ScheduleRunStatusCancelled:
+		return true
+	case ScheduleRunStatusFailure:
+		return true
+	case ScheduleRunStatusOther:
+		return true
+	case ScheduleRunStatusQueued:
+		return true
+	case ScheduleRunStatusRunning:
+		return true
+	case ScheduleRunStatusSkipped:
+		return true
+	case ScheduleRunStatusSuccess:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScheduledWorkflowLastRunStatus.
+const (
+	ScheduledWorkflowLastRunStatusNone    ScheduledWorkflowLastRunStatus = "none"
+	ScheduledWorkflowLastRunStatusRun     ScheduledWorkflowLastRunStatus = "run"
+	ScheduledWorkflowLastRunStatusUnknown ScheduledWorkflowLastRunStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ScheduledWorkflowLastRunStatus enum.
+func (e ScheduledWorkflowLastRunStatus) Valid() bool {
+	switch e {
+	case ScheduledWorkflowLastRunStatusNone:
+		return true
+	case ScheduledWorkflowLastRunStatusRun:
+		return true
+	case ScheduledWorkflowLastRunStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScheduledWorkflowState.
+const (
+	ScheduledWorkflowStateActive             ScheduledWorkflowState = "active"
+	ScheduledWorkflowStateDisabledFork       ScheduledWorkflowState = "disabledFork"
+	ScheduledWorkflowStateDisabledInactivity ScheduledWorkflowState = "disabledInactivity"
+	ScheduledWorkflowStateDisabledManually   ScheduledWorkflowState = "disabledManually"
+	ScheduledWorkflowStateUnknown            ScheduledWorkflowState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ScheduledWorkflowState enum.
+func (e ScheduledWorkflowState) Valid() bool {
+	switch e {
+	case ScheduledWorkflowStateActive:
+		return true
+	case ScheduledWorkflowStateDisabledFork:
+		return true
+	case ScheduledWorkflowStateDisabledInactivity:
+		return true
+	case ScheduledWorkflowStateDisabledManually:
+		return true
+	case ScheduledWorkflowStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ServerEventSeverity.
 const (
 	ServerEventSeverityError ServerEventSeverity = "error"
@@ -8133,6 +8241,37 @@ type RunnableWorkflows struct {
 	Workflows []RunnableWorkflow `json:"workflows"`
 }
 
+// ScheduleLine defines model for ScheduleLine.
+type ScheduleLine struct {
+	Cron string `json:"cron"`
+
+	// Error Why the line's next time can't be given: it can't be read, or it
+	// is a Forgejo `@every` interval. Absent otherwise.
+	Error *string `json:"error,omitempty"`
+
+	// Timezone The IANA time zone the line names. Absent means UTC.
+	Timezone *string `json:"timezone,omitempty"`
+}
+
+// ScheduleReason Why something isn't known: not read yet, the request budget is spent,
+// the read failed, or the run is further back than the server looks.
+type ScheduleReason string
+
+// ScheduleRun defines model for ScheduleRun.
+type ScheduleRun struct {
+	Commit     string            `json:"commit"`
+	FinishedAt *time.Time        `json:"finishedAt"`
+	Id         int64             `json:"id"`
+	StartedAt  *time.Time        `json:"startedAt"`
+	Status     ScheduleRunStatus `json:"status"`
+
+	// Url The run's page on the forge.
+	Url string `json:"url"`
+}
+
+// ScheduleRunStatus defines model for ScheduleRun.Status.
+type ScheduleRunStatus string
+
 // ScheduledFailure A scheduled workflow whose newest finished run failed.
 type ScheduledFailure struct {
 	// Commit The commit the run was on.
@@ -8167,6 +8306,81 @@ type ScheduledRunFailedJobs struct {
 
 	// Reason Why `jobs` is empty, as a sentence a person can read. Absent otherwise.
 	Reason *string `json:"reason,omitempty"`
+}
+
+// ScheduledWorkflow defines model for ScheduledWorkflow.
+type ScheduledWorkflow struct {
+	// Dispatchable True when the workflow can also be run by hand.
+	Dispatchable bool `json:"dispatchable"`
+
+	// FailingSince When the streak of failures began, while `lastRun` failed. Null
+	// otherwise, or when the server didn't see it start.
+	FailingSince *time.Time `json:"failingSince"`
+	Forge        Forge      `json:"forge"`
+
+	// FullName "owner/repo".
+	FullName string       `json:"fullName"`
+	LastRun  *ScheduleRun `json:"lastRun"`
+
+	// LastRunReadAt When the last run was last read, null if never.
+	LastRunReadAt *time.Time `json:"lastRunReadAt"`
+
+	// LastRunReason Why something isn't known: not read yet, the request budget is spent,
+	// the read failed, or the run is further back than the server looks.
+	LastRunReason *ScheduleReason `json:"lastRunReason,omitempty"`
+
+	// LastRunStatus `run`: `lastRun` is the newest scheduled run. `none`: there is none.
+	// `unknown`: it could not be read, see `lastRunReason`; a `lastRun`
+	// beside it is from the read at `lastRunReadAt`.
+	LastRunStatus ScheduledWorkflowLastRunStatus `json:"lastRunStatus"`
+
+	// Name The workflow's name, or its file name when it has none.
+	Name string `json:"name"`
+
+	// NextRunAt The earliest time any line is next due. Null when the workflow is
+	// turned off, when a line can't be read, or when every line runs on
+	// an interval. An interval line among others is left out of it.
+	NextRunAt *time.Time `json:"nextRunAt"`
+
+	// Schedules The cron lines, as written, in the file's order. At most 20.
+	Schedules []ScheduleLine `json:"schedules"`
+
+	// Since When the server first saw the workflow with these cron lines, or saw
+	// it turned back on. A time due before this says nothing.
+	Since time.Time `json:"since"`
+
+	// State Whether the forge runs it. GitHub turns a workflow off after a
+	// stretch of inactivity, by hand, or in a fork. Forgejo's API has no
+	// workflow state, so it is `unknown` there.
+	State ScheduledWorkflowState `json:"state"`
+
+	// Url The workflow's page on the forge.
+	Url string `json:"url"`
+
+	// Workflow The workflow's file name, such as "nightly.yml".
+	Workflow string `json:"workflow"`
+}
+
+// ScheduledWorkflowLastRunStatus `run`: `lastRun` is the newest scheduled run. `none`: there is none.
+// `unknown`: it could not be read, see `lastRunReason`; a `lastRun`
+// beside it is from the read at `lastRunReadAt`.
+type ScheduledWorkflowLastRunStatus string
+
+// ScheduledWorkflowState Whether the forge runs it. GitHub turns a workflow off after a
+// stretch of inactivity, by hand, or in a fork. Forgejo's API has no
+// workflow state, so it is `unknown` there.
+type ScheduledWorkflowState string
+
+// ScheduledWorkflows defines model for ScheduledWorkflows.
+type ScheduledWorkflows struct {
+	// Unread The tracked repositories whose workflows the newest try could not
+	// list, or has not come to yet. One with a `readAt` keeps the
+	// workflows of that read in `workflows`; one without may have any
+	// number of them.
+	Unread []UnreadScheduleRepository `json:"unread"`
+
+	// Workflows Ordered by forge, repository and file name.
+	Workflows []ScheduledWorkflow `json:"workflows"`
 }
 
 // ServerEvent One thing the server did. A field with nothing to say is left out.
@@ -8709,6 +8923,19 @@ type SubIssueProgress struct {
 
 	// Total Examples: 7
 	Total int `json:"total"`
+}
+
+// UnreadScheduleRepository defines model for UnreadScheduleRepository.
+type UnreadScheduleRepository struct {
+	Forge    Forge  `json:"forge"`
+	FullName string `json:"fullName"`
+
+	// ReadAt When its workflows were last listed, null if never.
+	ReadAt *time.Time `json:"readAt"`
+
+	// Reason Why something isn't known: not read yet, the request budget is spent,
+	// the read failed, or the run is further back than the server looks.
+	Reason ScheduleReason `json:"reason"`
 }
 
 // UpdateRequest defines model for UpdateRequest.
@@ -12426,6 +12653,27 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/repos/unignore (the `UnignoreRepo` operationId).
 	UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetScheduledWorkflows List every scheduled workflow with its last and next run
+	//
+	// Every workflow with a schedule on the default branch of a tracked
+	// repository, on both forges, with or without a webhook. A repository
+	// ignored for pull requests, or no longer tracked, is left out.
+	//
+	// The server collects this in the background, within each forge's request
+	// budget, so this request never reads a forge. A workflow that was deleted
+	// drops out on the next read. A repository with no scheduled workflow is
+	// not listed again until its default branch moves, or after an hour where
+	// the forge doesn't say which commit that is.
+	//
+	// `nextRunAt` is worked out from the cron lines. Neither forge gives it,
+	// and a forge may start a run late or skip it.
+	//
+	// On Forgejo the last run is looked for among the workflow's newest 150
+	// runs. An older one is reported as `outOfReach`.
+	//
+	// Corresponds with GET /api/v1/scheduled-workflows (the `GetScheduledWorkflows` operationId).
+	GetScheduledWorkflows(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListServerEvents What the server did, newest page first
 	//
@@ -16743,6 +16991,37 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 	return c.Client.Do(req)
 }
 
+// GetScheduledWorkflows List every scheduled workflow with its last and next run
+//
+// Every workflow with a schedule on the default branch of a tracked
+// repository, on both forges, with or without a webhook. A repository
+// ignored for pull requests, or no longer tracked, is left out.
+//
+// The server collects this in the background, within each forge's request
+// budget, so this request never reads a forge. A workflow that was deleted
+// drops out on the next read. A repository with no scheduled workflow is
+// not listed again until its default branch moves, or after an hour where
+// the forge doesn't say which commit that is.
+//
+// `nextRunAt` is worked out from the cron lines. Neither forge gives it,
+// and a forge may start a run late or skip it.
+//
+// On Forgejo the last run is looked for among the workflow's newest 150
+// runs. An older one is reported as `outOfReach`.
+//
+// Corresponds with GET /api/v1/scheduled-workflows (the `GetScheduledWorkflows` operationId).
+func (c *Client) GetScheduledWorkflows(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetScheduledWorkflowsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListServerEvents What the server did, newest page first
 //
 // The events the server keeps about itself: requests it answered, calls it
@@ -20721,6 +21000,33 @@ func NewUnignoreRepoRequestWithBody(server string, contentType string, body io.R
 	return req, nil
 }
 
+// NewGetScheduledWorkflowsRequest constructs an http.Request for the GetScheduledWorkflows method
+func NewGetScheduledWorkflowsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/scheduled-workflows")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListServerEventsRequest constructs an http.Request for the ListServerEvents method
 func NewListServerEventsRequest(server string, params *ListServerEventsParams) (*http.Request, error) {
 	var err error
@@ -24329,6 +24635,29 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/repos/unignore (the `UnignoreRepo` operationId).
 	UnignoreRepoWithResponse(ctx context.Context, body UnignoreRepoJSONRequestBody, reqEditors ...RequestEditorFn) (*UnignoreRepoResponse, error)
+
+	// GetScheduledWorkflowsWithResponse List every scheduled workflow with its last and next run
+	//
+	// Every workflow with a schedule on the default branch of a tracked
+	// repository, on both forges, with or without a webhook. A repository
+	// ignored for pull requests, or no longer tracked, is left out.
+	//
+	// The server collects this in the background, within each forge's request
+	// budget, so this request never reads a forge. A workflow that was deleted
+	// drops out on the next read. A repository with no scheduled workflow is
+	// not listed again until its default branch moves, or after an hour where
+	// the forge doesn't say which commit that is.
+	//
+	// `nextRunAt` is worked out from the cron lines. Neither forge gives it,
+	// and a forge may start a run late or skip it.
+	//
+	// On Forgejo the last run is looked for among the workflow's newest 150
+	// runs. An older one is reported as `outOfReach`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/scheduled-workflows (the `GetScheduledWorkflows` operationId).
+	GetScheduledWorkflowsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetScheduledWorkflowsResponse, error)
 
 	// ListServerEventsWithResponse What the server did, newest page first
 	//
@@ -29403,6 +29732,61 @@ func (r UnignoreRepoResponse) ContentType() string {
 	return ""
 }
 
+type GetScheduledWorkflowsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ScheduledWorkflows
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetScheduledWorkflowsResponse) GetJSON200() *ScheduledWorkflows {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetScheduledWorkflowsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetScheduledWorkflowsResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetScheduledWorkflowsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetScheduledWorkflowsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetScheduledWorkflowsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetScheduledWorkflowsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListServerEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -33643,6 +34027,35 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 		return nil, err
 	}
 	return ParseUnignoreRepoResponse(rsp)
+}
+
+// GetScheduledWorkflowsWithResponse List every scheduled workflow with its last and next run
+//
+// Every workflow with a schedule on the default branch of a tracked
+// repository, on both forges, with or without a webhook. A repository
+// ignored for pull requests, or no longer tracked, is left out.
+//
+// The server collects this in the background, within each forge's request
+// budget, so this request never reads a forge. A workflow that was deleted
+// drops out on the next read. A repository with no scheduled workflow is
+// not listed again until its default branch moves, or after an hour where
+// the forge doesn't say which commit that is.
+//
+// `nextRunAt` is worked out from the cron lines. Neither forge gives it,
+// and a forge may start a run late or skip it.
+//
+// On Forgejo the last run is looked for among the workflow's newest 150
+// runs. An older one is reported as `outOfReach`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/scheduled-workflows (the `GetScheduledWorkflows` operationId).
+func (c *ClientWithResponses) GetScheduledWorkflowsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetScheduledWorkflowsResponse, error) {
+	rsp, err := c.GetScheduledWorkflows(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetScheduledWorkflowsResponse(rsp)
 }
 
 // ListServerEventsWithResponse What the server did, newest page first
@@ -37983,6 +38396,46 @@ func ParseUnignoreRepoResponse(rsp *http.Response) (*UnignoreRepoResponse, error
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetScheduledWorkflowsResponse parses an HTTP response from a GetScheduledWorkflowsWithResponse call
+func ParseGetScheduledWorkflowsResponse(rsp *http.Response) (*GetScheduledWorkflowsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetScheduledWorkflowsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ScheduledWorkflows
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 
