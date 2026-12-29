@@ -3581,7 +3581,8 @@ type CountsByKind struct {
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All ten are always present; `failedRunning` is left out when zero.
+	// counted nowhere. All ten are always present; `failedRunning` and `queuedStarted` are left
+	// out when zero.
 	Dependency NavPullRequestCount `json:"dependency"`
 	Issues     NavIssueCount       `json:"issues"`
 
@@ -3613,7 +3614,8 @@ type CountsByKind struct {
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All ten are always present; `failedRunning` is left out when zero.
+	// counted nowhere. All ten are always present; `failedRunning` and `queuedStarted` are left
+	// out when zero.
 	Regular NavPullRequestCount `json:"regular"`
 
 	// Release The numbers for one group of pull requests. `running`, `queued`,
@@ -3623,7 +3625,8 @@ type CountsByKind struct {
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All ten are always present; `failedRunning` is left out when zero.
+	// counted nowhere. All ten are always present; `failedRunning` and `queuedStarted` are left
+	// out when zero.
 	Release NavPullRequestCount `json:"release"`
 }
 
@@ -5246,7 +5249,8 @@ type LinkedPullRequest struct {
 	// QueuedOnly The same fact as `PullRequest.queuedOnly`, so a pill can say a
 	// pipeline waits for a runner without opening the pull request: true
 	// when `ci` reads `pending`, no check runs, and every unfinished
-	// check is known to be queued. False when anything runs, when a run
+	// check is known to be queued, whether or not some have finished.
+	// False when anything runs or has failed, when a run
 	// is held for approval, and when the forge does not say which waits
 	// are queued. `ci` is unchanged beside it. Always sent; a client that
 	// may talk to an older server reads a missing one as false.
@@ -5446,12 +5450,12 @@ type MainBranch struct {
 	// have been read once.
 	LatestRelease *MainBranchRelease `json:"latestRelease"`
 
-	// QueuedOnly True when the pipeline is waiting for a runner and nothing has
-	// started: `status` reads "running", no check is running, every check
+	// QueuedOnly True when the pipeline is only waiting for a runner, whether or not
+	// some checks have finished: `status` reads "running", no check is running, every check
 	// that has not finished is known to be queued (`checks.queued` equals
 	// `checks.waiting`, and is above 0), and none is held for approval or
-	// ungradable. Only skipped checks may sit beside the queued
-	// ones. False when anything runs, when a workflow is held for
+	// ungradable. Passed and skipped checks may sit beside the queued
+	// ones. False when anything runs or has failed, when a workflow is held for
 	// approval (`status` reads "awaiting_approval", or `checks.held` is above 0), and when the
 	// forge does not say which waiting checks are queued, as with a
 	// pending commit status. It is a fact beside `status`, not a new value of
@@ -6369,7 +6373,8 @@ type NavCounts struct {
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All ten are always present; `failedRunning` is left out when zero.
+	// counted nowhere. All ten are always present; `failedRunning` and `queuedStarted` are left
+	// out when zero.
 	Bots   NavPullRequestCount `json:"bots"`
 	Issues NavIssueCount       `json:"issues"`
 
@@ -6380,7 +6385,8 @@ type NavCounts struct {
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All ten are always present; `failedRunning` is left out when zero.
+	// counted nowhere. All ten are always present; `failedRunning` and `queuedStarted` are left
+	// out when zero.
 	PullRequests NavPullRequestCount `json:"pullRequests"`
 
 	// Releases The numbers for one group of pull requests. `running`, `queued`,
@@ -6390,7 +6396,8 @@ type NavCounts struct {
 	// `behindBase` and `inConflict` are not parts of `total`. They are facts
 	// about the same pull requests, so a client can mark the group that holds
 	// one. A draft, a hidden pull request and an empty one (behind only) are
-	// counted nowhere. All ten are always present; `failedRunning` is left out when zero.
+	// counted nowhere. All ten are always present; `failedRunning` and `queuedStarted` are left
+	// out when zero.
 	Releases NavPullRequestCount `json:"releases"`
 }
 
@@ -6409,7 +6416,8 @@ type NavIssueCount struct {
 // `behindBase` and `inConflict` are not parts of `total`. They are facts
 // about the same pull requests, so a client can mark the group that holds
 // one. A draft, a hidden pull request and an empty one (behind only) are
-// counted nowhere. All ten are always present; `failedRunning` is left out when zero.
+// counted nowhere. All ten are always present; `failedRunning` and `queuedStarted` are left
+// out when zero.
 type NavPullRequestCount struct {
 	// AwaitingApproval How many of them failed only because workflow runs wait for
 	// someone to approve them (`awaitingWorkflowApproval`). Nothing
@@ -6450,9 +6458,13 @@ type NavPullRequestCount struct {
 	// Passed How many of them have CI that succeeded.
 	Passed int `json:"passed"`
 
-	// Queued How many of them have pending CI whose checks all wait for a
-	// runner (`queuedOnly`).
+	// Queued How many of them have pending CI that only waits for a runner
+	// (`queuedOnly`).
 	Queued int `json:"queued"`
+
+	// QueuedStarted How many of the `queued` ones have a check already passed.
+	// Not a part of `total`. Left out when there are none.
+	QueuedStarted *int `json:"queuedStarted,omitempty"`
 
 	// Running How many of them have CI that is still pending, leaving out the
 	// ones counted in `queued`.
@@ -7126,12 +7138,12 @@ type PullRequest struct {
 	// dashboard's `queuedActions`.
 	Queued *QueuedAction `json:"queued,omitempty"`
 
-	// QueuedOnly True when the pipeline is waiting for a runner and nothing has
-	// started: `ci` reads `pending`, no check is running, every check that has
+	// QueuedOnly True when the pipeline is only waiting for a runner, whether or not
+	// some checks have finished: `ci` reads `pending`, no check is running, every check that has
 	// not finished is known to be queued (`checks.queued` equals
 	// `checks.waiting`, and is above 0), and none is held for approval or
-	// ungradable. Only skipped checks may sit beside the queued
-	// ones. False when anything runs, when a workflow is held for
+	// ungradable. Passed and skipped checks may sit beside the queued
+	// ones. False when anything runs or has failed, when a workflow is held for
 	// approval (`awaitingWorkflowApproval`, `checks.held`), and when the
 	// forge does not say which waiting checks are queued, as with a
 	// pending commit status. It is a fact beside `ci`, not a new value of
