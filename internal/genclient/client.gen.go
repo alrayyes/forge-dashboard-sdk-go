@@ -8750,7 +8750,7 @@ type WebhookFactComparison struct {
 	DifferedFields []WebhookFactFieldDifference `json:"differedFields"`
 	Forge          Forge                        `json:"forge"`
 
-	// Kind The kind of fact. Open-ended, so a new kind is not a breaking change; today `check`, `push`, `review`, `comment`, `issueComment`, `release`, `releaseRemoved`, `advisory`, `branchRule`, `visibility`, `archived`, `pullRequestClosed`, `pullRequestMerged`, `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`, `issueClosed`, `issueReopened`, `issueLabels`, `issueTitle` and `commentList`. The last counts full reads of a thread set against the comments held from deliveries.
+	// Kind The kind of fact. Open-ended, so a new kind is not a breaking change; today `check`, `push`, `review`, `comment`, `issueComment`, `release`, `releaseRemoved`, `advisory`, `branchRule`, `ruleset`, `visibility`, `archived`, `pullRequestClosed`, `pullRequestMerged`, `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`, `issueClosed`, `issueReopened`, `issueLabels`, `issueTitle` and `commentList`. The last counts full reads of a thread set against the comments held from deliveries.
 	Kind string `json:"kind"`
 }
 
