@@ -531,6 +531,24 @@ func (e ClosedIssueCloseReason) Valid() bool {
 	}
 }
 
+// Defines values for ClosingIssueKind.
+const (
+	ClosingIssueKindIssue       ClosingIssueKind = "issue"
+	ClosingIssueKindPullRequest ClosingIssueKind = "pullRequest"
+)
+
+// Valid indicates whether the value is a known member of the ClosingIssueKind enum.
+func (e ClosingIssueKind) Valid() bool {
+	switch e {
+	case ClosingIssueKindIssue:
+		return true
+	case ClosingIssueKindPullRequest:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DetailsBodyFormat.
 const (
 	DetailsBodyFormatMarkdown DetailsBodyFormat = "markdown"
@@ -1164,6 +1182,24 @@ func (e MainBranchStatus) Valid() bool {
 	case MainBranchStatusRunning:
 		return true
 	case MainBranchStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MentionedIssueKind.
+const (
+	MentionedIssueKindIssue       MentionedIssueKind = "issue"
+	MentionedIssueKindPullRequest MentionedIssueKind = "pullRequest"
+)
+
+// Valid indicates whether the value is a known member of the MentionedIssueKind enum.
+func (e MentionedIssueKind) Valid() bool {
+	switch e {
+	case MentionedIssueKindIssue:
+		return true
+	case MentionedIssueKindPullRequest:
 		return true
 	default:
 		return false
@@ -3460,9 +3496,15 @@ type ClosedPullRequests struct {
 	WindowDays int `json:"windowDays"`
 }
 
-// ClosingIssue One issue a pull request will close when it merges.
+// ClosingIssue One issue a pull request will close when it merges. On Forgejo the
+// number comes from a closing keyword in the description, so it can
+// name a pull request; `kind` says which.
 type ClosingIssue struct {
-	Number int `json:"number"`
+	// Kind What the number points at. Always `issue` on GitHub, which
+	// closes issues only. On Forgejo, left out when the board does not
+	// hold the target, since it could be either.
+	Kind   *ClosingIssueKind `json:"kind,omitempty"`
+	Number int               `json:"number"`
 
 	// PageUrl The address on this dashboard that opens the Issues page with this
 	// issue's pop-up open: `/issues.html?issue=` and
@@ -3502,6 +3544,11 @@ type ClosingIssue struct {
 	// Url The issue's page on its forge.
 	Url string `json:"url"`
 }
+
+// ClosingIssueKind What the number points at. Always `issue` on GitHub, which
+// closes issues only. On Forgejo, left out when the board does not
+// hold the target, since it could be either.
+type ClosingIssueKind string
 
 // ConnectedForge defines model for ConnectedForge.
 type ConnectedForge struct {
@@ -5781,7 +5828,10 @@ type MemoryStats struct {
 // without closing it. The number is an issue's or a pull request's,
 // which the forge's address tells apart.
 type MentionedIssue struct {
-	Number int `json:"number"`
+	// Kind What the number points at, when the board holds it. Left out when
+	// it does not, since the address is written the same for both.
+	Kind   *MentionedIssueKind `json:"kind,omitempty"`
+	Number int                 `json:"number"`
 
 	// PageUrl The address on this dashboard that opens the Issues page with this
 	// issue's pop-up open, built the same way as the closing issue's. A
@@ -5823,6 +5873,10 @@ type MentionedIssue struct {
 	// Url Its page on the forge, which a client links to when `tracked` is false.
 	Url string `json:"url"`
 }
+
+// MentionedIssueKind What the number points at, when the board holds it. Left out when
+// it does not, since the address is written the same for both.
+type MentionedIssueKind string
 
 // MergeFacts defines model for MergeFacts.
 type MergeFacts struct {
