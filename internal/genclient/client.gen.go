@@ -6049,6 +6049,17 @@ type Milestone struct {
 // MilestoneState defines model for Milestone.State.
 type MilestoneState string
 
+// MilestoneActionRequest Which milestone to act on.
+type MilestoneActionRequest struct {
+	Forge Forge `json:"forge"`
+
+	// FullName "owner/repo", matching a milestone's repo from GET /api/v1/milestones.
+	FullName string `json:"fullName"`
+
+	// Number The milestone's number from GET /api/v1/milestones. On Forgejo this is its id.
+	Number int `json:"number"`
+}
+
 // MilestoneCounts How many milestones each filter choice would leave under all the other
 // filters. Only with a page.
 type MilestoneCounts struct {
@@ -9324,6 +9335,12 @@ type RerunMainBranchChecksJSONRequestBody = MainBranchRerunRequest
 // StartMergeStackJobJSONRequestBody defines body for StartMergeStackJob for application/json ContentType.
 type StartMergeStackJobJSONRequestBody = MergeStackJobRequest
 
+// CloseMilestoneJSONRequestBody defines body for CloseMilestone for application/json ContentType.
+type CloseMilestoneJSONRequestBody = MilestoneActionRequest
+
+// ReopenMilestoneJSONRequestBody defines body for ReopenMilestone for application/json ContentType.
+type ReopenMilestoneJSONRequestBody = MilestoneActionRequest
+
 // EnablePullRequestAutoMergeJSONRequestBody defines body for EnablePullRequestAutoMerge for application/json ContentType.
 type EnablePullRequestAutoMergeJSONRequestBody = PullRequestActionRequest
 
@@ -10986,6 +11003,72 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/milestones (the `ListMilestones` operationId).
 	ListMilestones(ctx context.Context, params *ListMilestonesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CloseMilestoneWithBody Close one milestone, on the signed-in user's behalf
+	//
+	// Closes the named milestone on the forge. Only its state changes: the title,
+	// description and due date stay. Its open issues stay open and stay in the
+	// milestone, so a caller that wants to warn first reads `openCount` from
+	// `GET /api/v1/milestones`. Closing one that is already closed is not refused.
+	//
+	// Once the forge accepts, the milestones list shows the new state at once and
+	// the change is pushed to open pages.
+	//
+	// It needs write access: on GitHub the Issues or Pull requests permission set
+	// to Read and write, on Forgejo the `write:issue` scope. Without it this
+	// answers 403 with an `ActionError` whose `code` is `permission` and whose
+	// `message` names what to add.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/milestones/close (the `CloseMilestone` operationId).
+	CloseMilestoneWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CloseMilestone Close one milestone, on the signed-in user's behalf
+	//
+	// Closes the named milestone on the forge. Only its state changes: the title,
+	// description and due date stay. Its open issues stay open and stay in the
+	// milestone, so a caller that wants to warn first reads `openCount` from
+	// `GET /api/v1/milestones`. Closing one that is already closed is not refused.
+	//
+	// Once the forge accepts, the milestones list shows the new state at once and
+	// the change is pushed to open pages.
+	//
+	// It needs write access: on GitHub the Issues or Pull requests permission set
+	// to Read and write, on Forgejo the `write:issue` scope. Without it this
+	// answers 403 with an `ActionError` whose `code` is `permission` and whose
+	// `message` names what to add.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/milestones/close (the `CloseMilestone` operationId).
+	CloseMilestone(ctx context.Context, body CloseMilestoneJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReopenMilestoneWithBody Reopen one closed milestone, on the signed-in user's behalf
+	//
+	// Reopens the named milestone: the undo for close. Only its state changes.
+	// Reopening one that is already open is not refused.
+	//
+	// It needs the same access as closing, and a refusal is an `ActionError` in
+	// the same way.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/milestones/reopen (the `ReopenMilestone` operationId).
+	ReopenMilestoneWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReopenMilestone Reopen one closed milestone, on the signed-in user's behalf
+	//
+	// Reopens the named milestone: the undo for close. Only its state changes.
+	// Reopening one that is already open is not refused.
+	//
+	// It needs the same access as closing, and a refusal is an `ActionError` in
+	// the same way.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/milestones/reopen (the `ReopenMilestone` operationId).
+	ReopenMilestone(ctx context.Context, body ReopenMilestoneJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMilestoneIssues Read one milestone's issues, open and closed, on demand
 	//
@@ -14627,6 +14710,112 @@ func (c *Client) GetMergeStackJob(ctx context.Context, id string, reqEditors ...
 // Corresponds with GET /api/v1/milestones (the `ListMilestones` operationId).
 func (c *Client) ListMilestones(ctx context.Context, params *ListMilestonesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListMilestonesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CloseMilestoneWithBody Close one milestone, on the signed-in user's behalf
+//
+// Closes the named milestone on the forge. Only its state changes: the title,
+// description and due date stay. Its open issues stay open and stay in the
+// milestone, so a caller that wants to warn first reads `openCount` from
+// `GET /api/v1/milestones`. Closing one that is already closed is not refused.
+//
+// Once the forge accepts, the milestones list shows the new state at once and
+// the change is pushed to open pages.
+//
+// It needs write access: on GitHub the Issues or Pull requests permission set
+// to Read and write, on Forgejo the `write:issue` scope. Without it this
+// answers 403 with an `ActionError` whose `code` is `permission` and whose
+// `message` names what to add.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/milestones/close (the `CloseMilestone` operationId).
+func (c *Client) CloseMilestoneWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCloseMilestoneRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CloseMilestone Close one milestone, on the signed-in user's behalf
+//
+// Closes the named milestone on the forge. Only its state changes: the title,
+// description and due date stay. Its open issues stay open and stay in the
+// milestone, so a caller that wants to warn first reads `openCount` from
+// `GET /api/v1/milestones`. Closing one that is already closed is not refused.
+//
+// Once the forge accepts, the milestones list shows the new state at once and
+// the change is pushed to open pages.
+//
+// It needs write access: on GitHub the Issues or Pull requests permission set
+// to Read and write, on Forgejo the `write:issue` scope. Without it this
+// answers 403 with an `ActionError` whose `code` is `permission` and whose
+// `message` names what to add.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/milestones/close (the `CloseMilestone` operationId).
+func (c *Client) CloseMilestone(ctx context.Context, body CloseMilestoneJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCloseMilestoneRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReopenMilestoneWithBody Reopen one closed milestone, on the signed-in user's behalf
+//
+// Reopens the named milestone: the undo for close. Only its state changes.
+// Reopening one that is already open is not refused.
+//
+// It needs the same access as closing, and a refusal is an `ActionError` in
+// the same way.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/milestones/reopen (the `ReopenMilestone` operationId).
+func (c *Client) ReopenMilestoneWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReopenMilestoneRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReopenMilestone Reopen one closed milestone, on the signed-in user's behalf
+//
+// Reopens the named milestone: the undo for close. Only its state changes.
+// Reopening one that is already open is not refused.
+//
+// It needs the same access as closing, and a refusal is an `ActionError` in
+// the same way.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/milestones/reopen (the `ReopenMilestone` operationId).
+func (c *Client) ReopenMilestone(ctx context.Context, body ReopenMilestoneJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReopenMilestoneRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -18771,6 +18960,86 @@ func NewListMilestonesRequest(server string, params *ListMilestonesParams) (*htt
 	return req, nil
 }
 
+// NewCloseMilestoneRequest calls the generic CloseMilestone builder with application/json body
+func NewCloseMilestoneRequest(server string, body CloseMilestoneJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCloseMilestoneRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCloseMilestoneRequestWithBody constructs an http.Request for the CloseMilestone method, with any body, and a specified content type
+func NewCloseMilestoneRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/milestones/close")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReopenMilestoneRequest calls the generic ReopenMilestone builder with application/json body
+func NewReopenMilestoneRequest(server string, body ReopenMilestoneJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReopenMilestoneRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReopenMilestoneRequestWithBody constructs an http.Request for the ReopenMilestone method, with any body, and a specified content type
+func NewReopenMilestoneRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/milestones/reopen")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetMilestoneIssuesRequest constructs an http.Request for the GetMilestoneIssues method
 func NewGetMilestoneIssuesRequest(server string, forge Forge, owner string, repo string, number int, params *GetMilestoneIssuesParams) (*http.Request, error) {
 	var err error
@@ -22617,6 +22886,72 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/milestones (the `ListMilestones` operationId).
 	ListMilestonesWithResponse(ctx context.Context, params *ListMilestonesParams, reqEditors ...RequestEditorFn) (*ListMilestonesResponse, error)
+
+	// CloseMilestoneWithBodyWithResponse Close one milestone, on the signed-in user's behalf
+	//
+	// Closes the named milestone on the forge. Only its state changes: the title,
+	// description and due date stay. Its open issues stay open and stay in the
+	// milestone, so a caller that wants to warn first reads `openCount` from
+	// `GET /api/v1/milestones`. Closing one that is already closed is not refused.
+	//
+	// Once the forge accepts, the milestones list shows the new state at once and
+	// the change is pushed to open pages.
+	//
+	// It needs write access: on GitHub the Issues or Pull requests permission set
+	// to Read and write, on Forgejo the `write:issue` scope. Without it this
+	// answers 403 with an `ActionError` whose `code` is `permission` and whose
+	// `message` names what to add.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/milestones/close (the `CloseMilestone` operationId).
+	CloseMilestoneWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CloseMilestoneResponse, error)
+
+	// CloseMilestoneWithResponse Close one milestone, on the signed-in user's behalf
+	//
+	// Closes the named milestone on the forge. Only its state changes: the title,
+	// description and due date stay. Its open issues stay open and stay in the
+	// milestone, so a caller that wants to warn first reads `openCount` from
+	// `GET /api/v1/milestones`. Closing one that is already closed is not refused.
+	//
+	// Once the forge accepts, the milestones list shows the new state at once and
+	// the change is pushed to open pages.
+	//
+	// It needs write access: on GitHub the Issues or Pull requests permission set
+	// to Read and write, on Forgejo the `write:issue` scope. Without it this
+	// answers 403 with an `ActionError` whose `code` is `permission` and whose
+	// `message` names what to add.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/milestones/close (the `CloseMilestone` operationId).
+	CloseMilestoneWithResponse(ctx context.Context, body CloseMilestoneJSONRequestBody, reqEditors ...RequestEditorFn) (*CloseMilestoneResponse, error)
+
+	// ReopenMilestoneWithBodyWithResponse Reopen one closed milestone, on the signed-in user's behalf
+	//
+	// Reopens the named milestone: the undo for close. Only its state changes.
+	// Reopening one that is already open is not refused.
+	//
+	// It needs the same access as closing, and a refusal is an `ActionError` in
+	// the same way.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/milestones/reopen (the `ReopenMilestone` operationId).
+	ReopenMilestoneWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReopenMilestoneResponse, error)
+
+	// ReopenMilestoneWithResponse Reopen one closed milestone, on the signed-in user's behalf
+	//
+	// Reopens the named milestone: the undo for close. Only its state changes.
+	// Reopening one that is already open is not refused.
+	//
+	// It needs the same access as closing, and a refusal is an `ActionError` in
+	// the same way.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/milestones/reopen (the `ReopenMilestone` operationId).
+	ReopenMilestoneWithResponse(ctx context.Context, body ReopenMilestoneJSONRequestBody, reqEditors ...RequestEditorFn) (*ReopenMilestoneResponse, error)
 
 	// GetMilestoneIssuesWithResponse Read one milestone's issues, open and closed, on demand
 	//
@@ -26585,6 +26920,158 @@ func (r ListMilestonesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListMilestonesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CloseMilestoneResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ActionError
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ActionError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *ActionError
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ActionError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CloseMilestoneResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CloseMilestoneResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CloseMilestoneResponse) GetJSON403() *ActionError {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CloseMilestoneResponse) GetJSON404() *ActionError {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CloseMilestoneResponse) GetJSON429() *ActionError {
+	return r.JSON429
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r CloseMilestoneResponse) GetJSON502() *ActionError {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r CloseMilestoneResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CloseMilestoneResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CloseMilestoneResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CloseMilestoneResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReopenMilestoneResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ActionError
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ActionError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *ActionError
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ActionError
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReopenMilestoneResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReopenMilestoneResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReopenMilestoneResponse) GetJSON403() *ActionError {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReopenMilestoneResponse) GetJSON404() *ActionError {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ReopenMilestoneResponse) GetJSON429() *ActionError {
+	return r.JSON429
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r ReopenMilestoneResponse) GetJSON502() *ActionError {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r ReopenMilestoneResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReopenMilestoneResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReopenMilestoneResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReopenMilestoneResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -31355,6 +31842,96 @@ func (c *ClientWithResponses) ListMilestonesWithResponse(ctx context.Context, pa
 	return ParseListMilestonesResponse(rsp)
 }
 
+// CloseMilestoneWithBodyWithResponse Close one milestone, on the signed-in user's behalf
+//
+// Closes the named milestone on the forge. Only its state changes: the title,
+// description and due date stay. Its open issues stay open and stay in the
+// milestone, so a caller that wants to warn first reads `openCount` from
+// `GET /api/v1/milestones`. Closing one that is already closed is not refused.
+//
+// Once the forge accepts, the milestones list shows the new state at once and
+// the change is pushed to open pages.
+//
+// It needs write access: on GitHub the Issues or Pull requests permission set
+// to Read and write, on Forgejo the `write:issue` scope. Without it this
+// answers 403 with an `ActionError` whose `code` is `permission` and whose
+// `message` names what to add.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/milestones/close (the `CloseMilestone` operationId).
+func (c *ClientWithResponses) CloseMilestoneWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CloseMilestoneResponse, error) {
+	rsp, err := c.CloseMilestoneWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCloseMilestoneResponse(rsp)
+}
+
+// CloseMilestoneWithResponse Close one milestone, on the signed-in user's behalf
+//
+// Closes the named milestone on the forge. Only its state changes: the title,
+// description and due date stay. Its open issues stay open and stay in the
+// milestone, so a caller that wants to warn first reads `openCount` from
+// `GET /api/v1/milestones`. Closing one that is already closed is not refused.
+//
+// Once the forge accepts, the milestones list shows the new state at once and
+// the change is pushed to open pages.
+//
+// It needs write access: on GitHub the Issues or Pull requests permission set
+// to Read and write, on Forgejo the `write:issue` scope. Without it this
+// answers 403 with an `ActionError` whose `code` is `permission` and whose
+// `message` names what to add.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/milestones/close (the `CloseMilestone` operationId).
+func (c *ClientWithResponses) CloseMilestoneWithResponse(ctx context.Context, body CloseMilestoneJSONRequestBody, reqEditors ...RequestEditorFn) (*CloseMilestoneResponse, error) {
+	rsp, err := c.CloseMilestone(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCloseMilestoneResponse(rsp)
+}
+
+// ReopenMilestoneWithBodyWithResponse Reopen one closed milestone, on the signed-in user's behalf
+//
+// Reopens the named milestone: the undo for close. Only its state changes.
+// Reopening one that is already open is not refused.
+//
+// It needs the same access as closing, and a refusal is an `ActionError` in
+// the same way.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/milestones/reopen (the `ReopenMilestone` operationId).
+func (c *ClientWithResponses) ReopenMilestoneWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReopenMilestoneResponse, error) {
+	rsp, err := c.ReopenMilestoneWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReopenMilestoneResponse(rsp)
+}
+
+// ReopenMilestoneWithResponse Reopen one closed milestone, on the signed-in user's behalf
+//
+// Reopens the named milestone: the undo for close. Only its state changes.
+// Reopening one that is already open is not refused.
+//
+// It needs the same access as closing, and a refusal is an `ActionError` in
+// the same way.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/milestones/reopen (the `ReopenMilestone` operationId).
+func (c *ClientWithResponses) ReopenMilestoneWithResponse(ctx context.Context, body ReopenMilestoneJSONRequestBody, reqEditors ...RequestEditorFn) (*ReopenMilestoneResponse, error) {
+	rsp, err := c.ReopenMilestone(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReopenMilestoneResponse(rsp)
+}
+
 // GetMilestoneIssuesWithResponse Read one milestone's issues, open and closed, on demand
 //
 // What the milestone dialog lists: the issues in one milestone of one
@@ -35374,6 +35951,134 @@ func ParseListMilestonesResponse(rsp *http.Response) (*ListMilestonesResponse, e
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCloseMilestoneResponse parses an HTTP response from a CloseMilestoneWithResponse call
+func ParseCloseMilestoneResponse(rsp *http.Response) (*CloseMilestoneResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CloseMilestoneResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReopenMilestoneResponse parses an HTTP response from a ReopenMilestoneWithResponse call
+func ParseReopenMilestoneResponse(rsp *http.Response) (*ReopenMilestoneResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReopenMilestoneResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 
