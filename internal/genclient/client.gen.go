@@ -549,6 +549,27 @@ func (e ClosingIssueKind) Valid() bool {
 	}
 }
 
+// Defines values for DeploymentAttemptCannotApprove.
+const (
+	MissingPermission DeploymentAttemptCannotApprove = "missing_permission"
+	NoLinkedAccount   DeploymentAttemptCannotApprove = "no_linked_account"
+	NotReviewer       DeploymentAttemptCannotApprove = "not_reviewer"
+)
+
+// Valid indicates whether the value is a known member of the DeploymentAttemptCannotApprove enum.
+func (e DeploymentAttemptCannotApprove) Valid() bool {
+	switch e {
+	case MissingPermission:
+		return true
+	case NoLinkedAccount:
+		return true
+	case NotReviewer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeploymentAttemptState.
 const (
 	DeploymentAttemptStateApproval DeploymentAttemptState = "approval"
@@ -4135,8 +4156,25 @@ type DeploymentAttempt struct {
 	// state. Absent when the forge didn't say.
 	At *time.Time `json:"at,omitempty"`
 
-	// CanApprove True when you are one of the reviewers it waits for. Absent otherwise.
+	// CanApprove True when you can approve it here: you are one of the reviewers
+	// it waits for and nothing else is in the way. Absent otherwise.
+	// To approve, send runId and fullSha (as expectedHeadSha) to
+	// POST /api/v1/checks/approve-run.
 	CanApprove *bool `json:"canApprove,omitempty"`
+
+	// CannotApprove Why canApprove is false, on an "approval" attempt. Absent
+	// otherwise. "no_linked_account": the server uses a GitHub App
+	// and you have not linked your account, so it can't tell whether
+	// you are a reviewer. "missing_permission": the App installation
+	// lacks Deployments write. A newly accepted permission counts
+	// once GitHub's webhook for it arrives, else within an hour. "not_reviewer": you
+	// are not one of the required reviewers.
+	CannotApprove *DeploymentAttemptCannotApprove `json:"cannotApprove,omitempty"`
+
+	// Environments Every environment of this run that one approval deploys to, by
+	// name, this one among them: approval covers the whole run.
+	// Present only when canApprove is true.
+	Environments *[]string `json:"environments,omitempty"`
 
 	// FullSha The deployed commit.
 	FullSha string `json:"fullSha"`
@@ -4158,6 +4196,15 @@ type DeploymentAttempt struct {
 	// Tag The tag that was deployed. Absent when a branch or a bare commit was.
 	Tag *string `json:"tag,omitempty"`
 }
+
+// DeploymentAttemptCannotApprove Why canApprove is false, on an "approval" attempt. Absent
+// otherwise. "no_linked_account": the server uses a GitHub App
+// and you have not linked your account, so it can't tell whether
+// you are a reviewer. "missing_permission": the App installation
+// lacks Deployments write. A newly accepted permission counts
+// once GitHub's webhook for it arrives, else within an hour. "not_reviewer": you
+// are not one of the required reviewers.
+type DeploymentAttemptCannotApprove string
 
 // DeploymentAttemptState "running" is queued, pending or in progress. "approval" waits
 // for a required reviewer. "waiting" is held by anything else,
