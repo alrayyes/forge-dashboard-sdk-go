@@ -1815,6 +1815,27 @@ func (e ReviewStateDecision) Valid() bool {
 	}
 }
 
+// Defines values for RunByHandCode.
+const (
+	RunByHandCodeNoDispatch       RunByHandCode = "no_dispatch"
+	RunByHandCodePermission       RunByHandCode = "permission"
+	RunByHandCodeWorkflowDisabled RunByHandCode = "workflow_disabled"
+)
+
+// Valid indicates whether the value is a known member of the RunByHandCode enum.
+func (e RunByHandCode) Valid() bool {
+	switch e {
+	case RunByHandCodeNoDispatch:
+		return true
+	case RunByHandCodePermission:
+		return true
+	case RunByHandCodeWorkflowDisabled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ScheduleReason.
 const (
 	ScheduleReasonBudget     ScheduleReason = "budget"
@@ -8616,6 +8637,22 @@ type ReviewState struct {
 // required or requested.
 type ReviewStateDecision string
 
+// RunByHand defines model for RunByHand.
+type RunByHand struct {
+	// Available True when the workflow has a `workflow_dispatch` trigger, is turned
+	// on, and nothing known says this connection may not start it.
+	Available bool `json:"available"`
+
+	// Code Why not. Absent when `available`.
+	Code *RunByHandCode `json:"code,omitempty"`
+
+	// Reason The same as a sentence a person can read. Absent when `available`.
+	Reason *string `json:"reason,omitempty"`
+}
+
+// RunByHandCode Why not. Absent when `available`.
+type RunByHandCode string
+
 // RunWorkflowRequest defines model for RunWorkflowRequest.
 type RunWorkflowRequest struct {
 	Forge Forge `json:"forge"`
@@ -8783,6 +8820,15 @@ type ScheduledWorkflow struct {
 	FullName string       `json:"fullName"`
 	LastRun  *ScheduleRun `json:"lastRun"`
 
+	// LastRunByHand The newest run started by hand (the `workflow_dispatch` event) since
+	// `missed.firstDueAt`, or since `since` when no schedule has run it.
+	// It doesn't end a miss: only a scheduled run does. It is collected in
+	// the background like `lastRun`, so a run just started shows up to
+	// five minutes later. Null when there is none, and whenever
+	// `runByHand` is null. A turned off workflow has none. On Forgejo it
+	// is looked for among the workflow's newest 150 runs.
+	LastRunByHand *ScheduleRun `json:"lastRunByHand"`
+
 	// LastRunReadAt When the last run was last read, null if never.
 	LastRunReadAt *time.Time `json:"lastRunReadAt"`
 
@@ -8816,6 +8862,11 @@ type ScheduledWorkflow struct {
 	// /api/v1/scheduled-workflows/rerun-checks. Null when no failed run is
 	// held, or when lastRun passed.
 	Rerun *ScheduledRerun `json:"rerun"`
+
+	// RunByHand Whether to offer a run by hand, with `POST /api/v1/workflows/run`.
+	// Set when `missed` is set, or `lastRunStatus` is `none`. Null
+	// otherwise.
+	RunByHand *RunByHand `json:"runByHand"`
 
 	// Schedules The cron lines, as written, in the file's order. At most 20.
 	Schedules []ScheduleLine `json:"schedules"`
@@ -13173,7 +13224,8 @@ type ClientInterface interface {
 	// ignored for pull requests, or no longer tracked, is left out.
 	//
 	// The server collects this in the background, within each forge's request
-	// budget, so this request never reads a forge. A workflow that was deleted
+	// budget, so this request reads no repository from a forge. A GitHub App
+	// installation's permissions may be asked for, to fill `runByHand`. A workflow that was deleted
 	// drops out on the next read. A repository with no scheduled workflow is
 	// not listed again until its default branch moves, or after an hour where
 	// the forge doesn't say which commit that is.
@@ -17584,7 +17636,8 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // ignored for pull requests, or no longer tracked, is left out.
 //
 // The server collects this in the background, within each forge's request
-// budget, so this request never reads a forge. A workflow that was deleted
+// budget, so this request reads no repository from a forge. A GitHub App
+// installation's permissions may be asked for, to fill `runByHand`. A workflow that was deleted
 // drops out on the next read. A repository with no scheduled workflow is
 // not listed again until its default branch moves, or after an hour where
 // the forge doesn't say which commit that is.
@@ -25421,7 +25474,8 @@ type ClientWithResponsesInterface interface {
 	// ignored for pull requests, or no longer tracked, is left out.
 	//
 	// The server collects this in the background, within each forge's request
-	// budget, so this request never reads a forge. A workflow that was deleted
+	// budget, so this request reads no repository from a forge. A GitHub App
+	// installation's permissions may be asked for, to fill `runByHand`. A workflow that was deleted
 	// drops out on the next read. A repository with no scheduled workflow is
 	// not listed again until its default branch moves, or after an hour where
 	// the forge doesn't say which commit that is.
@@ -35066,7 +35120,8 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // ignored for pull requests, or no longer tracked, is left out.
 //
 // The server collects this in the background, within each forge's request
-// budget, so this request never reads a forge. A workflow that was deleted
+// budget, so this request reads no repository from a forge. A GitHub App
+// installation's permissions may be asked for, to fill `runByHand`. A workflow that was deleted
 // drops out on the next read. A repository with no scheduled workflow is
 // not listed again until its default branch moves, or after an hour where
 // the forge doesn't say which commit that is.
