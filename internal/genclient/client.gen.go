@@ -6692,6 +6692,19 @@ type MilestoneList struct {
 	Total *int `json:"total,omitempty"`
 }
 
+// MissedSchedule defines model for MissedSchedule.
+type MissedSchedule struct {
+	// DueCount How many times it was due since. Counting stops at 1000, so 1000
+	// means that many or more.
+	DueCount int `json:"dueCount"`
+
+	// FirstDueAt The oldest due time no run started for.
+	FirstDueAt time.Time `json:"firstDueAt"`
+
+	// LastRunAt When the last scheduled run was made, null when there never was one.
+	LastRunAt *time.Time `json:"lastRunAt"`
+}
+
 // NavCounts `countsByKind` under older names, kept while an open page still reads
 // them. A new client reads `countsByKind`.
 //
@@ -8567,6 +8580,15 @@ type ScheduledWorkflow struct {
 	// `unknown`: it could not be read, see `lastRunReason`; a `lastRun`
 	// beside it is from the read at `lastRunReadAt`.
 	LastRunStatus ScheduledWorkflowLastRunStatus `json:"lastRunStatus"`
+
+	// Missed Set when a run that was due more than two hours ago never started,
+	// as of `lastRunReadAt`. Due times since the last scheduled run was
+	// made are counted, and none before `since`. A run started by hand,
+	// or a rerun, changes nothing. Null otherwise, and always null when
+	// `lastRunStatus` is `unknown`, the workflow is turned off, a run
+	// waits for approval, or a line has an `error`. Forgejo doesn't say
+	// whether a workflow is turned off, so a missed one there may be.
+	Missed *MissedSchedule `json:"missed"`
 
 	// Name The workflow's name, or its file name when it has none.
 	Name string `json:"name"`
