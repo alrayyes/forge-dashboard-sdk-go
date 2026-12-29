@@ -570,6 +570,33 @@ func (e DeploymentAttemptState) Valid() bool {
 	}
 }
 
+// Defines values for DeploymentHistoryEntryState.
+const (
+	DeploymentHistoryEntryStateApproval DeploymentHistoryEntryState = "approval"
+	DeploymentHistoryEntryStateFailed   DeploymentHistoryEntryState = "failed"
+	DeploymentHistoryEntryStateRunning  DeploymentHistoryEntryState = "running"
+	DeploymentHistoryEntryStateSuccess  DeploymentHistoryEntryState = "success"
+	DeploymentHistoryEntryStateWaiting  DeploymentHistoryEntryState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the DeploymentHistoryEntryState enum.
+func (e DeploymentHistoryEntryState) Valid() bool {
+	switch e {
+	case DeploymentHistoryEntryStateApproval:
+		return true
+	case DeploymentHistoryEntryStateFailed:
+		return true
+	case DeploymentHistoryEntryStateRunning:
+		return true
+	case DeploymentHistoryEntryStateSuccess:
+		return true
+	case DeploymentHistoryEntryStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DetailsBodyFormat.
 const (
 	DetailsBodyFormatMarkdown DetailsBodyFormat = "markdown"
@@ -4033,6 +4060,69 @@ type DeploymentAttempt struct {
 // for a required reviewer. "waiting" is held by anything else,
 // such as a wait timer.
 type DeploymentAttemptState string
+
+// DeploymentHistory defines model for DeploymentHistory.
+type DeploymentHistory struct {
+	Environment string `json:"environment"`
+
+	// HistoryUrl Every deployment of the environment, on the forge.
+	HistoryUrl *string `json:"historyUrl,omitempty"`
+
+	// Items Newest first.
+	Items []DeploymentHistoryEntry `json:"items"`
+
+	// More True when there are older deployments of the environment than the ones listed.
+	More bool `json:"more"`
+}
+
+// DeploymentHistoryEntry defines model for DeploymentHistoryEntry.
+type DeploymentHistoryEntry struct {
+	// Actor Who started the deployment.
+	Actor *struct {
+		AvatarUrl *string `json:"avatarUrl,omitempty"`
+		Login     string  `json:"login"`
+		Url       *string `json:"url,omitempty"`
+	} `json:"actor,omitempty"`
+
+	// Address Where the environment is served, as the deployment reports it. Only
+	// an http or https address without a user name or password is sent,
+	// and the server never fetches it.
+	Address *string `json:"address,omitempty"`
+
+	// At When it succeeded or failed, or for an attempt when it got to its
+	// state. Absent when the forge didn't say.
+	At *time.Time `json:"at,omitempty"`
+
+	// FullSha The deployed commit.
+	FullSha string `json:"fullSha"`
+
+	// Live True for the deployment the environment runs now. At most one is.
+	Live bool `json:"live"`
+
+	// RunId The GitHub Actions run that made the deployment. Absent when its link names none.
+	RunId *int64 `json:"runId,omitempty"`
+
+	// RunUrl That run's page. Only a run of the same repository on the same host is sent.
+	RunUrl *string `json:"runUrl,omitempty"`
+
+	// Sha The deployed commit, shortened to seven characters.
+	Sha string `json:"sha"`
+
+	// State `running` is queued, pending or in progress, `waiting` is held
+	// with nobody to ask, and `approval` waits for a required
+	// reviewer. Only the newest deployment can be `running`, `waiting` or
+	// `approval`.
+	State DeploymentHistoryEntryState `json:"state"`
+
+	// Tag The tag that was deployed. Absent when a branch or a bare commit was.
+	Tag *string `json:"tag,omitempty"`
+}
+
+// DeploymentHistoryEntryState `running` is queued, pending or in progress, `waiting` is held
+// with nobody to ask, and `approval` waits for a required
+// reviewer. Only the newest deployment can be `running`, `waiting` or
+// `approval`.
+type DeploymentHistoryEntryState string
 
 // DetailsBody A pull request's description, or the release notes of a release pull request.
 type DetailsBody struct {
@@ -9519,6 +9609,18 @@ type RefreshDashboardParams struct {
 	IncludeHidden *QueryIncludeHidden `form:"includeHidden,omitempty" json:"includeHidden,omitempty"`
 }
 
+// GetDeploymentHistoryParams defines parameters for GetDeploymentHistory.
+type GetDeploymentHistoryParams struct {
+	// Forge Only `github` has deployments.
+	Forge Forge `form:"forge" json:"forge"`
+
+	// FullName "owner/repo", matching a MainBranch.fullName from GET /api/v1/main-branches.
+	FullName string `form:"fullName" json:"fullName"`
+
+	// Environment Matching an Environment.name from GET /api/v1/main-branches.
+	Environment string `form:"environment" json:"environment"`
+}
+
 // ListClosedIssuesParams defines parameters for ListClosedIssues.
 type ListClosedIssuesParams struct {
 	// IfNoneMatch The `ETag` of the list already held.
@@ -11065,6 +11167,28 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/dashboard/refresh (the `RefreshDashboard` operationId).
 	RefreshDashboard(ctx context.Context, params *RefreshDashboardParams, body RefreshDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDeploymentHistory List one environment's recent deployments, on demand
+	//
+	// The newest deployments (at most 30) of one environment of one GitHub
+	// repository, newest first. Fetched live on every call, never as part of
+	// GET /api/v1/main-branches' snapshot: that reads a repository's newest 50
+	// deployments, shared between all its environments.
+	//
+	// One GraphQL query, plus one REST request when the newest deployment is
+	// waiting, to see whether it needs a reviewer.
+	//
+	// `at` is when a deployment succeeded or failed, not when a later one
+	// replaced it. An abandoned deployment is left out, as is an unfinished
+	// one that a newer deployment has passed, and a replaced one that never
+	// succeeded. An environment with no deployments, or one that doesn't
+	// exist, answers an empty list.
+	//
+	// Only repositories on the board are read; any other answers 404 and the
+	// forge isn't asked.
+	//
+	// Corresponds with GET /api/v1/environments/deployments (the `GetDeploymentHistory` operationId).
+	GetDeploymentHistory(ctx context.Context, params *GetDeploymentHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListForgeNotifications The unread forge notifications that need the account
 	//
@@ -14665,6 +14789,38 @@ func (c *Client) RefreshDashboardWithBody(ctx context.Context, params *RefreshDa
 // Corresponds with POST /api/v1/dashboard/refresh (the `RefreshDashboard` operationId).
 func (c *Client) RefreshDashboard(ctx context.Context, params *RefreshDashboardParams, body RefreshDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRefreshDashboardRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDeploymentHistory List one environment's recent deployments, on demand
+//
+// The newest deployments (at most 30) of one environment of one GitHub
+// repository, newest first. Fetched live on every call, never as part of
+// GET /api/v1/main-branches' snapshot: that reads a repository's newest 50
+// deployments, shared between all its environments.
+//
+// One GraphQL query, plus one REST request when the newest deployment is
+// waiting, to see whether it needs a reviewer.
+//
+// `at` is when a deployment succeeded or failed, not when a later one
+// replaced it. An abandoned deployment is left out, as is an unfinished
+// one that a newer deployment has passed, and a replaced one that never
+// succeeded. An environment with no deployments, or one that doesn't
+// exist, answers an empty list.
+//
+// Only repositories on the board are read; any other answers 404 and the
+// forge isn't asked.
+//
+// Corresponds with GET /api/v1/environments/deployments (the `GetDeploymentHistory` operationId).
+func (c *Client) GetDeploymentHistory(ctx context.Context, params *GetDeploymentHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDeploymentHistoryRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -19060,6 +19216,72 @@ func NewRefreshDashboardRequestWithBody(server string, params *RefreshDashboardP
 	return req, nil
 }
 
+// NewGetDeploymentHistoryRequest constructs an http.Request for the GetDeploymentHistory method
+func NewGetDeploymentHistoryRequest(server string, params *GetDeploymentHistoryParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/environments/deployments")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "forge", params.Forge, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fullName", params.FullName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environment", params.Environment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListForgeNotificationsRequest constructs an http.Request for the ListForgeNotifications method
 func NewListForgeNotificationsRequest(server string) (*http.Request, error) {
 	var err error
@@ -23158,6 +23380,30 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/dashboard/refresh (the `RefreshDashboard` operationId).
 	RefreshDashboardWithResponse(ctx context.Context, params *RefreshDashboardParams, body RefreshDashboardJSONRequestBody, reqEditors ...RequestEditorFn) (*RefreshDashboardResponse, error)
 
+	// GetDeploymentHistoryWithResponse List one environment's recent deployments, on demand
+	//
+	// The newest deployments (at most 30) of one environment of one GitHub
+	// repository, newest first. Fetched live on every call, never as part of
+	// GET /api/v1/main-branches' snapshot: that reads a repository's newest 50
+	// deployments, shared between all its environments.
+	//
+	// One GraphQL query, plus one REST request when the newest deployment is
+	// waiting, to see whether it needs a reviewer.
+	//
+	// `at` is when a deployment succeeded or failed, not when a later one
+	// replaced it. An abandoned deployment is left out, as is an unfinished
+	// one that a newer deployment has passed, and a replaced one that never
+	// succeeded. An environment with no deployments, or one that doesn't
+	// exist, answers an empty list.
+	//
+	// Only repositories on the board are read; any other answers 404 and the
+	// forge isn't asked.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/environments/deployments (the `GetDeploymentHistory` operationId).
+	GetDeploymentHistoryWithResponse(ctx context.Context, params *GetDeploymentHistoryParams, reqEditors ...RequestEditorFn) (*GetDeploymentHistoryResponse, error)
+
 	// ListForgeNotificationsWithResponse The unread forge notifications that need the account
 	//
 	// Each followed Forgejo issue or pull request with an unread notification
@@ -26931,6 +27177,89 @@ func (r RefreshDashboardResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RefreshDashboardResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDeploymentHistoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeploymentHistory
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *RateLimitedError
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDeploymentHistoryResponse) GetJSON200() *DeploymentHistory {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetDeploymentHistoryResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetDeploymentHistoryResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetDeploymentHistoryResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetDeploymentHistoryResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetDeploymentHistoryResponse) GetJSON429() *RateLimitedError {
+	return r.JSON429
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetDeploymentHistoryResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDeploymentHistoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDeploymentHistoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDeploymentHistoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDeploymentHistoryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -32228,6 +32557,36 @@ func (c *ClientWithResponses) RefreshDashboardWithResponse(ctx context.Context, 
 	return ParseRefreshDashboardResponse(rsp)
 }
 
+// GetDeploymentHistoryWithResponse List one environment's recent deployments, on demand
+//
+// The newest deployments (at most 30) of one environment of one GitHub
+// repository, newest first. Fetched live on every call, never as part of
+// GET /api/v1/main-branches' snapshot: that reads a repository's newest 50
+// deployments, shared between all its environments.
+//
+// One GraphQL query, plus one REST request when the newest deployment is
+// waiting, to see whether it needs a reviewer.
+//
+// `at` is when a deployment succeeded or failed, not when a later one
+// replaced it. An abandoned deployment is left out, as is an unfinished
+// one that a newer deployment has passed, and a replaced one that never
+// succeeded. An environment with no deployments, or one that doesn't
+// exist, answers an empty list.
+//
+// Only repositories on the board are read; any other answers 404 and the
+// forge isn't asked.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/environments/deployments (the `GetDeploymentHistory` operationId).
+func (c *ClientWithResponses) GetDeploymentHistoryWithResponse(ctx context.Context, params *GetDeploymentHistoryParams, reqEditors ...RequestEditorFn) (*GetDeploymentHistoryResponse, error) {
+	rsp, err := c.GetDeploymentHistory(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDeploymentHistoryResponse(rsp)
+}
+
 // ListForgeNotificationsWithResponse The unread forge notifications that need the account
 //
 // Each followed Forgejo issue or pull request with an unread notification
@@ -36351,6 +36710,74 @@ func ParseRefreshDashboardResponse(rsp *http.Response) (*RefreshDashboardRespons
 			headers.RetryAfter = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetDeploymentHistoryResponse parses an HTTP response from a GetDeploymentHistoryWithResponse call
+func ParseGetDeploymentHistoryResponse(rsp *http.Response) (*GetDeploymentHistoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDeploymentHistoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeploymentHistory
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest RateLimitedError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
 	}
 
 	return response, nil
