@@ -1848,6 +1848,33 @@ func (e ScheduleRunStatus) Valid() bool {
 	}
 }
 
+// Defines values for ScheduledRerunCode.
+const (
+	ScheduledRerunCodeForgeUnreachable ScheduledRerunCode = "forge_unreachable"
+	ScheduledRerunCodeRateLimited      ScheduledRerunCode = "rate_limited"
+	ScheduledRerunCodeRerunUnsupported ScheduledRerunCode = "rerun_unsupported"
+	ScheduledRerunCodeRunTooOld        ScheduledRerunCode = "run_too_old"
+	ScheduledRerunCodeWorkflowDisabled ScheduledRerunCode = "workflow_disabled"
+)
+
+// Valid indicates whether the value is a known member of the ScheduledRerunCode enum.
+func (e ScheduledRerunCode) Valid() bool {
+	switch e {
+	case ScheduledRerunCodeForgeUnreachable:
+		return true
+	case ScheduledRerunCodeRateLimited:
+		return true
+	case ScheduledRerunCodeRerunUnsupported:
+		return true
+	case ScheduledRerunCodeRunTooOld:
+		return true
+	case ScheduledRerunCodeWorkflowDisabled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ScheduledWorkflowLastRunStatus.
 const (
 	ScheduledWorkflowLastRunStatusNone    ScheduledWorkflowLastRunStatus = "none"
@@ -8540,8 +8567,50 @@ type ScheduledFailure struct {
 	// is, and don't read anything into it.
 	HideId string `json:"hideId"`
 
+	// Rerun Whether a failed scheduled run can be rerun with POST
+	// /api/v1/scheduled-workflows/rerun-checks, going by what the server
+	// already knows. It doesn't ask the forge, so a connection that lacks the
+	// permission to rerun still says it is available.
+	Rerun *ScheduledRerun `json:"rerun,omitempty"`
+
 	// Url The failed run's page on the forge.
 	Url string `json:"url"`
+
+	// Workflow The workflow's file name, such as "nightly.yml".
+	Workflow string `json:"workflow"`
+}
+
+// ScheduledRerun Whether a failed scheduled run can be rerun with POST
+// /api/v1/scheduled-workflows/rerun-checks, going by what the server
+// already knows. It doesn't ask the forge, so a connection that lacks the
+// permission to rerun still says it is available.
+type ScheduledRerun struct {
+	// Available Whether it can be rerun.
+	Available bool `json:"available"`
+
+	// Code Why it can't. Absent when it can. `rerun_unsupported` is a forge with
+	// no rerun route, such as Forgejo older than version 17.
+	// `run_too_old` is a GitHub run that finished more than 30 days ago.
+	Code *ScheduledRerunCode `json:"code,omitempty"`
+
+	// Reason The same in words, to show as written. Absent when it can.
+	Reason *string `json:"reason,omitempty"`
+
+	// RunId The failed run's id on the forge.
+	RunId int64 `json:"runId"`
+}
+
+// ScheduledRerunCode Why it can't. Absent when it can. `rerun_unsupported` is a forge with
+// no rerun route, such as Forgejo older than version 17.
+// `run_too_old` is a GitHub run that finished more than 30 days ago.
+type ScheduledRerunCode string
+
+// ScheduledRerunRequest defines model for ScheduledRerunRequest.
+type ScheduledRerunRequest struct {
+	Forge Forge `json:"forge"`
+
+	// FullName "owner/repo".
+	FullName string `json:"fullName"`
 
 	// Workflow The workflow's file name, such as "nightly.yml".
 	Workflow string `json:"workflow"`
@@ -8597,6 +8666,11 @@ type ScheduledWorkflow struct {
 	// turned off, when a line can't be read, or when every line runs on
 	// an interval. An interval line among others is left out of it.
 	NextRunAt *time.Time `json:"nextRunAt"`
+
+	// Rerun Whether the failed run held for this workflow can be rerun with POST
+	// /api/v1/scheduled-workflows/rerun-checks. Null when no failed run is
+	// held, or when lastRun passed.
+	Rerun *ScheduledRerun `json:"rerun"`
 
 	// Schedules The cron lines, as written, in the file's order. At most 20.
 	Schedules []ScheduleLine `json:"schedules"`
@@ -9904,6 +9978,9 @@ type EnableRebaseBotsJSONRequestBody = WebhookEnsureRequest
 
 // UnignoreRepoJSONRequestBody defines body for UnignoreRepo for application/json ContentType.
 type UnignoreRepoJSONRequestBody = WebhookEnsureRequest
+
+// RerunScheduledRunChecksJSONRequestBody defines body for RerunScheduledRunChecks for application/json ContentType.
+type RerunScheduledRunChecksJSONRequestBody = ScheduledRerunRequest
 
 // SetInstallationShowOnBoardJSONRequestBody defines body for SetInstallationShowOnBoard for application/json ContentType.
 type SetInstallationShowOnBoardJSONRequestBody = InstallationShowRequest
@@ -12930,6 +13007,48 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/scheduled-workflows (the `GetScheduledWorkflows` operationId).
 	GetScheduledWorkflows(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RerunScheduledRunChecksWithBody Rerun the failed jobs of a failed scheduled run, on the signed-in user's behalf
+	//
+	// Asks the forge to rerun the failed jobs of the failed scheduled run the
+	// dashboard keeps for one workflow: the one behind a row's
+	// `scheduledFailures`. The caller names the workflow, never the run. It
+	// answers once the forge has queued the jobs, not when they finish. The
+	// rerun keeps the run's id, so one that passes ends the workflow's streak
+	// of failures.
+	//
+	// `rerun` on a `ScheduledFailure` or a `ScheduledWorkflow` says
+	// beforehand whether this works. When it says no, the call answers 409 with
+	// an `ActionError` and the forge is not asked. A connection that lacks the
+	// permission to rerun is only found out here, as a 403.
+	//
+	// Only for a repository the dashboard tracks.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/scheduled-workflows/rerun-checks (the `RerunScheduledRunChecks` operationId).
+	RerunScheduledRunChecksWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RerunScheduledRunChecks Rerun the failed jobs of a failed scheduled run, on the signed-in user's behalf
+	//
+	// Asks the forge to rerun the failed jobs of the failed scheduled run the
+	// dashboard keeps for one workflow: the one behind a row's
+	// `scheduledFailures`. The caller names the workflow, never the run. It
+	// answers once the forge has queued the jobs, not when they finish. The
+	// rerun keeps the run's id, so one that passes ends the workflow's streak
+	// of failures.
+	//
+	// `rerun` on a `ScheduledFailure` or a `ScheduledWorkflow` says
+	// beforehand whether this works. When it says no, the call answers 409 with
+	// an `ActionError` and the forge is not asked. A connection that lacks the
+	// permission to rerun is only found out here, as a 403.
+	//
+	// Only for a repository the dashboard tracks.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/scheduled-workflows/rerun-checks (the `RerunScheduledRunChecks` operationId).
+	RerunScheduledRunChecks(ctx context.Context, body RerunScheduledRunChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListServerEvents What the server did, newest page first
 	//
@@ -17278,6 +17397,68 @@ func (c *Client) GetScheduledWorkflows(ctx context.Context, reqEditors ...Reques
 	return c.Client.Do(req)
 }
 
+// RerunScheduledRunChecksWithBody Rerun the failed jobs of a failed scheduled run, on the signed-in user's behalf
+//
+// Asks the forge to rerun the failed jobs of the failed scheduled run the
+// dashboard keeps for one workflow: the one behind a row's
+// `scheduledFailures`. The caller names the workflow, never the run. It
+// answers once the forge has queued the jobs, not when they finish. The
+// rerun keeps the run's id, so one that passes ends the workflow's streak
+// of failures.
+//
+// `rerun` on a `ScheduledFailure` or a `ScheduledWorkflow` says
+// beforehand whether this works. When it says no, the call answers 409 with
+// an `ActionError` and the forge is not asked. A connection that lacks the
+// permission to rerun is only found out here, as a 403.
+//
+// Only for a repository the dashboard tracks.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/scheduled-workflows/rerun-checks (the `RerunScheduledRunChecks` operationId).
+func (c *Client) RerunScheduledRunChecksWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRerunScheduledRunChecksRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RerunScheduledRunChecks Rerun the failed jobs of a failed scheduled run, on the signed-in user's behalf
+//
+// Asks the forge to rerun the failed jobs of the failed scheduled run the
+// dashboard keeps for one workflow: the one behind a row's
+// `scheduledFailures`. The caller names the workflow, never the run. It
+// answers once the forge has queued the jobs, not when they finish. The
+// rerun keeps the run's id, so one that passes ends the workflow's streak
+// of failures.
+//
+// `rerun` on a `ScheduledFailure` or a `ScheduledWorkflow` says
+// beforehand whether this works. When it says no, the call answers 409 with
+// an `ActionError` and the forge is not asked. A connection that lacks the
+// permission to rerun is only found out here, as a 403.
+//
+// Only for a repository the dashboard tracks.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/scheduled-workflows/rerun-checks (the `RerunScheduledRunChecks` operationId).
+func (c *Client) RerunScheduledRunChecks(ctx context.Context, body RerunScheduledRunChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRerunScheduledRunChecksRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListServerEvents What the server did, newest page first
 //
 // The events the server keeps about itself: requests it answered, calls it
@@ -21283,6 +21464,46 @@ func NewGetScheduledWorkflowsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewRerunScheduledRunChecksRequest calls the generic RerunScheduledRunChecks builder with application/json body
+func NewRerunScheduledRunChecksRequest(server string, body RerunScheduledRunChecksJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRerunScheduledRunChecksRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRerunScheduledRunChecksRequestWithBody constructs an http.Request for the RerunScheduledRunChecks method, with any body, and a specified content type
+func NewRerunScheduledRunChecksRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/scheduled-workflows/rerun-checks")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListServerEventsRequest constructs an http.Request for the ListServerEvents method
 func NewListServerEventsRequest(server string, params *ListServerEventsParams) (*http.Request, error) {
 	var err error
@@ -24914,6 +25135,48 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/scheduled-workflows (the `GetScheduledWorkflows` operationId).
 	GetScheduledWorkflowsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetScheduledWorkflowsResponse, error)
+
+	// RerunScheduledRunChecksWithBodyWithResponse Rerun the failed jobs of a failed scheduled run, on the signed-in user's behalf
+	//
+	// Asks the forge to rerun the failed jobs of the failed scheduled run the
+	// dashboard keeps for one workflow: the one behind a row's
+	// `scheduledFailures`. The caller names the workflow, never the run. It
+	// answers once the forge has queued the jobs, not when they finish. The
+	// rerun keeps the run's id, so one that passes ends the workflow's streak
+	// of failures.
+	//
+	// `rerun` on a `ScheduledFailure` or a `ScheduledWorkflow` says
+	// beforehand whether this works. When it says no, the call answers 409 with
+	// an `ActionError` and the forge is not asked. A connection that lacks the
+	// permission to rerun is only found out here, as a 403.
+	//
+	// Only for a repository the dashboard tracks.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/scheduled-workflows/rerun-checks (the `RerunScheduledRunChecks` operationId).
+	RerunScheduledRunChecksWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RerunScheduledRunChecksResponse, error)
+
+	// RerunScheduledRunChecksWithResponse Rerun the failed jobs of a failed scheduled run, on the signed-in user's behalf
+	//
+	// Asks the forge to rerun the failed jobs of the failed scheduled run the
+	// dashboard keeps for one workflow: the one behind a row's
+	// `scheduledFailures`. The caller names the workflow, never the run. It
+	// answers once the forge has queued the jobs, not when they finish. The
+	// rerun keeps the run's id, so one that passes ends the workflow's streak
+	// of failures.
+	//
+	// `rerun` on a `ScheduledFailure` or a `ScheduledWorkflow` says
+	// beforehand whether this works. When it says no, the call answers 409 with
+	// an `ActionError` and the forge is not asked. A connection that lacks the
+	// permission to rerun is only found out here, as a 403.
+	//
+	// Only for a repository the dashboard tracks.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/scheduled-workflows/rerun-checks (the `RerunScheduledRunChecks` operationId).
+	RerunScheduledRunChecksWithResponse(ctx context.Context, body RerunScheduledRunChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*RerunScheduledRunChecksResponse, error)
 
 	// ListServerEventsWithResponse What the server did, newest page first
 	//
@@ -30043,6 +30306,103 @@ func (r GetScheduledWorkflowsResponse) ContentType() string {
 	return ""
 }
 
+type RerunScheduledRunChecksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ActionError
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ActionError
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *ActionError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *ActionError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RerunScheduledRunChecksResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RerunScheduledRunChecksResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RerunScheduledRunChecksResponse) GetJSON403() *ActionError {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RerunScheduledRunChecksResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RerunScheduledRunChecksResponse) GetJSON409() *ActionError {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r RerunScheduledRunChecksResponse) GetJSON429() *ActionError {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r RerunScheduledRunChecksResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r RerunScheduledRunChecksResponse) GetJSON502() *ActionError {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RerunScheduledRunChecksResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RerunScheduledRunChecksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RerunScheduledRunChecksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RerunScheduledRunChecksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RerunScheduledRunChecksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListServerEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -34312,6 +34672,60 @@ func (c *ClientWithResponses) GetScheduledWorkflowsWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseGetScheduledWorkflowsResponse(rsp)
+}
+
+// RerunScheduledRunChecksWithBodyWithResponse Rerun the failed jobs of a failed scheduled run, on the signed-in user's behalf
+//
+// Asks the forge to rerun the failed jobs of the failed scheduled run the
+// dashboard keeps for one workflow: the one behind a row's
+// `scheduledFailures`. The caller names the workflow, never the run. It
+// answers once the forge has queued the jobs, not when they finish. The
+// rerun keeps the run's id, so one that passes ends the workflow's streak
+// of failures.
+//
+// `rerun` on a `ScheduledFailure` or a `ScheduledWorkflow` says
+// beforehand whether this works. When it says no, the call answers 409 with
+// an `ActionError` and the forge is not asked. A connection that lacks the
+// permission to rerun is only found out here, as a 403.
+//
+// Only for a repository the dashboard tracks.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/scheduled-workflows/rerun-checks (the `RerunScheduledRunChecks` operationId).
+func (c *ClientWithResponses) RerunScheduledRunChecksWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RerunScheduledRunChecksResponse, error) {
+	rsp, err := c.RerunScheduledRunChecksWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRerunScheduledRunChecksResponse(rsp)
+}
+
+// RerunScheduledRunChecksWithResponse Rerun the failed jobs of a failed scheduled run, on the signed-in user's behalf
+//
+// Asks the forge to rerun the failed jobs of the failed scheduled run the
+// dashboard keeps for one workflow: the one behind a row's
+// `scheduledFailures`. The caller names the workflow, never the run. It
+// answers once the forge has queued the jobs, not when they finish. The
+// rerun keeps the run's id, so one that passes ends the workflow's streak
+// of failures.
+//
+// `rerun` on a `ScheduledFailure` or a `ScheduledWorkflow` says
+// beforehand whether this works. When it says no, the call answers 409 with
+// an `ActionError` and the forge is not asked. A connection that lacks the
+// permission to rerun is only found out here, as a 403.
+//
+// Only for a repository the dashboard tracks.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/scheduled-workflows/rerun-checks (the `RerunScheduledRunChecks` operationId).
+func (c *ClientWithResponses) RerunScheduledRunChecksWithResponse(ctx context.Context, body RerunScheduledRunChecksJSONRequestBody, reqEditors ...RequestEditorFn) (*RerunScheduledRunChecksResponse, error) {
+	rsp, err := c.RerunScheduledRunChecks(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRerunScheduledRunChecksResponse(rsp)
 }
 
 // ListServerEventsWithResponse What the server did, newest page first
@@ -38692,6 +39106,91 @@ func ParseGetScheduledWorkflowsResponse(rsp *http.Response) (*GetScheduledWorkfl
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRerunScheduledRunChecksResponse parses an HTTP response from a RerunScheduledRunChecksWithResponse call
+func ParseRerunScheduledRunChecksResponse(rsp *http.Response) (*RerunScheduledRunChecksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RerunScheduledRunChecksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest ActionError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
