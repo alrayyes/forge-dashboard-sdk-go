@@ -8860,7 +8860,8 @@ type ScheduledWorkflow struct {
 
 	// Rerun Whether the failed run held for this workflow can be rerun with POST
 	// /api/v1/scheduled-workflows/rerun-checks. Null when no failed run is
-	// held, or when lastRun passed.
+	// held, or when lastRun passed and is newer than it: a higher run id,
+	// or the same run finished later. An older pass hides nothing.
 	Rerun *ScheduledRerun `json:"rerun"`
 
 	// RunByHand Whether to offer a run by hand, with `POST /api/v1/workflows/run`.
