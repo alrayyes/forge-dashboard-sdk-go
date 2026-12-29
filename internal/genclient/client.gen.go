@@ -2907,6 +2907,49 @@ type AllowedAction struct {
 	Primary *bool `json:"primary,omitempty"`
 }
 
+// Approval One "Needs you" approval line: the runs of one pull request's or default
+// branch's head commit that wait for an approval the linked user can
+// give. GitHub only. Approve each with POST /api/v1/checks/approve-run,
+// sending its `runId` and `headSha`, and the pull request's number for a
+// pull request. An approved run leaves the list at once.
+type Approval struct {
+	// Hidden True while this line is hidden. Absent otherwise.
+	Hidden *bool `json:"hidden,omitempty"`
+
+	// HiddenUntil When the hide ends. Absent for a hide with no end.
+	HiddenUntil *time.Time `json:"hiddenUntil,omitempty"`
+
+	// HideId Names this line to POST /api/v1/needs-you/hide and /unhide, as kind
+	// `approval`. It names the head commit, so a hidden line comes back
+	// after a new push. Send it back as it is, and don't read anything
+	// into it.
+	HideId string        `json:"hideId"`
+	Runs   []ApprovalRun `json:"runs"`
+}
+
+// ApprovalRun One workflow run waiting for an approval.
+type ApprovalRun struct {
+	// Deployment True when the run waits for a deployment review, false when it waits
+	// to be allowed to start.
+	Deployment bool `json:"deployment"`
+
+	// HeadOwner Owner of the repository that commit is in, a fork's for a pull request from a fork.
+	HeadOwner string `json:"headOwner"`
+
+	// HeadSha The commit the run is of.
+	HeadSha string `json:"headSha"`
+
+	// Name The workflow's name, as the run gives it.
+	Name  string `json:"name"`
+	RunId int64  `json:"runId"`
+
+	// Since When the run was created. Absent when the forge doesn't say.
+	Since *time.Time `json:"since,omitempty"`
+
+	// Url The run's page on the forge.
+	Url string `json:"url"`
+}
+
 // ApprovalWait Whether a workflow run on a pull request's head commit waits for
 // someone to approve it, a deployment review included.
 // "waiting" and "not_waiting" are answers;
@@ -5751,6 +5794,11 @@ type MainBranch struct {
 	// zero.
 	Advisories *Advisories `json:"advisories,omitempty"`
 
+	// Approval The runs of the newest commit the linked user can approve. Present
+	// exactly when the branch has a "Needs you" approval line. Absent
+	// otherwise, and on Forgejo.
+	Approval *Approval `json:"approval,omitempty"`
+
 	// Branch The repository's default branch. Empty for a repository the forge reports no default branch for.
 	Branch string `json:"branch"`
 
@@ -6951,7 +6999,8 @@ type NavPullRequestCount struct {
 // nothing to do. MCP's `get_dashboard` leaves it out, like the lists it
 // counts.
 type NeedsYouCount struct {
-	// Total Open lines, hidden and dismissed ones left out.
+	// Total Open lines, hidden and dismissed ones left out. Each pull request
+	// and default branch with an `approval` is one line, drafts too.
 	Total int `json:"total"`
 
 	// Unread The lists that could not be read in full. Their last lines are still
@@ -6959,7 +7008,7 @@ type NeedsYouCount struct {
 	// for a missing permission or a feature that is off, is not named.
 	Unread []NeedsYouList `json:"unread"`
 
-	// Urgent The open lines that report something broken or exposed. A forge notification and an access token running out only warn.
+	// Urgent The open lines that report something broken or exposed, or a run held up until you approve it. A forge notification and an access token running out only warn.
 	Urgent int `json:"urgent"`
 }
 
@@ -7095,7 +7144,13 @@ type PullRequest struct {
 	// unreachable forge, a missing token and an action already in
 	// flight can still stop an offered action.
 	AllowedActions []AllowedAction `json:"allowedActions"`
-	Author         string          `json:"author"`
+
+	// Approval The runs of the head commit the linked user can approve. Present
+	// exactly when the pull request has a "Needs you" approval line, so
+	// it also says the row has a wait to approve. Absent otherwise, and
+	// on Forgejo.
+	Approval *Approval `json:"approval,omitempty"`
+	Author   string    `json:"author"`
 
 	// AuthorAvatarUrl The forge's own avatar URL for the author, passed through unchanged. The page loads it through GET /api/v1/images. Empty when the forge supplies none, such as a deleted account.
 	AuthorAvatarUrl string `json:"authorAvatarUrl"`
