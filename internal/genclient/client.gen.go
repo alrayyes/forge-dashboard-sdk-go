@@ -2930,7 +2930,8 @@ type AllowedAction struct {
 
 // Approval One "Needs you" approval line: the runs of one pull request's or default
 // branch's head commit that wait for an approval the linked user can
-// give. GitHub only. Approve each with POST /api/v1/checks/approve-run,
+// give, or, under a branch row's `deploymentApprovals`, one run with a
+// deployment waiting for that user. GitHub only. Approve each with POST /api/v1/checks/approve-run,
 // sending its `runId` and `headSha`, and the pull request's number for a
 // pull request. An approved run leaves the list at once.
 type Approval struct {
@@ -2941,8 +2942,8 @@ type Approval struct {
 	HiddenUntil *time.Time `json:"hiddenUntil,omitempty"`
 
 	// HideId Names this line to POST /api/v1/needs-you/hide and /unhide, as kind
-	// `approval`. It names the head commit, so a hidden line comes back
-	// after a new push. Send it back as it is, and don't read anything
+	// `approval`. It names the commit, so a hidden line comes back
+	// after a new push; a deployment line names its run too. Send it back as it is, and don't read anything
 	// into it.
 	HideId string        `json:"hideId"`
 	Runs   []ApprovalRun `json:"runs"`
@@ -2954,18 +2955,27 @@ type ApprovalRun struct {
 	// to be allowed to start.
 	Deployment bool `json:"deployment"`
 
+	// Environments The environments of this run you can approve, by name. Approving the
+	// run approves them all. Absent when `deployment` is false.
+	Environments *[]string `json:"environments,omitempty"`
+
 	// HeadOwner Owner of the repository that commit is in, a fork's for a pull request from a fork.
 	HeadOwner string `json:"headOwner"`
 
 	// HeadSha The commit the run is of.
 	HeadSha string `json:"headSha"`
 
-	// Name The workflow's name, as the run gives it.
+	// Name The workflow's name, as the run gives it. A deployment's line says
+	// "Deployment" when the commit's runs list doesn't name its run.
 	Name  string `json:"name"`
 	RunId int64  `json:"runId"`
 
 	// Since When the run was created. Absent when the forge doesn't say.
 	Since *time.Time `json:"since,omitempty"`
+
+	// Tag The tag the waiting deployment is of. Set only under
+	// `deploymentApprovals`, and absent when it isn't of a tag.
+	Tag *string `json:"tag,omitempty"`
 
 	// Url The run's page on the forge.
 	Url string `json:"url"`
@@ -5914,6 +5924,15 @@ type MainBranch struct {
 
 	// Commit The newest commit, or null when the forge reported none (an empty repository, or no run on Forgejo to name one from).
 	Commit *MainBranchCommit `json:"commit"`
+
+	// DeploymentApprovals One "Needs you" line for each run with a waiting deployment the
+	// linked user can approve, whatever branch or tag started it, newest
+	// first, each with exactly one run. A run already on `approval` here
+	// or on a pull request's is left out, so nothing is listed twice.
+	// Found among the newest 50 deployments, at most 20 runs a
+	// repository. Needs the Deployments permission and, with a GitHub
+	// App, a linked account. Absent when there are none, and on Forgejo.
+	DeploymentApprovals *[]Approval `json:"deploymentApprovals,omitempty"`
 
 	// Deployments Where the repository is deployed, one entry per environment, failed
 	// ones first. Absent when there are none, when the read was refused
