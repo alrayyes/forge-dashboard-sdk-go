@@ -9615,7 +9615,9 @@ type ClientInterface interface {
 	//
 	// `usedUsd` is the discounted amount of the month's Actions and Copilot
 	// sandbox compute on repositories that aren't public. Storage, self-hosted
-	// runners and public repositories are left out. A repository the board
+	// runners and public repositories are left out. Dependabot's free runs in
+	// private repositories are counted too, because the usage report can't
+	// tell them apart, so more may be left than shown. A repository the board
 	// hasn't read counts as private, which can overstate the figure. One made
 	// public during the month takes its earlier use out, which understates
 	// it. `includedUsd` comes from
@@ -12853,7 +12855,9 @@ type ClientInterface interface {
 //
 // `usedUsd` is the discounted amount of the month's Actions and Copilot
 // sandbox compute on repositories that aren't public. Storage, self-hosted
-// runners and public repositories are left out. A repository the board
+// runners and public repositories are left out. Dependabot's free runs in
+// private repositories are counted too, because the usage report can't
+// tell them apart, so more may be left than shown. A repository the board
 // hasn't read counts as private, which can overstate the figure. One made
 // public during the month takes its earlier use out, which understates
 // it. `includedUsd` comes from
@@ -21204,7 +21208,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// `usedUsd` is the discounted amount of the month's Actions and Copilot
 	// sandbox compute on repositories that aren't public. Storage, self-hosted
-	// runners and public repositories are left out. A repository the board
+	// runners and public repositories are left out. Dependabot's free runs in
+	// private repositories are counted too, because the usage report can't
+	// tell them apart, so more may be left than shown. A repository the board
 	// hasn't read counts as private, which can overstate the figure. One made
 	// public during the month takes its earlier use out, which understates
 	// it. `includedUsd` comes from
@@ -29693,7 +29699,9 @@ func (r GetVersionResponse) ContentType() string {
 //
 // `usedUsd` is the discounted amount of the month's Actions and Copilot
 // sandbox compute on repositories that aren't public. Storage, self-hosted
-// runners and public repositories are left out. A repository the board
+// runners and public repositories are left out. Dependabot's free runs in
+// private repositories are counted too, because the usage report can't
+// tell them apart, so more may be left than shown. A repository the board
 // hasn't read counts as private, which can overstate the figure. One made
 // public during the month takes its earlier use out, which understates
 // it. `includedUsd` comes from
