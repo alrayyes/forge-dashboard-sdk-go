@@ -4614,6 +4614,9 @@ type ForgeCapabilities struct {
 	// BrandMark Which logo the forge has, as a stable slug. Open-ended, so a new mark is not a breaking change; today `github` and `forgejo`. A client draws the mark it has for the slug and shows none for a slug it doesn't know. Null when the forge has no known mark. It is a different fact from the forge's name, so a client keys its logo by this value, not by the forge's id or `label`.
 	BrandMark *string `json:"brandMark"`
 
+	// Deployments Whether this forge records deployments to environments, which a repository's row in `mainBranches` then lists in `environments`. A client offers its view of environments only when a connected forge says `true`, even while none has one. Optional so a client written before it still reads the object; the server always sends it.
+	Deployments *bool `json:"deployments,omitempty"`
+
 	// Label The forge's name as a person reads it, such as `GitHub`.
 	Label string `json:"label"`
 
@@ -9854,7 +9857,7 @@ type GetScheduledRunChecksParams struct {
 	// FullName "owner/repo" of the repository the workflow is in.
 	FullName string `form:"fullName" json:"fullName"`
 
-	// Workflow Matching a ScheduledWorkflow.file.
+	// Workflow Matching a ScheduledWorkflow.workflow.
 	Workflow string `form:"workflow" json:"workflow"`
 }
 
