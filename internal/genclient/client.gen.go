@@ -549,6 +549,27 @@ func (e ClosingIssueKind) Valid() bool {
 	}
 }
 
+// Defines values for DeploymentAttemptState.
+const (
+	DeploymentAttemptStateApproval DeploymentAttemptState = "approval"
+	DeploymentAttemptStateRunning  DeploymentAttemptState = "running"
+	DeploymentAttemptStateWaiting  DeploymentAttemptState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the DeploymentAttemptState enum.
+func (e DeploymentAttemptState) Valid() bool {
+	switch e {
+	case DeploymentAttemptStateApproval:
+		return true
+	case DeploymentAttemptStateRunning:
+		return true
+	case DeploymentAttemptStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DetailsBodyFormat.
 const (
 	DetailsBodyFormatMarkdown DetailsBodyFormat = "markdown"
@@ -573,6 +594,24 @@ const (
 func (e DetailsCommentFormat) Valid() bool {
 	switch e {
 	case DetailsCommentFormatMarkdown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FinishedDeploymentState.
+const (
+	FinishedDeploymentStateFailed  FinishedDeploymentState = "failed"
+	FinishedDeploymentStateSuccess FinishedDeploymentState = "success"
+)
+
+// Valid indicates whether the value is a known member of the FinishedDeploymentState enum.
+func (e FinishedDeploymentState) Valid() bool {
+	switch e {
+	case FinishedDeploymentStateFailed:
+		return true
+	case FinishedDeploymentStateSuccess:
 		return true
 	default:
 		return false
@@ -1110,6 +1149,24 @@ func (e ListedMilestoneState) Valid() bool {
 	case ListedMilestoneStateClosed:
 		return true
 	case ListedMilestoneStateOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MainBranchEnvironmentsError.
+const (
+	Forbidden  MainBranchEnvironmentsError = "forbidden"
+	Unreadable MainBranchEnvironmentsError = "unreadable"
+)
+
+// Valid indicates whether the value is a known member of the MainBranchEnvironmentsError enum.
+func (e MainBranchEnvironmentsError) Valid() bool {
+	switch e {
+	case Forbidden:
+		return true
+	case Unreadable:
 		return true
 	default:
 		return false
@@ -3903,6 +3960,53 @@ type Dashboard struct {
 	WebhookOriginProblem *string `json:"webhookOriginProblem,omitempty"`
 }
 
+// DeploymentAttempt defines model for DeploymentAttempt.
+type DeploymentAttempt struct {
+	// Actor Who started the deployment.
+	Actor *struct {
+		AvatarUrl *string `json:"avatarUrl,omitempty"`
+		Login     string  `json:"login"`
+		Url       *string `json:"url,omitempty"`
+	} `json:"actor,omitempty"`
+
+	// Address Where the environment is served, as the deployment reports it. Only
+	// an http or https address without a user name or password is sent,
+	// and the server never fetches it.
+	Address *string `json:"address,omitempty"`
+
+	// At When it succeeded or failed, or for an attempt when it got to its
+	// state. Absent when the forge didn't say.
+	At *time.Time `json:"at,omitempty"`
+
+	// CanApprove True when you are one of the reviewers it waits for. Absent otherwise.
+	CanApprove *bool `json:"canApprove,omitempty"`
+
+	// FullSha The deployed commit.
+	FullSha string `json:"fullSha"`
+
+	// RunId The GitHub Actions run that made the deployment. Absent when its link names none.
+	RunId *int64 `json:"runId,omitempty"`
+
+	// RunUrl That run's page. Only a run of the same repository on the same host is sent.
+	RunUrl *string `json:"runUrl,omitempty"`
+
+	// Sha The deployed commit, shortened to seven characters.
+	Sha string `json:"sha"`
+
+	// State "running" is queued, pending or in progress. "approval" waits
+	// for a required reviewer. "waiting" is held by anything else,
+	// such as a wait timer.
+	State DeploymentAttemptState `json:"state"`
+
+	// Tag The tag that was deployed. Absent when a branch or a bare commit was.
+	Tag *string `json:"tag,omitempty"`
+}
+
+// DeploymentAttemptState "running" is queued, pending or in progress. "approval" waits
+// for a required reviewer. "waiting" is held by anything else,
+// such as a wait timer.
+type DeploymentAttemptState string
+
 // DetailsBody A pull request's description, or the release notes of a release pull request.
 type DetailsBody struct {
 	// Edited True when the forge says the text was edited after it was posted.
@@ -3986,6 +4090,80 @@ type DiskCache struct {
 	Name string `json:"name"`
 }
 
+// Environment One environment, as separate facts. An unfinished `attempt` never
+// replaces `finished`: a retry of a failed deployment is both.
+type Environment struct {
+	// Attempt The newest deployment, while it hasn't finished. An abandoned one is never reported.
+	Attempt *DeploymentAttempt `json:"attempt,omitempty"`
+
+	// Behind How many commits the default branch holds beyond `live`. 0 is up to
+	// date. Absent when it isn't known, so a client never shows a missing
+	// count as 0.
+	Behind *int `json:"behind,omitempty"`
+
+	// Finished The newest deployment that succeeded or failed.
+	Finished *FinishedDeployment `json:"finished,omitempty"`
+
+	// HistoryUrl The environment's deployments on the forge.
+	HistoryUrl *string `json:"historyUrl,omitempty"`
+
+	// Live The newest successful deployment still active, or failing that the
+	// newest replaced one that had succeeded. Absent when none is known.
+	Live *EnvironmentDeployment `json:"live,omitempty"`
+	Name string                 `json:"name"`
+}
+
+// EnvironmentDeployment defines model for EnvironmentDeployment.
+type EnvironmentDeployment struct {
+	// Actor Who started the deployment.
+	Actor *struct {
+		AvatarUrl *string `json:"avatarUrl,omitempty"`
+		Login     string  `json:"login"`
+		Url       *string `json:"url,omitempty"`
+	} `json:"actor,omitempty"`
+
+	// Address Where the environment is served, as the deployment reports it. Only
+	// an http or https address without a user name or password is sent,
+	// and the server never fetches it.
+	Address *string `json:"address,omitempty"`
+
+	// At When it succeeded or failed, or for an attempt when it got to its
+	// state. Absent when the forge didn't say.
+	At *time.Time `json:"at,omitempty"`
+
+	// FullSha The deployed commit.
+	FullSha string `json:"fullSha"`
+
+	// RunId The GitHub Actions run that made the deployment. Absent when its link names none.
+	RunId *int64 `json:"runId,omitempty"`
+
+	// RunUrl That run's page. Only a run of the same repository on the same host is sent.
+	RunUrl *string `json:"runUrl,omitempty"`
+
+	// Sha The deployed commit, shortened to seven characters.
+	Sha string `json:"sha"`
+
+	// Tag The tag that was deployed. Absent when a branch or a bare commit was.
+	Tag *string `json:"tag,omitempty"`
+}
+
+// Environments The deployment environments of one repository. Torn-down ones are left out.
+type Environments struct {
+	// HistoryComplete True when every deployment of the repository was read, so an item
+	// with no `live` has never had a success. False when only the newest
+	// 50 were read.
+	HistoryComplete bool `json:"historyComplete"`
+
+	// Items Ordered by name. Holds every environment whose last finished
+	// deployment failed or whose attempt is waiting, then the most
+	// recently deployed up to ten.
+	Items []Environment `json:"items"`
+
+	// Total How many environments the deployments read name, which may be more
+	// than `items` holds. When `historyComplete` is false it is a floor.
+	Total int `json:"total"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	// Code A stable name for the refusal, present where a client acts on it.
@@ -4059,6 +4237,44 @@ type FailedJob struct {
 	// Name The job's name.
 	Name string `json:"name"`
 }
+
+// FinishedDeployment defines model for FinishedDeployment.
+type FinishedDeployment struct {
+	// Actor Who started the deployment.
+	Actor *struct {
+		AvatarUrl *string `json:"avatarUrl,omitempty"`
+		Login     string  `json:"login"`
+		Url       *string `json:"url,omitempty"`
+	} `json:"actor,omitempty"`
+
+	// Address Where the environment is served, as the deployment reports it. Only
+	// an http or https address without a user name or password is sent,
+	// and the server never fetches it.
+	Address *string `json:"address,omitempty"`
+
+	// At When it succeeded or failed, or for an attempt when it got to its
+	// state. Absent when the forge didn't say.
+	At *time.Time `json:"at,omitempty"`
+
+	// FullSha The deployed commit.
+	FullSha string `json:"fullSha"`
+
+	// RunId The GitHub Actions run that made the deployment. Absent when its link names none.
+	RunId *int64 `json:"runId,omitempty"`
+
+	// RunUrl That run's page. Only a run of the same repository on the same host is sent.
+	RunUrl *string `json:"runUrl,omitempty"`
+
+	// Sha The deployed commit, shortened to seven characters.
+	Sha   string                  `json:"sha"`
+	State FinishedDeploymentState `json:"state"`
+
+	// Tag The tag that was deployed. Absent when a branch or a bare commit was.
+	Tag *string `json:"tag,omitempty"`
+}
+
+// FinishedDeploymentState defines model for FinishedDeployment.State.
+type FinishedDeploymentState string
 
 // Forge defines model for Forge.
 type Forge string
@@ -5526,6 +5742,18 @@ type MainBranch struct {
 	// when the forge didn't say.
 	DurationSeconds *int `json:"durationSeconds"`
 
+	// Environments What is live, failed, waiting and running in each deployment
+	// environment. Absent when the repository has none, when the read
+	// was refused and for a Forgejo row. Kept with the row, so reading it
+	// costs no forge request.
+	Environments *Environments `json:"environments,omitempty"`
+
+	// EnvironmentsError Why `environments` is missing or old. "forbidden" means the token or
+	// the App may not read this repository's deployments. "unreadable"
+	// means the read failed, and `environments` then holds the last
+	// answer, when there is one. Absent otherwise.
+	EnvironmentsError *MainBranchEnvironmentsError `json:"environmentsError,omitempty"`
+
 	// FailingJobs The names of the failed jobs (GitHub checks, Forgejo Actions
 	// jobs), or of the failed workflow when its jobs couldn't be read.
 	// Always present and empty unless `status` is "failed".
@@ -5673,6 +5901,12 @@ type MainBranch struct {
 	// Examples: public
 	Visibility *MainBranchVisibility `json:"visibility,omitempty"`
 }
+
+// MainBranchEnvironmentsError Why `environments` is missing or old. "forbidden" means the token or
+// the App may not read this repository's deployments. "unreadable"
+// means the read failed, and `environments` then holds the last
+// answer, when there is one. Absent otherwise.
+type MainBranchEnvironmentsError string
 
 // MainBranchVisibility The repository's visibility, as Repo.visibility states it. Absent
 // when the forge's read didn't say.
