@@ -1482,6 +1482,33 @@ func (e MilestoneIssuesMilestoneState) Valid() bool {
 	}
 }
 
+// Defines values for MissedScheduledRunState.
+const (
+	MissedScheduledRunStateActive             MissedScheduledRunState = "active"
+	MissedScheduledRunStateDisabledFork       MissedScheduledRunState = "disabledFork"
+	MissedScheduledRunStateDisabledInactivity MissedScheduledRunState = "disabledInactivity"
+	MissedScheduledRunStateDisabledManually   MissedScheduledRunState = "disabledManually"
+	MissedScheduledRunStateUnknown            MissedScheduledRunState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the MissedScheduledRunState enum.
+func (e MissedScheduledRunState) Valid() bool {
+	switch e {
+	case MissedScheduledRunStateActive:
+		return true
+	case MissedScheduledRunStateDisabledFork:
+		return true
+	case MissedScheduledRunStateDisabledInactivity:
+		return true
+	case MissedScheduledRunStateDisabledManually:
+		return true
+	case MissedScheduledRunStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NeedsYouList.
 const (
 	NeedsYouListAccessChanges        NeedsYouList = "access-changes"
@@ -3860,7 +3887,8 @@ type ConnectionAuthorizeResponse struct {
 // ignored repos, drafts and hidden pull requests whatever `includeDrafts`
 // and `includeHidden` ask for. Always present, with zeros when there is
 // nothing. Main branches aren't counted: a client counts the rows,
-// apart from the failed runs and deployments in `needsYou`.
+// apart from the failed runs, missed scheduled runs and deployments in
+// `needsYou`.
 // `leakedSecrets` is the one fact about them: how many open leaked
 // secrets the followed repositories have, for the key on the Branches
 // link. It is a count only; the alerts are served to a signed-in session
@@ -3945,7 +3973,8 @@ type Dashboard struct {
 	// ignored repos, drafts and hidden pull requests whatever `includeDrafts`
 	// and `includeHidden` ask for. Always present, with zeros when there is
 	// nothing. Main branches aren't counted: a client counts the rows,
-	// apart from the failed runs and deployments in `needsYou`.
+	// apart from the failed runs, missed scheduled runs and deployments in
+	// `needsYou`.
 	// `leakedSecrets` is the one fact about them: how many open leaked
 	// secrets the followed repositories have, for the key on the Branches
 	// link. It is a count only; the alerts are served to a signed-in session
@@ -5991,6 +6020,12 @@ type MainBranch struct {
 	// have been read once.
 	LatestRelease *MainBranchRelease `json:"latestRelease"`
 
+	// MissedSchedules Each scheduled workflow of the repository that has stopped starting
+	// runs, ordered by workflow. It goes by the last read of the
+	// workflow's newest scheduled run, so it costs no forge request of its
+	// own. Absent when there are none.
+	MissedSchedules *[]MissedScheduledRun `json:"missedSchedules,omitempty"`
+
 	// QueuedOnly True when the pipeline is only waiting for a runner, whether or not
 	// some checks have finished: `status` reads "running", no check is running, every check
 	// that has not finished is known to be queued (`checks.queued` equals
@@ -6909,6 +6944,58 @@ type MissedSchedule struct {
 	// LastRunAt When the last scheduled run was made, null when there never was one.
 	LastRunAt *time.Time `json:"lastRunAt"`
 }
+
+// MissedScheduledRun A scheduled workflow that has stopped starting runs: the same finding as
+// `missed` on GET /api/v1/scheduled-workflows. No notification is sent.
+type MissedScheduledRun struct {
+	// DueCount How many times it was due since. Counting stops at 1000, so 1000
+	// means that many or more.
+	DueCount int `json:"dueCount"`
+
+	// FirstDueAt The oldest due time no run started for.
+	FirstDueAt time.Time `json:"firstDueAt"`
+
+	// Hidden True while this item is hidden. Absent otherwise.
+	Hidden *bool `json:"hidden,omitempty"`
+
+	// HiddenUntil When the hide ends by itself. Absent when it has no end.
+	HiddenUntil *time.Time `json:"hiddenUntil,omitempty"`
+
+	// HideId Names this miss to POST /api/v1/needs-you/hide and /unhide, as kind
+	// `missedSchedule`. It holds over later due times and ends when the
+	// next scheduled run starts. Send it back as it is, and don't read
+	// anything into it.
+	HideId string `json:"hideId"`
+
+	// LastRunAt When the last scheduled run was made, null when there never was one.
+	LastRunAt *time.Time `json:"lastRunAt"`
+
+	// Name The workflow's name.
+	Name string `json:"name"`
+
+	// RunByHand Whether to offer a run by hand, with POST /api/v1/workflows/run on
+	// the row's branch. It goes by the workflow file alone and asks the
+	// forge nothing, so a connection that lacks the permission to run it
+	// still says it is available. GET /api/v1/workflows says so, and has
+	// the inputs the run takes.
+	RunByHand RunByHand `json:"runByHand"`
+
+	// State `unknown` is a forge that doesn't say whether a workflow is turned
+	// off, as Forgejo doesn't, so the workflow may be. A turned off
+	// workflow is never listed.
+	State MissedScheduledRunState `json:"state"`
+
+	// Url The workflow's page on the forge.
+	Url string `json:"url"`
+
+	// Workflow The workflow's file name, such as "nightly.yml".
+	Workflow string `json:"workflow"`
+}
+
+// MissedScheduledRunState `unknown` is a forge that doesn't say whether a workflow is turned
+// off, as Forgejo doesn't, so the workflow may be. A turned off
+// workflow is never listed.
+type MissedScheduledRunState string
 
 // NavCounts `countsByKind` under older names, kept while an open page still reads
 // them. A new client reads `countsByKind`.
@@ -8767,6 +8854,10 @@ type ScheduledFailure struct {
 	// failure after a run that passed has another one. Send it back as it
 	// is, and don't read anything into it.
 	HideId string `json:"hideId"`
+
+	// Name The workflow's name. Its file name while the server hasn't read
+	// the repository's workflows.
+	Name string `json:"name"`
 
 	// Rerun Whether a failed scheduled run can be rerun with POST
 	// /api/v1/scheduled-workflows/rerun-checks, going by what the server
