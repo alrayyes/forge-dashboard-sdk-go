@@ -5751,7 +5751,8 @@ type LinkedPullRequest struct {
 	// AwaitingWorkflowApproval The same flag as on the pull request itself: true when GitHub is
 	// holding a workflow run on the head commit until someone approves
 	// it. A client says "waiting for approval" rather than "check
-	// failed" while it is true. Always present; false on Forgejo.
+	// failed" while it is true and `failingCi` is not. Always present;
+	// false on Forgejo.
 	AwaitingWorkflowApproval bool `json:"awaitingWorkflowApproval"`
 
 	// Checks How many checks are in each state, so a client can say how far a
@@ -5871,9 +5872,17 @@ type LinkedPullRequest struct {
 	Ci CIStatus `json:"ci"`
 
 	// Draft True while the pull request is a draft. Otherwise it is open.
-	Draft  bool  `json:"draft"`
-	Forge  Forge `json:"forge"`
-	Number int   `json:"number"`
+	Draft bool `json:"draft"`
+
+	// FailingCi The same fact as `PullRequest.failingCi`: true when `ci` reads
+	// `failure` and the cause isn't only a run held for approval. A
+	// client says the failure rather than "waiting for approval" while it
+	// is true, even with `awaitingWorkflowApproval` also true. Always
+	// sent; a client that may talk to an older server, which can't say,
+	// keeps showing the held run.
+	FailingCi *bool `json:"failingCi,omitempty"`
+	Forge     Forge `json:"forge"`
+	Number    int   `json:"number"`
 
 	// PageUrl The address on this dashboard that opens the page listing the pull
 	// request, with its pop-up open: `/pull-requests.html`, `/releases.html`
