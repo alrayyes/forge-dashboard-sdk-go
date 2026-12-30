@@ -7081,8 +7081,8 @@ type MissedScheduledRun struct {
 	// LastRunAt When the last scheduled run was made, null when there never was one.
 	LastRunAt *time.Time `json:"lastRunAt"`
 
-	// LastRunByHand The newest run started by hand since `firstDueAt`, the
-	// `lastRunByHand` of GET /api/v1/scheduled-workflows. A run just
+	// LastRunByHand The newest run started by hand on the default branch since
+	// `firstDueAt`, the `lastRunByHand` of GET /api/v1/scheduled-workflows. A run just
 	// started shows up to five minutes later. Null when there is none. It
 	// doesn't end the miss.
 	LastRunByHand *ScheduleRun `json:"lastRunByHand"`
@@ -8943,6 +8943,9 @@ type ScheduleReason string
 
 // ScheduleRun defines model for ScheduleRun.
 type ScheduleRun struct {
+	// Branch The branch a run by hand ran on, always the default branch. Set on
+	// `lastRunByHand` only.
+	Branch     *string           `json:"branch,omitempty"`
 	Commit     string            `json:"commit"`
 	FinishedAt *time.Time        `json:"finishedAt"`
 	Id         int64             `json:"id"`
@@ -8976,6 +8979,14 @@ type ScheduledFailure struct {
 	// failure after a run that passed has another one. Send it back as it
 	// is, and don't read anything into it.
 	HideId string `json:"hideId"`
+
+	// LastRunByHand The newest run started by hand (the `workflow_dispatch` event) on
+	// the default branch since this run finished, or since a newer
+	// failure of the workflow. A passing one doesn't clear the failure: only a scheduled run or a rerun does. It is
+	// collected in the background, so it shows up to five minutes later.
+	// Null when there is none, or `finishedAt` is null. On Forgejo it is
+	// looked for among the workflow's newest 150 runs.
+	LastRunByHand *ScheduleRun `json:"lastRunByHand"`
 
 	// Name The workflow's name. Its file name while the server hasn't read
 	// the repository's workflows.
@@ -9061,13 +9072,17 @@ type ScheduledWorkflow struct {
 	FullName string       `json:"fullName"`
 	LastRun  *ScheduleRun `json:"lastRun"`
 
-	// LastRunByHand The newest run started by hand (the `workflow_dispatch` event) since
+	// LastRunByHand The newest run started by hand (the `workflow_dispatch` event) on the
+	// default branch. With `runByHand` set, it is one since
 	// `missed.firstDueAt`, or since `since` when no schedule has run it.
-	// It doesn't end a miss: only a scheduled run does. It is collected in
-	// the background like `lastRun`, so a run just started shows up to
-	// five minutes later. Null when there is none, and whenever
-	// `runByHand` is null. A turned off workflow has none. On Forgejo it
-	// is looked for among the workflow's newest 150 runs.
+	// When there is none and the last scheduled run failed, it is one
+	// since that failure, so one started before `missed.firstDueAt` is
+	// of the failure and not the miss. On any other row it is one made
+	// since the workflow's scheduled run failed. It ends neither a miss
+	// nor a failure: only a scheduled run does, or for a failure a rerun.
+	// It is collected in the background like `lastRun`, so a run just
+	// started shows up to five minutes later. Null when there is none. On
+	// Forgejo it is looked for among the workflow's newest 150 runs.
 	LastRunByHand *ScheduleRun `json:"lastRunByHand"`
 
 	// LastRunReadAt When the last run was last read, null if never.
