@@ -9044,7 +9044,9 @@ type ScheduledWorkflow struct {
 	// beside it is from the read at `lastRunReadAt`.
 	LastRunStatus ScheduledWorkflowLastRunStatus `json:"lastRunStatus"`
 
-	// Missed Set when a run that was due more than two hours ago never started,
+	// Missed Set when a run that was due more than 24 hours ago on GitHub (which
+	// starts scheduled runs hours late), or two hours on Forgejo, never
+	// started,
 	// as of `lastRunReadAt`. Due times since the last scheduled run was
 	// made are counted, and none before `since`. A run started by hand,
 	// or a rerun, changes nothing. Null otherwise, and always null when
