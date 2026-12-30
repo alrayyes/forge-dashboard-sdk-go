@@ -4274,6 +4274,24 @@ type DeploymentHistoryEntry struct {
 // `approval`.
 type DeploymentHistoryEntryState string
 
+// DeploymentRunChecks defines model for DeploymentRunChecks.
+type DeploymentRunChecks struct {
+	Checks []Check `json:"checks"`
+
+	// Reason Why checks is empty. Absent when it isn't.
+	Reason *string `json:"reason,omitempty"`
+
+	// Run The run, as the deployment names it.
+	Run struct {
+		// Commit The full sha the run deployed.
+		Commit string `json:"commit"`
+		Id     int64  `json:"id"`
+
+		// Url The run's page on the forge.
+		Url string `json:"url"`
+	} `json:"run"`
+}
+
 // DetailsBody A pull request's description, or the release notes of a release pull request.
 type DetailsBody struct {
 	// Edited True when the forge says the text was edited after it was posted.
@@ -9818,6 +9836,17 @@ type ServerEventUntil = time.Time
 // BeginAuthOAuthParamsForge defines parameters for BeginAuthOAuth.
 type BeginAuthOAuthParamsForge string
 
+// GetDeploymentRunChecksParams defines parameters for GetDeploymentRunChecks.
+type GetDeploymentRunChecksParams struct {
+	Forge Forge `form:"forge" json:"forge"`
+
+	// FullName "owner/repo" of the repository that deployed.
+	FullName string `form:"fullName" json:"fullName"`
+
+	// RunId Matching an EnvironmentDeployment.runId.
+	RunId int64 `form:"runId" json:"runId"`
+}
+
 // GetCheckLogParams defines parameters for GetCheckLog.
 type GetCheckLogParams struct {
 	Forge Forge `form:"forge" json:"forge"`
@@ -10841,6 +10870,26 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/checks/cancel-run (the `CancelWorkflowRun` operationId).
 	CancelWorkflowRun(ctx context.Context, body CancelWorkflowRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDeploymentRunChecks List every job of the run behind a deployment, on demand
+	//
+	// Every job of one Actions run that deployed to an environment: passed,
+	// failed, running, waiting and skipped, each as a `Check`. `runId` is
+	// the `runId` of a deployment on one of the repository's environments
+	// in `/api/v1/main-branches`. Any other run answers 404 without asking
+	// the forge.
+	//
+	// These are the jobs of the run's newest attempt. A failed job names its
+	// failed step, and the first few failed jobs carry a log excerpt. A run
+	// with no jobs, a run whose jobs are gone and a run with more jobs than
+	// can be read answer 200 with an empty list and a `reason`.
+	//
+	// A finished run is kept for up to ten minutes, so opening it again asks
+	// the forge nothing. Rerunning the default branch here forgets what was
+	// kept.
+	//
+	// Corresponds with GET /api/v1/checks/deployment-run/checks (the `GetDeploymentRunChecks` operationId).
+	GetDeploymentRunChecks(ctx context.Context, params *GetDeploymentRunChecksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCheckLog Read the output of one CI job, on demand
 	//
@@ -14317,6 +14366,36 @@ func (c *Client) CancelWorkflowRunWithBody(ctx context.Context, contentType stri
 // Corresponds with POST /api/v1/checks/cancel-run (the `CancelWorkflowRun` operationId).
 func (c *Client) CancelWorkflowRun(ctx context.Context, body CancelWorkflowRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCancelWorkflowRunRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDeploymentRunChecks List every job of the run behind a deployment, on demand
+//
+// Every job of one Actions run that deployed to an environment: passed,
+// failed, running, waiting and skipped, each as a `Check`. `runId` is
+// the `runId` of a deployment on one of the repository's environments
+// in `/api/v1/main-branches`. Any other run answers 404 without asking
+// the forge.
+//
+// These are the jobs of the run's newest attempt. A failed job names its
+// failed step, and the first few failed jobs carry a log excerpt. A run
+// with no jobs, a run whose jobs are gone and a run with more jobs than
+// can be read answer 200 with an empty list and a `reason`.
+//
+// A finished run is kept for up to ten minutes, so opening it again asks
+// the forge nothing. Rerunning the default branch here forgets what was
+// kept.
+//
+// Corresponds with GET /api/v1/checks/deployment-run/checks (the `GetDeploymentRunChecks` operationId).
+func (c *Client) GetDeploymentRunChecks(ctx context.Context, params *GetDeploymentRunChecksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDeploymentRunChecksRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -18861,6 +18940,72 @@ func NewCancelWorkflowRunRequestWithBody(server string, contentType string, body
 	return req, nil
 }
 
+// NewGetDeploymentRunChecksRequest constructs an http.Request for the GetDeploymentRunChecks method
+func NewGetDeploymentRunChecksRequest(server string, params *GetDeploymentRunChecksParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/checks/deployment-run/checks")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "forge", params.Forge, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fullName", params.FullName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "runId", params.RunId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetCheckLogRequest constructs an http.Request for the GetCheckLog method
 func NewGetCheckLogRequest(server string, params *GetCheckLogParams) (*http.Request, error) {
 	var err error
@@ -23160,6 +23305,28 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/checks/cancel-run (the `CancelWorkflowRun` operationId).
 	CancelWorkflowRunWithResponse(ctx context.Context, body CancelWorkflowRunJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelWorkflowRunResponse, error)
 
+	// GetDeploymentRunChecksWithResponse List every job of the run behind a deployment, on demand
+	//
+	// Every job of one Actions run that deployed to an environment: passed,
+	// failed, running, waiting and skipped, each as a `Check`. `runId` is
+	// the `runId` of a deployment on one of the repository's environments
+	// in `/api/v1/main-branches`. Any other run answers 404 without asking
+	// the forge.
+	//
+	// These are the jobs of the run's newest attempt. A failed job names its
+	// failed step, and the first few failed jobs carry a log excerpt. A run
+	// with no jobs, a run whose jobs are gone and a run with more jobs than
+	// can be read answer 200 with an empty list and a `reason`.
+	//
+	// A finished run is kept for up to ten minutes, so opening it again asks
+	// the forge nothing. Rerunning the default branch here forgets what was
+	// kept.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/checks/deployment-run/checks (the `GetDeploymentRunChecks` operationId).
+	GetDeploymentRunChecksWithResponse(ctx context.Context, params *GetDeploymentRunChecksParams, reqEditors ...RequestEditorFn) (*GetDeploymentRunChecksResponse, error)
+
 	// GetCheckLogWithResponse Read the output of one CI job, on demand
 	//
 	// The output behind a `Check` that carries a `jobId`, as plain text: colour
@@ -26765,6 +26932,103 @@ func (r CancelWorkflowRunResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CancelWorkflowRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDeploymentRunChecksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeploymentRunChecks
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDeploymentRunChecksResponse) GetJSON200() *DeploymentRunChecks {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetDeploymentRunChecksResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetDeploymentRunChecksResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetDeploymentRunChecksResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetDeploymentRunChecksResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetDeploymentRunChecksResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetDeploymentRunChecksResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetDeploymentRunChecksResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetDeploymentRunChecksResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDeploymentRunChecksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDeploymentRunChecksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDeploymentRunChecksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDeploymentRunChecksResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -32358,6 +32622,34 @@ func (c *ClientWithResponses) CancelWorkflowRunWithResponse(ctx context.Context,
 	return ParseCancelWorkflowRunResponse(rsp)
 }
 
+// GetDeploymentRunChecksWithResponse List every job of the run behind a deployment, on demand
+//
+// Every job of one Actions run that deployed to an environment: passed,
+// failed, running, waiting and skipped, each as a `Check`. `runId` is
+// the `runId` of a deployment on one of the repository's environments
+// in `/api/v1/main-branches`. Any other run answers 404 without asking
+// the forge.
+//
+// These are the jobs of the run's newest attempt. A failed job names its
+// failed step, and the first few failed jobs carry a log excerpt. A run
+// with no jobs, a run whose jobs are gone and a run with more jobs than
+// can be read answer 200 with an empty list and a `reason`.
+//
+// A finished run is kept for up to ten minutes, so opening it again asks
+// the forge nothing. Rerunning the default branch here forgets what was
+// kept.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/checks/deployment-run/checks (the `GetDeploymentRunChecks` operationId).
+func (c *ClientWithResponses) GetDeploymentRunChecksWithResponse(ctx context.Context, params *GetDeploymentRunChecksParams, reqEditors ...RequestEditorFn) (*GetDeploymentRunChecksResponse, error) {
+	rsp, err := c.GetDeploymentRunChecks(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDeploymentRunChecksResponse(rsp)
+}
+
 // GetCheckLogWithResponse Read the output of one CI job, on demand
 //
 // The output behind a `Check` that carries a `jobId`, as plain text: colour
@@ -36608,6 +36900,88 @@ func ParseCancelWorkflowRunResponse(rsp *http.Response) (*CancelWorkflowRunRespo
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDeploymentRunChecksResponse parses an HTTP response from a GetDeploymentRunChecksWithResponse call
+func ParseGetDeploymentRunChecksResponse(rsp *http.Response) (*GetDeploymentRunChecksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDeploymentRunChecksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeploymentRunChecks
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
