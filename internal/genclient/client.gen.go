@@ -7054,6 +7054,12 @@ type MissedScheduledRun struct {
 	// LastRunAt When the last scheduled run was made, null when there never was one.
 	LastRunAt *time.Time `json:"lastRunAt"`
 
+	// LastRunByHand The newest run started by hand since `firstDueAt`, the
+	// `lastRunByHand` of GET /api/v1/scheduled-workflows. A run just
+	// started shows up to five minutes later. Null when there is none. It
+	// doesn't end the miss.
+	LastRunByHand *ScheduleRun `json:"lastRunByHand"`
+
 	// LastRunUrl The forge's page for the last scheduled run that started, the
 	// `lastRun.url` of GET /api/v1/scheduled-workflows. Null when there
 	// never was one.
