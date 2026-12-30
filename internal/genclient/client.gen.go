@@ -7257,7 +7257,7 @@ type NeedsYouCount struct {
 	// for a missing permission or a feature that is off, is not named.
 	Unread []NeedsYouList `json:"unread"`
 
-	// Urgent The open lines that report something broken or exposed, or a run held up until you approve it. A forge notification and an access token running out only warn.
+	// Urgent The open lines that report something broken or exposed. A forge notification, an access token running out, a missed scheduled run, an inactive schedule and a run waiting for approval only warn: they count in `total` and not here.
 	Urgent int `json:"urgent"`
 }
 
