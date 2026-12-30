@@ -7054,6 +7054,11 @@ type MissedScheduledRun struct {
 	// LastRunAt When the last scheduled run was made, null when there never was one.
 	LastRunAt *time.Time `json:"lastRunAt"`
 
+	// LastRunUrl The forge's page for the last scheduled run that started, the
+	// `lastRun.url` of GET /api/v1/scheduled-workflows. Null when there
+	// never was one.
+	LastRunUrl *string `json:"lastRunUrl"`
+
 	// Name The workflow's name.
 	Name string `json:"name"`
 
