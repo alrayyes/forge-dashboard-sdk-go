@@ -6134,7 +6134,8 @@ type MainBranch struct {
 	// MissedSchedules Each scheduled workflow of the repository that has stopped starting
 	// runs, ordered by workflow. It goes by the last read of the
 	// workflow's newest scheduled run, so it costs no forge request of its
-	// own. Absent when there are none.
+	// own. One whose newest run by hand since the miss passed is left out.
+	// Absent when there are none.
 	MissedSchedules *[]MissedScheduledRun `json:"missedSchedules,omitempty"`
 
 	// QueuedOnly True when the pipeline is only waiting for a runner, whether or not
@@ -7066,7 +7067,10 @@ type MissedSchedule struct {
 }
 
 // MissedScheduledRun A scheduled workflow that has stopped starting runs: the same finding as
-// `missed` on GET /api/v1/scheduled-workflows. No notification is sent.
+// `missed` on GET /api/v1/scheduled-workflows. One is left out, and out
+// of the needs-you counts, once the newest run by hand on the default
+// branch since `firstDueAt` has passed, though the schedule still hasn't
+// fired. No notification is sent.
 type MissedScheduledRun struct {
 	// DueCount How many times it was due since. Counting stops at 1000, so 1000
 	// means that many or more.
@@ -7093,7 +7097,7 @@ type MissedScheduledRun struct {
 	// LastRunByHand The newest run started by hand on the default branch since
 	// `firstDueAt`, the `lastRunByHand` of GET /api/v1/scheduled-workflows. A run just
 	// started shows up to five minutes later. Null when there is none. It
-	// doesn't end the miss.
+	// doesn't end the miss. A passing one takes the line off this list.
 	LastRunByHand *ScheduleRun `json:"lastRunByHand"`
 
 	// LastRunUrl The forge's page for the last scheduled run that started, the
@@ -9089,6 +9093,8 @@ type ScheduledWorkflow struct {
 	// of the failure and not the miss. On any other row it is one made
 	// since the workflow's scheduled run failed. It ends neither a miss
 	// nor a failure: only a scheduled run does, or for a failure a rerun.
+	// A passing one since `missed.firstDueAt` takes the workflow off
+	// `missedSchedules` on GET /api/v1/main-branches.
 	// It is collected in the background like `lastRun`, so a run just
 	// started shows up to five minutes later. Null when there is none. On
 	// Forgejo it is looked for among the workflow's newest 150 runs.
