@@ -2265,21 +2265,6 @@ func (e BeginAuthOAuthParamsForge) Valid() bool {
 	}
 }
 
-// Defines values for DisconnectGitHub200JSONResponseBodyRevoked.
-const (
-	False DisconnectGitHub200JSONResponseBodyRevoked = false
-)
-
-// Valid indicates whether the value is a known member of the DisconnectGitHub200JSONResponseBodyRevoked enum.
-func (e DisconnectGitHub200JSONResponseBodyRevoked) Valid() bool {
-	switch e {
-	case False:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ListMilestonesParamsState.
 const (
 	ListMilestonesParamsStateClosed ListMilestonesParamsState = "closed"
@@ -3898,11 +3883,6 @@ type ConnectedForge struct {
 	Forge        Forge             `json:"forge"`
 }
 
-// ConnectionAuthorizeResponse defines model for ConnectionAuthorizeResponse.
-type ConnectionAuthorizeResponse struct {
-	AuthorizeUrl string `json:"authorizeUrl"`
-}
-
 // CountsByKind The board's numbers by the data they count, so a client decides where
 // each is shown. Pull requests are grouped by their `kind`, and leave out
 // ignored repos, drafts and hidden pull requests whatever `includeDrafts`
@@ -5282,17 +5262,6 @@ type InactiveSchedule struct {
 
 	// Workflow The workflow's file name, such as "nightly.yml".
 	Workflow string `json:"workflow"`
-}
-
-// InstallationShowRequest defines model for InstallationShowRequest.
-type InstallationShowRequest struct {
-	ShowOnBoard bool `json:"showOnBoard"`
-}
-
-// InstallationShowResponse defines model for InstallationShowResponse.
-type InstallationShowResponse struct {
-	Id          int64 `json:"id"`
-	ShowOnBoard bool  `json:"showOnBoard"`
 }
 
 // Issue defines model for Issue.
@@ -9684,17 +9653,6 @@ type StackRef struct {
 	Url    string `json:"url"`
 }
 
-// StartGitHubConnectionRequest defines model for StartGitHubConnectionRequest.
-type StartGitHubConnectionRequest struct {
-	// ReturnTo The page a sign-in comes back to: `setup` is the first-login page
-	// (`/setup`), `settings` is Settings, Connections
-	// (`/settings.html#connections`), `account` is the Account page
-	// (`/account.html`). Creating a GitHub App is Settings' job, so there
-	// `account` ends as `settings` does. Omitted means `setup`. A name from this
-	// list, never an address; any other value is refused with 400.
-	ReturnTo *SignInReturnTo `json:"returnTo,omitempty"`
-}
-
 // Status defines model for Status.
 type Status struct {
 	// Phase `starting`: the first live read of the forges since the process
@@ -9942,27 +9900,10 @@ type GetScheduledRunChecksParams struct {
 	Workflow string `form:"workflow" json:"workflow"`
 }
 
-// DisconnectGitHub200JSONResponseBodyRevoked defines parameters for DisconnectGitHub.
-type DisconnectGitHub200JSONResponseBodyRevoked bool
-
 // FinishGitHubAppManifestParams defines parameters for FinishGitHubAppManifest.
 type FinishGitHubAppManifestParams struct {
 	Code  *string `form:"code,omitempty" json:"code,omitempty"`
 	State *string `form:"state,omitempty" json:"state,omitempty"`
-}
-
-// FinishGitHubConnectionParams defines parameters for FinishGitHubConnection.
-type FinishGitHubConnectionParams struct {
-	Code  *string `form:"code,omitempty" json:"code,omitempty"`
-	State *string `form:"state,omitempty" json:"state,omitempty"`
-	Error *string `form:"error,omitempty" json:"error,omitempty"`
-}
-
-// FinishGitHubInstallationParams defines parameters for FinishGitHubInstallation.
-type FinishGitHubInstallationParams struct {
-	InstallationId *int64  `form:"installation_id,omitempty" json:"installation_id,omitempty"`
-	SetupAction    *string `form:"setup_action,omitempty" json:"setup_action,omitempty"`
-	State          *string `form:"state,omitempty" json:"state,omitempty"`
 }
 
 // GetDashboardParams defines parameters for GetDashboard.
@@ -10385,9 +10326,6 @@ type BeginAuthOAuthJSONRequestBody = AuthOAuthBeginRequest
 // CancelWorkflowRunJSONRequestBody defines body for CancelWorkflowRun for application/json ContentType.
 type CancelWorkflowRunJSONRequestBody = CancelRunRequest
 
-// StartGitHubConnectionJSONRequestBody defines body for StartGitHubConnection for application/json ContentType.
-type StartGitHubConnectionJSONRequestBody = StartGitHubConnectionRequest
-
 // SaveGitHubAppJSONRequestBody defines body for SaveGitHubApp for application/json ContentType.
 type SaveGitHubAppJSONRequestBody = GitHubAppInput
 
@@ -10489,9 +10427,6 @@ type UnignoreRepoJSONRequestBody = WebhookEnsureRequest
 
 // RerunScheduledRunChecksJSONRequestBody defines body for RerunScheduledRunChecks for application/json ContentType.
 type RerunScheduledRunChecksJSONRequestBody = ScheduledRerunRequest
-
-// SetInstallationShowOnBoardJSONRequestBody defines body for SetInstallationShowOnBoard for application/json ContentType.
-type SetInstallationShowOnBoardJSONRequestBody = InstallationShowRequest
 
 // VerifyForgejoInstanceJSONRequestBody defines body for VerifyForgejoInstance for application/json ContentType.
 type VerifyForgejoInstanceJSONRequestBody = VerifyForgejoInstanceRequest
@@ -11009,77 +10944,6 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/checks/scheduled-run/checks (the `GetScheduledRunChecks` operationId).
 	GetScheduledRunChecks(ctx context.Context, params *GetScheduledRunChecksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DisconnectGitHub Unlink the GitHub account
-	//
-	// Asks GitHub to revoke the App's grant for the linked user, if there is
-	// one (the access and refresh token both stop working), then unlinks the
-	// account: the token pair and the sign-in opt-in are removed. The App's
-	// saved installations stay, so the dashboard keeps reading their
-	// repositories, and what it read for GitHub stays with them. With no
-	// installation saved, what was read for GitHub is removed too. A pending
-	// sign-in can no longer finish. If GitHub is unreachable or refuses the
-	// revocation, the account is unlinked all the same and the answer is 200
-	// with `revoked: false`; nothing is retried. Forgejo, the webhook token
-	// and secret, and the choices made per repository stay. The App stays
-	// installed on GitHub and webhooks registered there stay too. Passkey
-	// sign-in is unaffected. A link allowed to sign in can't be disconnected
-	// while it is the only way in.
-	//
-	// Corresponds with DELETE /api/v1/connections/github (the `DisconnectGitHub` operationId).
-	DisconnectGitHub(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// StartGitHubConnectionWithBody Start linking a GitHub account through the GitHub App
-	//
-	// Begins the GitHub App's user authorization flow with PKCE (S256) and
-	// returns GitHub's consent page URL. The browser goes there; GitHub sends
-	// it back to `GET /api/v1/connections/github/callback`. The token is a
-	// user-to-server token: it expires and its refresh token rotates, and its
-	// reach is whatever the App and the account's installations allow. With
-	// an account already connected, this signs in over that link, with no
-	// disconnect first. The existing link stays until the callback has stored
-	// the new one, so an attempt that is denied, abandoned or fails changes
-	// nothing here. Needs a GitHub App with its client ID and secret saved
-	// in the board; see
-	// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
-	// the callback sends the browser back to (`SignInReturnTo`). The body is
-	// optional.
-	//
-	// The browser holding setup for `github`
-	// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
-	// App it entered or one saved before. The sign-in goes back to `setup`
-	// whatever `returnTo` says.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
-	StartGitHubConnectionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// StartGitHubConnection Start linking a GitHub account through the GitHub App
-	//
-	// Begins the GitHub App's user authorization flow with PKCE (S256) and
-	// returns GitHub's consent page URL. The browser goes there; GitHub sends
-	// it back to `GET /api/v1/connections/github/callback`. The token is a
-	// user-to-server token: it expires and its refresh token rotates, and its
-	// reach is whatever the App and the account's installations allow. With
-	// an account already connected, this signs in over that link, with no
-	// disconnect first. The existing link stays until the callback has stored
-	// the new one, so an attempt that is denied, abandoned or fails changes
-	// nothing here. Needs a GitHub App with its client ID and secret saved
-	// in the board; see
-	// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
-	// the callback sends the browser back to (`SignInReturnTo`). The body is
-	// optional.
-	//
-	// The browser holding setup for `github`
-	// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
-	// App it entered or one saved before. The sign-in goes back to `setup`
-	// whatever `returnTo` says.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
-	StartGitHubConnection(ctx context.Context, body StartGitHubConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// RemoveGitHubApp Remove the app saved in the board
 	//
 	// Forgets the saved app with its client secret, private key and webhook
@@ -11447,95 +11311,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/connections/github/app/manifest (the `StartGitHubAppManifest` operationId).
 	StartGitHubAppManifest(ctx context.Context, body StartGitHubAppManifestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// FinishGitHubConnection GitHub's redirect back after consent
-	//
-	// Checks `state` (single use, ten minutes), exchanges `code` with the
-	// PKCE verifier, reads the account's login, stores the token pair
-	// encrypted, saves the App's installations the account already has
-	// (`GET /user/installations`), and redirects the browser to the page the
-	// sign-in was started from. Anything that goes wrong before the tokens
-	// are stored stores nothing and redirects there with an error code.
-	//
-	// A suspended installation is saved as suspended, which reads skip. One
-	// saved already keeps whether it is enabled, except that a suspended one
-	// GitHub no longer lists as suspended is enabled again. When the
-	// installations can't be listed or saved, the account stays linked and
-	// the browser goes there with `installations_unavailable`; the next `GET
-	// /api/v1/setup` that can list them saves them. After a server restart
-	// that read saves only installations no earlier listing had.
-	//
-	// Where the browser goes was fixed when the sign-in started
-	// (`returnTo`), held by the server with `state`; nothing in this request
-	// can change it. A sign-in started for `setup` goes to `/setup`, or
-	// `/setup?error=<code>`. One started for `settings` goes to
-	// `/settings.html#connections`, or
-	// `/settings.html?error=<code>&forge=github#connections`. One started
-	// for `account` goes to `/account.html`, or
-	// `/account.html?error=<code>&forge=github`. `<code>` is a
-	// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
-	// included. When `state` is missing, unknown, used or older than ten
-	// minutes (or the server restarted, or the forge was disconnected,
-	// since), the browser goes to `/setup?error=<code>`, wherever the sign-in
-	// was started. A disconnect that lands while the code is being exchanged
-	// wins too: nothing is stored, and the browser goes to the page the
-	// sign-in was started from with `invalid_state`.
-	//
-	// For the browser holding setup for `github`, it finishes the sign-in
-	// started in that hold, and no other: the account becomes the owner, the
-	// app kept aside is saved and applied, sign-in by GitHub is turned on,
-	// a session starts and the hold ends. On an error the board still has no
-	// owner and the hold stays. If the app kept aside was asked to have a
-	// webhook, it is set then; when that fails the browser goes to
-	// `/setup?webhook=not_set`.
-	//
-	// The same address finishes a sign-in to the dashboard begun with
-	// `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
-	// no session. It checks the browser holds the `__Host-fd_login` cookie of
-	// that attempt, exchanges the code, and reads the account. It saves
-	// nothing and revokes nothing. If the account's id, on Forgejo with its
-	// instance, is the one linked and opted in, it starts a session
-	// and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
-	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
-	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
-	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-	// `account_unreadable`, `forge_unreachable`, `rate_limited`,
-	// `grant_exists` (see `SetupErrorCode`; Forgejo only) or
-	// `internal`. `forge_unreachable` means the forge didn't answer, or
-	// answered with a server error. When the account is the linked one but
-	// the forge has rejected the link stored for it (a revoked or expired
-	// token), the session still starts, and the redirect goes to
-	// `/account.html?error=needs_reconnect&forge=<forge>`
-	// instead of `next`, so the Account page can say to sign in again. A sign-in's
-	// callback counts against the address's sign-in allowance
-	// (`AuthRateLimited`); past it the attempt is dropped and the redirect
-	// says `rate_limited`, not 429. A connection's callback isn't counted.
-	//
-	// Corresponds with GET /api/v1/connections/github/callback (the `FinishGitHubConnection` operationId).
-	FinishGitHubConnection(ctx context.Context, params *FinishGitHubConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// FinishGitHubInstallation GitHub's redirect back after the App is installed or changed
-	//
-	// The GitHub App's Setup URL. After an install, or a change of repository
-	// access with "Redirect on update" on, GitHub sends the browser here with
-	// `installation_id` and `setup_action`. The redirect is not trusted: the
-	// ID is stored as an installation only when it is in the connected
-	// user's own `GET /user/installations`, read with the linked account's
-	// token. Otherwise nothing is stored, and neither is it when GitHub is
-	// disconnected while it is being checked. The setup page opens once,
-	// so only an install started there returns to it: its install link adds
-	// `state=setup`, which GitHub hands back, and that redirects to
-	// `/setup`, with `?error=<code>` when nothing was stored. Every other
-	// return, such as an install started on GitHub's own site, redirects to
-	// `/settings.html#connections`, with `?error=<code>&forge=github` when
-	// nothing was stored. An owner who may not install
-	// the App sends a request to the organisation's owners instead, and
-	// GitHub then sends the browser here with `setup_action=request` and no
-	// `installation_id`: that redirects to `?install=requested` on whichever
-	// of the two pages applies.
-	//
-	// Corresponds with GET /api/v1/connections/github/installed (the `FinishGitHubInstallation` operationId).
-	FinishGitHubInstallation(ctx context.Context, params *FinishGitHubInstallationParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDashboard The aggregated view
 	//
@@ -13862,32 +13637,6 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/settings (the `GetSettings` operationId).
 	GetSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SetInstallationShowOnBoardWithBody Show a saved GitHub App installation on the board, or hide it
-	//
-	// The "Show on board" tick on a saved installation. It applies at once:
-	// the running sources are rebuilt before this answers, so reads use
-	// every installation that is shown, enabled and not suspended, and skip
-	// the rest. A hidden installation stays saved and listed. Lifting a
-	// GitHub suspension doesn't show it again.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
-	SetInstallationShowOnBoardWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// SetInstallationShowOnBoard Show a saved GitHub App installation on the board, or hide it
-	//
-	// The "Show on board" tick on a saved installation. It applies at once:
-	// the running sources are rebuilt before this answers, so reads use
-	// every installation that is shown, enabled and not suspended, and skip
-	// the rest. A hidden installation stays saved and listed. Lifting a
-	// GitHub suspension doesn't show it again.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
-	SetInstallationShowOnBoard(ctx context.Context, id int64, body SetInstallationShowOnBoardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// GetSettingsSummary The signed-in user's settings, read without side effects
 	//
 	// The same data as `GET /api/v1/settings`, plus `webhookConfigured`. It
@@ -14565,107 +14314,6 @@ func (c *Client) GetScheduledRunChecks(ctx context.Context, params *GetScheduled
 	return c.Client.Do(req)
 }
 
-// DisconnectGitHub Unlink the GitHub account
-//
-// Asks GitHub to revoke the App's grant for the linked user, if there is
-// one (the access and refresh token both stop working), then unlinks the
-// account: the token pair and the sign-in opt-in are removed. The App's
-// saved installations stay, so the dashboard keeps reading their
-// repositories, and what it read for GitHub stays with them. With no
-// installation saved, what was read for GitHub is removed too. A pending
-// sign-in can no longer finish. If GitHub is unreachable or refuses the
-// revocation, the account is unlinked all the same and the answer is 200
-// with `revoked: false`; nothing is retried. Forgejo, the webhook token
-// and secret, and the choices made per repository stay. The App stays
-// installed on GitHub and webhooks registered there stay too. Passkey
-// sign-in is unaffected. A link allowed to sign in can't be disconnected
-// while it is the only way in.
-//
-// Corresponds with DELETE /api/v1/connections/github (the `DisconnectGitHub` operationId).
-func (c *Client) DisconnectGitHub(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDisconnectGitHubRequest(c.Server)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// StartGitHubConnectionWithBody Start linking a GitHub account through the GitHub App
-//
-// Begins the GitHub App's user authorization flow with PKCE (S256) and
-// returns GitHub's consent page URL. The browser goes there; GitHub sends
-// it back to `GET /api/v1/connections/github/callback`. The token is a
-// user-to-server token: it expires and its refresh token rotates, and its
-// reach is whatever the App and the account's installations allow. With
-// an account already connected, this signs in over that link, with no
-// disconnect first. The existing link stays until the callback has stored
-// the new one, so an attempt that is denied, abandoned or fails changes
-// nothing here. Needs a GitHub App with its client ID and secret saved
-// in the board; see
-// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
-// the callback sends the browser back to (`SignInReturnTo`). The body is
-// optional.
-//
-// The browser holding setup for `github`
-// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
-// App it entered or one saved before. The sign-in goes back to `setup`
-// whatever `returnTo` says.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
-func (c *Client) StartGitHubConnectionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewStartGitHubConnectionRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// StartGitHubConnection Start linking a GitHub account through the GitHub App
-//
-// Begins the GitHub App's user authorization flow with PKCE (S256) and
-// returns GitHub's consent page URL. The browser goes there; GitHub sends
-// it back to `GET /api/v1/connections/github/callback`. The token is a
-// user-to-server token: it expires and its refresh token rotates, and its
-// reach is whatever the App and the account's installations allow. With
-// an account already connected, this signs in over that link, with no
-// disconnect first. The existing link stays until the callback has stored
-// the new one, so an attempt that is denied, abandoned or fails changes
-// nothing here. Needs a GitHub App with its client ID and secret saved
-// in the board; see
-// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
-// the callback sends the browser back to (`SignInReturnTo`). The body is
-// optional.
-//
-// The browser holding setup for `github`
-// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
-// App it entered or one saved before. The sign-in goes back to `setup`
-// whatever `returnTo` says.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
-func (c *Client) StartGitHubConnection(ctx context.Context, body StartGitHubConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewStartGitHubConnectionRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // RemoveGitHubApp Remove the app saved in the board
 //
 // Forgets the saved app with its client secret, private key and webhook
@@ -15094,115 +14742,6 @@ func (c *Client) StartGitHubAppManifestWithBody(ctx context.Context, contentType
 // Corresponds with POST /api/v1/connections/github/app/manifest (the `StartGitHubAppManifest` operationId).
 func (c *Client) StartGitHubAppManifest(ctx context.Context, body StartGitHubAppManifestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartGitHubAppManifestRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// FinishGitHubConnection GitHub's redirect back after consent
-//
-// Checks `state` (single use, ten minutes), exchanges `code` with the
-// PKCE verifier, reads the account's login, stores the token pair
-// encrypted, saves the App's installations the account already has
-// (`GET /user/installations`), and redirects the browser to the page the
-// sign-in was started from. Anything that goes wrong before the tokens
-// are stored stores nothing and redirects there with an error code.
-//
-// A suspended installation is saved as suspended, which reads skip. One
-// saved already keeps whether it is enabled, except that a suspended one
-// GitHub no longer lists as suspended is enabled again. When the
-// installations can't be listed or saved, the account stays linked and
-// the browser goes there with `installations_unavailable`; the next `GET
-// /api/v1/setup` that can list them saves them. After a server restart
-// that read saves only installations no earlier listing had.
-//
-// Where the browser goes was fixed when the sign-in started
-// (`returnTo`), held by the server with `state`; nothing in this request
-// can change it. A sign-in started for `setup` goes to `/setup`, or
-// `/setup?error=<code>`. One started for `settings` goes to
-// `/settings.html#connections`, or
-// `/settings.html?error=<code>&forge=github#connections`. One started
-// for `account` goes to `/account.html`, or
-// `/account.html?error=<code>&forge=github`. `<code>` is a
-// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
-// included. When `state` is missing, unknown, used or older than ten
-// minutes (or the server restarted, or the forge was disconnected,
-// since), the browser goes to `/setup?error=<code>`, wherever the sign-in
-// was started. A disconnect that lands while the code is being exchanged
-// wins too: nothing is stored, and the browser goes to the page the
-// sign-in was started from with `invalid_state`.
-//
-// For the browser holding setup for `github`, it finishes the sign-in
-// started in that hold, and no other: the account becomes the owner, the
-// app kept aside is saved and applied, sign-in by GitHub is turned on,
-// a session starts and the hold ends. On an error the board still has no
-// owner and the hold stays. If the app kept aside was asked to have a
-// webhook, it is set then; when that fails the browser goes to
-// `/setup?webhook=not_set`.
-//
-// The same address finishes a sign-in to the dashboard begun with
-// `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
-// no session. It checks the browser holds the `__Host-fd_login` cookie of
-// that attempt, exchanges the code, and reads the account. It saves
-// nothing and revokes nothing. If the account's id, on Forgejo with its
-// instance, is the one linked and opted in, it starts a session
-// and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
-// chosen at begin, else `/`. Anything else redirects to `/login.html` with
-// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
-// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-// `account_unreadable`, `forge_unreachable`, `rate_limited`,
-// `grant_exists` (see `SetupErrorCode`; Forgejo only) or
-// `internal`. `forge_unreachable` means the forge didn't answer, or
-// answered with a server error. When the account is the linked one but
-// the forge has rejected the link stored for it (a revoked or expired
-// token), the session still starts, and the redirect goes to
-// `/account.html?error=needs_reconnect&forge=<forge>`
-// instead of `next`, so the Account page can say to sign in again. A sign-in's
-// callback counts against the address's sign-in allowance
-// (`AuthRateLimited`); past it the attempt is dropped and the redirect
-// says `rate_limited`, not 429. A connection's callback isn't counted.
-//
-// Corresponds with GET /api/v1/connections/github/callback (the `FinishGitHubConnection` operationId).
-func (c *Client) FinishGitHubConnection(ctx context.Context, params *FinishGitHubConnectionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewFinishGitHubConnectionRequest(c.Server, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// FinishGitHubInstallation GitHub's redirect back after the App is installed or changed
-//
-// The GitHub App's Setup URL. After an install, or a change of repository
-// access with "Redirect on update" on, GitHub sends the browser here with
-// `installation_id` and `setup_action`. The redirect is not trusted: the
-// ID is stored as an installation only when it is in the connected
-// user's own `GET /user/installations`, read with the linked account's
-// token. Otherwise nothing is stored, and neither is it when GitHub is
-// disconnected while it is being checked. The setup page opens once,
-// so only an install started there returns to it: its install link adds
-// `state=setup`, which GitHub hands back, and that redirects to
-// `/setup`, with `?error=<code>` when nothing was stored. Every other
-// return, such as an install started on GitHub's own site, redirects to
-// `/settings.html#connections`, with `?error=<code>&forge=github` when
-// nothing was stored. An owner who may not install
-// the App sends a request to the organisation's owners instead, and
-// GitHub then sends the browser here with `setup_action=request` and no
-// `installation_id`: that redirects to `?install=requested` on whichever
-// of the two pages applies.
-//
-// Corresponds with GET /api/v1/connections/github/installed (the `FinishGitHubInstallation` operationId).
-func (c *Client) FinishGitHubInstallation(ctx context.Context, params *FinishGitHubInstallationParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewFinishGitHubInstallationRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -18408,52 +17947,6 @@ func (c *Client) GetSettings(ctx context.Context, reqEditors ...RequestEditorFn)
 	return c.Client.Do(req)
 }
 
-// SetInstallationShowOnBoardWithBody Show a saved GitHub App installation on the board, or hide it
-//
-// The "Show on board" tick on a saved installation. It applies at once:
-// the running sources are rebuilt before this answers, so reads use
-// every installation that is shown, enabled and not suspended, and skip
-// the rest. A hidden installation stays saved and listed. Lifting a
-// GitHub suspension doesn't show it again.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
-func (c *Client) SetInstallationShowOnBoardWithBody(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetInstallationShowOnBoardRequestWithBody(c.Server, id, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// SetInstallationShowOnBoard Show a saved GitHub App installation on the board, or hide it
-//
-// The "Show on board" tick on a saved installation. It applies at once:
-// the running sources are rebuilt before this answers, so reads use
-// every installation that is shown, enabled and not suspended, and skip
-// the rest. A hidden installation stays saved and listed. Lifting a
-// GitHub suspension doesn't show it again.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
-func (c *Client) SetInstallationShowOnBoard(ctx context.Context, id int64, body SetInstallationShowOnBoardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetInstallationShowOnBoardRequest(c.Server, id, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // GetSettingsSummary The signed-in user's settings, read without side effects
 //
 // The same data as `GET /api/v1/settings`, plus `webhookConfigured`. It
@@ -19301,73 +18794,6 @@ func NewGetScheduledRunChecksRequest(server string, params *GetScheduledRunCheck
 	return req, nil
 }
 
-// NewDisconnectGitHubRequest constructs an http.Request for the DisconnectGitHub method
-func NewDisconnectGitHubRequest(server string) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/connections/github")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewStartGitHubConnectionRequest calls the generic StartGitHubConnection builder with application/json body
-func NewStartGitHubConnectionRequest(server string, body StartGitHubConnectionJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewStartGitHubConnectionRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewStartGitHubConnectionRequestWithBody constructs an http.Request for the StartGitHubConnection method, with any body, and a specified content type
-func NewStartGitHubConnectionRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/connections/github")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
 // NewRemoveGitHubAppRequest constructs an http.Request for the RemoveGitHubApp method
 func NewRemoveGitHubAppRequest(server string) (*http.Request, error) {
 	var err error
@@ -19564,162 +18990,6 @@ func NewStartGitHubAppManifestRequestWithBody(server string, contentType string,
 	}
 
 	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewFinishGitHubConnectionRequest constructs an http.Request for the FinishGitHubConnection method
-func NewFinishGitHubConnectionRequest(server string, params *FinishGitHubConnectionParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/connections/github/callback")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.Code != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "code", *params.Code, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.State != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Error != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "error", *params.Error, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewFinishGitHubInstallationRequest constructs an http.Request for the FinishGitHubInstallation method
-func NewFinishGitHubInstallationRequest(server string, params *FinishGitHubInstallationParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/connections/github/installed")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.InstallationId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "installation_id", *params.InstallationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.SetupAction != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "setup_action", *params.SetupAction, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.State != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
 
 	return req, nil
 }
@@ -22721,53 +21991,6 @@ func NewGetSettingsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
-// NewSetInstallationShowOnBoardRequest calls the generic SetInstallationShowOnBoard builder with application/json body
-func NewSetInstallationShowOnBoardRequest(server string, id int64, body SetInstallationShowOnBoardJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewSetInstallationShowOnBoardRequestWithBody(server, id, "application/json", bodyReader)
-}
-
-// NewSetInstallationShowOnBoardRequestWithBody constructs an http.Request for the SetInstallationShowOnBoard method, with any body, and a specified content type
-func NewSetInstallationShowOnBoardRequestWithBody(server string, id int64, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/api/v1/settings/installations/%s", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
 // NewGetSettingsSummaryRequest constructs an http.Request for the GetSettingsSummary method
 func NewGetSettingsSummaryRequest(server string) (*http.Request, error) {
 	var err error
@@ -23473,79 +22696,6 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/checks/scheduled-run/checks (the `GetScheduledRunChecks` operationId).
 	GetScheduledRunChecksWithResponse(ctx context.Context, params *GetScheduledRunChecksParams, reqEditors ...RequestEditorFn) (*GetScheduledRunChecksResponse, error)
 
-	// DisconnectGitHubWithResponse Unlink the GitHub account
-	//
-	// Asks GitHub to revoke the App's grant for the linked user, if there is
-	// one (the access and refresh token both stop working), then unlinks the
-	// account: the token pair and the sign-in opt-in are removed. The App's
-	// saved installations stay, so the dashboard keeps reading their
-	// repositories, and what it read for GitHub stays with them. With no
-	// installation saved, what was read for GitHub is removed too. A pending
-	// sign-in can no longer finish. If GitHub is unreachable or refuses the
-	// revocation, the account is unlinked all the same and the answer is 200
-	// with `revoked: false`; nothing is retried. Forgejo, the webhook token
-	// and secret, and the choices made per repository stay. The App stays
-	// installed on GitHub and webhooks registered there stay too. Passkey
-	// sign-in is unaffected. A link allowed to sign in can't be disconnected
-	// while it is the only way in.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with DELETE /api/v1/connections/github (the `DisconnectGitHub` operationId).
-	DisconnectGitHubWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DisconnectGitHubResponse, error)
-
-	// StartGitHubConnectionWithBodyWithResponse Start linking a GitHub account through the GitHub App
-	//
-	// Begins the GitHub App's user authorization flow with PKCE (S256) and
-	// returns GitHub's consent page URL. The browser goes there; GitHub sends
-	// it back to `GET /api/v1/connections/github/callback`. The token is a
-	// user-to-server token: it expires and its refresh token rotates, and its
-	// reach is whatever the App and the account's installations allow. With
-	// an account already connected, this signs in over that link, with no
-	// disconnect first. The existing link stays until the callback has stored
-	// the new one, so an attempt that is denied, abandoned or fails changes
-	// nothing here. Needs a GitHub App with its client ID and secret saved
-	// in the board; see
-	// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
-	// the callback sends the browser back to (`SignInReturnTo`). The body is
-	// optional.
-	//
-	// The browser holding setup for `github`
-	// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
-	// App it entered or one saved before. The sign-in goes back to `setup`
-	// whatever `returnTo` says.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
-	StartGitHubConnectionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartGitHubConnectionResponse, error)
-
-	// StartGitHubConnectionWithResponse Start linking a GitHub account through the GitHub App
-	//
-	// Begins the GitHub App's user authorization flow with PKCE (S256) and
-	// returns GitHub's consent page URL. The browser goes there; GitHub sends
-	// it back to `GET /api/v1/connections/github/callback`. The token is a
-	// user-to-server token: it expires and its refresh token rotates, and its
-	// reach is whatever the App and the account's installations allow. With
-	// an account already connected, this signs in over that link, with no
-	// disconnect first. The existing link stays until the callback has stored
-	// the new one, so an attempt that is denied, abandoned or fails changes
-	// nothing here. Needs a GitHub App with its client ID and secret saved
-	// in the board; see
-	// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
-	// the callback sends the browser back to (`SignInReturnTo`). The body is
-	// optional.
-	//
-	// The browser holding setup for `github`
-	// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
-	// App it entered or one saved before. The sign-in goes back to `setup`
-	// whatever `returnTo` says.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
-	StartGitHubConnectionWithResponse(ctx context.Context, body StartGitHubConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*StartGitHubConnectionResponse, error)
-
 	// RemoveGitHubAppWithResponse Remove the app saved in the board
 	//
 	// Forgets the saved app with its client secret, private key and webhook
@@ -23919,99 +23069,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/connections/github/app/manifest (the `StartGitHubAppManifest` operationId).
 	StartGitHubAppManifestWithResponse(ctx context.Context, body StartGitHubAppManifestJSONRequestBody, reqEditors ...RequestEditorFn) (*StartGitHubAppManifestResponse, error)
-
-	// FinishGitHubConnectionWithResponse GitHub's redirect back after consent
-	//
-	// Checks `state` (single use, ten minutes), exchanges `code` with the
-	// PKCE verifier, reads the account's login, stores the token pair
-	// encrypted, saves the App's installations the account already has
-	// (`GET /user/installations`), and redirects the browser to the page the
-	// sign-in was started from. Anything that goes wrong before the tokens
-	// are stored stores nothing and redirects there with an error code.
-	//
-	// A suspended installation is saved as suspended, which reads skip. One
-	// saved already keeps whether it is enabled, except that a suspended one
-	// GitHub no longer lists as suspended is enabled again. When the
-	// installations can't be listed or saved, the account stays linked and
-	// the browser goes there with `installations_unavailable`; the next `GET
-	// /api/v1/setup` that can list them saves them. After a server restart
-	// that read saves only installations no earlier listing had.
-	//
-	// Where the browser goes was fixed when the sign-in started
-	// (`returnTo`), held by the server with `state`; nothing in this request
-	// can change it. A sign-in started for `setup` goes to `/setup`, or
-	// `/setup?error=<code>`. One started for `settings` goes to
-	// `/settings.html#connections`, or
-	// `/settings.html?error=<code>&forge=github#connections`. One started
-	// for `account` goes to `/account.html`, or
-	// `/account.html?error=<code>&forge=github`. `<code>` is a
-	// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
-	// included. When `state` is missing, unknown, used or older than ten
-	// minutes (or the server restarted, or the forge was disconnected,
-	// since), the browser goes to `/setup?error=<code>`, wherever the sign-in
-	// was started. A disconnect that lands while the code is being exchanged
-	// wins too: nothing is stored, and the browser goes to the page the
-	// sign-in was started from with `invalid_state`.
-	//
-	// For the browser holding setup for `github`, it finishes the sign-in
-	// started in that hold, and no other: the account becomes the owner, the
-	// app kept aside is saved and applied, sign-in by GitHub is turned on,
-	// a session starts and the hold ends. On an error the board still has no
-	// owner and the hold stays. If the app kept aside was asked to have a
-	// webhook, it is set then; when that fails the browser goes to
-	// `/setup?webhook=not_set`.
-	//
-	// The same address finishes a sign-in to the dashboard begun with
-	// `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
-	// no session. It checks the browser holds the `__Host-fd_login` cookie of
-	// that attempt, exchanges the code, and reads the account. It saves
-	// nothing and revokes nothing. If the account's id, on Forgejo with its
-	// instance, is the one linked and opted in, it starts a session
-	// and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
-	// chosen at begin, else `/`. Anything else redirects to `/login.html` with
-	// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
-	// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-	// `account_unreadable`, `forge_unreachable`, `rate_limited`,
-	// `grant_exists` (see `SetupErrorCode`; Forgejo only) or
-	// `internal`. `forge_unreachable` means the forge didn't answer, or
-	// answered with a server error. When the account is the linked one but
-	// the forge has rejected the link stored for it (a revoked or expired
-	// token), the session still starts, and the redirect goes to
-	// `/account.html?error=needs_reconnect&forge=<forge>`
-	// instead of `next`, so the Account page can say to sign in again. A sign-in's
-	// callback counts against the address's sign-in allowance
-	// (`AuthRateLimited`); past it the attempt is dropped and the redirect
-	// says `rate_limited`, not 429. A connection's callback isn't counted.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /api/v1/connections/github/callback (the `FinishGitHubConnection` operationId).
-	FinishGitHubConnectionWithResponse(ctx context.Context, params *FinishGitHubConnectionParams, reqEditors ...RequestEditorFn) (*FinishGitHubConnectionResponse, error)
-
-	// FinishGitHubInstallationWithResponse GitHub's redirect back after the App is installed or changed
-	//
-	// The GitHub App's Setup URL. After an install, or a change of repository
-	// access with "Redirect on update" on, GitHub sends the browser here with
-	// `installation_id` and `setup_action`. The redirect is not trusted: the
-	// ID is stored as an installation only when it is in the connected
-	// user's own `GET /user/installations`, read with the linked account's
-	// token. Otherwise nothing is stored, and neither is it when GitHub is
-	// disconnected while it is being checked. The setup page opens once,
-	// so only an install started there returns to it: its install link adds
-	// `state=setup`, which GitHub hands back, and that redirects to
-	// `/setup`, with `?error=<code>` when nothing was stored. Every other
-	// return, such as an install started on GitHub's own site, redirects to
-	// `/settings.html#connections`, with `?error=<code>&forge=github` when
-	// nothing was stored. An owner who may not install
-	// the App sends a request to the organisation's owners instead, and
-	// GitHub then sends the browser here with `setup_action=request` and no
-	// `installation_id`: that redirects to `?install=requested` on whichever
-	// of the two pages applies.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /api/v1/connections/github/installed (the `FinishGitHubInstallation` operationId).
-	FinishGitHubInstallationWithResponse(ctx context.Context, params *FinishGitHubInstallationParams, reqEditors ...RequestEditorFn) (*FinishGitHubInstallationResponse, error)
 
 	// GetDashboardWithResponse The aggregated view
 	//
@@ -26384,32 +25441,6 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/settings (the `GetSettings` operationId).
 	GetSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSettingsResponse, error)
 
-	// SetInstallationShowOnBoardWithBodyWithResponse Show a saved GitHub App installation on the board, or hide it
-	//
-	// The "Show on board" tick on a saved installation. It applies at once:
-	// the running sources are rebuilt before this answers, so reads use
-	// every installation that is shown, enabled and not suspended, and skip
-	// the rest. A hidden installation stays saved and listed. Lifting a
-	// GitHub suspension doesn't show it again.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
-	SetInstallationShowOnBoardWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetInstallationShowOnBoardResponse, error)
-
-	// SetInstallationShowOnBoardWithResponse Show a saved GitHub App installation on the board, or hide it
-	//
-	// The "Show on board" tick on a saved installation. It applies at once:
-	// the running sources are rebuilt before this answers, so reads use
-	// every installation that is shown, enabled and not suspended, and skip
-	// the rest. A hidden installation stays saved and listed. Lifting a
-	// GitHub suspension doesn't show it again.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
-	SetInstallationShowOnBoardWithResponse(ctx context.Context, id int64, body SetInstallationShowOnBoardJSONRequestBody, reqEditors ...RequestEditorFn) (*SetInstallationShowOnBoardResponse, error)
-
 	// GetSettingsSummaryWithResponse The signed-in user's settings, read without side effects
 	//
 	// The same data as `GET /api/v1/settings`, plus `webhookConfigured`. It
@@ -27391,154 +26422,6 @@ func (r GetScheduledRunChecksResponse) ContentType() string {
 	return ""
 }
 
-type DisconnectGitHubResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *struct {
-		// Message Optional hint text on where to revoke the grant by hand.
-		// A client may show it or use its own wording.
-		Message *string                                    `json:"message,omitempty"`
-		Revoked DisconnectGitHub200JSONResponseBodyRevoked `json:"revoked"`
-	}
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *Error
-	// JSON403 the response for an HTTP 403 `application/json` response
-	JSON403 *Error
-	// JSON409 the response for an HTTP 409 `application/json` response
-	JSON409 *Error
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r DisconnectGitHubResponse) GetJSON200() *struct {
-	// Message Optional hint text on where to revoke the grant by hand.
-	// A client may show it or use its own wording.
-	Message *string                                    `json:"message,omitempty"`
-	Revoked DisconnectGitHub200JSONResponseBodyRevoked `json:"revoked"`
-} {
-	return r.JSON200
-}
-
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r DisconnectGitHubResponse) GetJSON401() *Error {
-	return r.JSON401
-}
-
-// GetJSON403 returns the response for an HTTP 403 `application/json` response
-func (r DisconnectGitHubResponse) GetJSON403() *Error {
-	return r.JSON403
-}
-
-// GetJSON409 returns the response for an HTTP 409 `application/json` response
-func (r DisconnectGitHubResponse) GetJSON409() *Error {
-	return r.JSON409
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r DisconnectGitHubResponse) GetJSON503() *Error {
-	return r.JSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r DisconnectGitHubResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r DisconnectGitHubResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DisconnectGitHubResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r DisconnectGitHubResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type StartGitHubConnectionResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *ConnectionAuthorizeResponse
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *Error
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *Error
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *Error
-	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r StartGitHubConnectionResponse) GetJSON200() *ConnectionAuthorizeResponse {
-	return r.JSON200
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r StartGitHubConnectionResponse) GetJSON400() *Error {
-	return r.JSON400
-}
-
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r StartGitHubConnectionResponse) GetJSON401() *Error {
-	return r.JSON401
-}
-
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r StartGitHubConnectionResponse) GetJSON429() *Error {
-	return r.JSON429
-}
-
-// GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r StartGitHubConnectionResponse) GetJSON500() *Error {
-	return r.JSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r StartGitHubConnectionResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r StartGitHubConnectionResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r StartGitHubConnectionResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r StartGitHubConnectionResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type RemoveGitHubAppResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -27899,88 +26782,6 @@ func (r StartGitHubAppManifestResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r StartGitHubAppManifestResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type FinishGitHubConnectionResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *Error
-}
-
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r FinishGitHubConnectionResponse) GetJSON401() *Error {
-	return r.JSON401
-}
-
-// GetBody returns the raw response body bytes
-func (r FinishGitHubConnectionResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r FinishGitHubConnectionResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r FinishGitHubConnectionResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r FinishGitHubConnectionResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type FinishGitHubInstallationResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *Error
-}
-
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r FinishGitHubInstallationResponse) GetJSON401() *Error {
-	return r.JSON401
-}
-
-// GetBody returns the raw response body bytes
-func (r FinishGitHubInstallationResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r FinishGitHubInstallationResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r FinishGitHubInstallationResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r FinishGitHubInstallationResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -31811,75 +30612,6 @@ func (r GetSettingsResponse) ContentType() string {
 	return ""
 }
 
-type SetInstallationShowOnBoardResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *InstallationShowResponse
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *Error
-	// JSON401 the response for an HTTP 401 `application/json` response
-	JSON401 *Error
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *Error
-	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r SetInstallationShowOnBoardResponse) GetJSON200() *InstallationShowResponse {
-	return r.JSON200
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r SetInstallationShowOnBoardResponse) GetJSON400() *Error {
-	return r.JSON400
-}
-
-// GetJSON401 returns the response for an HTTP 401 `application/json` response
-func (r SetInstallationShowOnBoardResponse) GetJSON401() *Error {
-	return r.JSON401
-}
-
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r SetInstallationShowOnBoardResponse) GetJSON404() *Error {
-	return r.JSON404
-}
-
-// GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r SetInstallationShowOnBoardResponse) GetJSON500() *Error {
-	return r.JSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r SetInstallationShowOnBoardResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r SetInstallationShowOnBoardResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r SetInstallationShowOnBoardResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r SetInstallationShowOnBoardResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type GetSettingsSummaryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -32825,97 +31557,6 @@ func (c *ClientWithResponses) GetScheduledRunChecksWithResponse(ctx context.Cont
 	return ParseGetScheduledRunChecksResponse(rsp)
 }
 
-// DisconnectGitHubWithResponse Unlink the GitHub account
-//
-// Asks GitHub to revoke the App's grant for the linked user, if there is
-// one (the access and refresh token both stop working), then unlinks the
-// account: the token pair and the sign-in opt-in are removed. The App's
-// saved installations stay, so the dashboard keeps reading their
-// repositories, and what it read for GitHub stays with them. With no
-// installation saved, what was read for GitHub is removed too. A pending
-// sign-in can no longer finish. If GitHub is unreachable or refuses the
-// revocation, the account is unlinked all the same and the answer is 200
-// with `revoked: false`; nothing is retried. Forgejo, the webhook token
-// and secret, and the choices made per repository stay. The App stays
-// installed on GitHub and webhooks registered there stay too. Passkey
-// sign-in is unaffected. A link allowed to sign in can't be disconnected
-// while it is the only way in.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with DELETE /api/v1/connections/github (the `DisconnectGitHub` operationId).
-func (c *ClientWithResponses) DisconnectGitHubWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DisconnectGitHubResponse, error) {
-	rsp, err := c.DisconnectGitHub(ctx, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDisconnectGitHubResponse(rsp)
-}
-
-// StartGitHubConnectionWithBodyWithResponse Start linking a GitHub account through the GitHub App
-//
-// Begins the GitHub App's user authorization flow with PKCE (S256) and
-// returns GitHub's consent page URL. The browser goes there; GitHub sends
-// it back to `GET /api/v1/connections/github/callback`. The token is a
-// user-to-server token: it expires and its refresh token rotates, and its
-// reach is whatever the App and the account's installations allow. With
-// an account already connected, this signs in over that link, with no
-// disconnect first. The existing link stays until the callback has stored
-// the new one, so an attempt that is denied, abandoned or fails changes
-// nothing here. Needs a GitHub App with its client ID and secret saved
-// in the board; see
-// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
-// the callback sends the browser back to (`SignInReturnTo`). The body is
-// optional.
-//
-// The browser holding setup for `github`
-// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
-// App it entered or one saved before. The sign-in goes back to `setup`
-// whatever `returnTo` says.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
-func (c *ClientWithResponses) StartGitHubConnectionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartGitHubConnectionResponse, error) {
-	rsp, err := c.StartGitHubConnectionWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseStartGitHubConnectionResponse(rsp)
-}
-
-// StartGitHubConnectionWithResponse Start linking a GitHub account through the GitHub App
-//
-// Begins the GitHub App's user authorization flow with PKCE (S256) and
-// returns GitHub's consent page URL. The browser goes there; GitHub sends
-// it back to `GET /api/v1/connections/github/callback`. The token is a
-// user-to-server token: it expires and its refresh token rotates, and its
-// reach is whatever the App and the account's installations allow. With
-// an account already connected, this signs in over that link, with no
-// disconnect first. The existing link stays until the callback has stored
-// the new one, so an attempt that is denied, abandoned or fails changes
-// nothing here. Needs a GitHub App with its client ID and secret saved
-// in the board; see
-// `SettingsResponse.githubOAuthConfigured`. `returnTo` says which page
-// the callback sends the browser back to (`SignInReturnTo`). The body is
-// optional.
-//
-// The browser holding setup for `github`
-// (`POST /api/v1/auth/setup-hold`) calls this without a session, with the
-// App it entered or one saved before. The sign-in goes back to `setup`
-// whatever `returnTo` says.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /api/v1/connections/github (the `StartGitHubConnection` operationId).
-func (c *ClientWithResponses) StartGitHubConnectionWithResponse(ctx context.Context, body StartGitHubConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*StartGitHubConnectionResponse, error) {
-	rsp, err := c.StartGitHubConnection(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseStartGitHubConnectionResponse(rsp)
-}
-
 // RemoveGitHubAppWithResponse Remove the app saved in the board
 //
 // Forgets the saved app with its client secret, private key and webhook
@@ -33330,111 +31971,6 @@ func (c *ClientWithResponses) StartGitHubAppManifestWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseStartGitHubAppManifestResponse(rsp)
-}
-
-// FinishGitHubConnectionWithResponse GitHub's redirect back after consent
-//
-// Checks `state` (single use, ten minutes), exchanges `code` with the
-// PKCE verifier, reads the account's login, stores the token pair
-// encrypted, saves the App's installations the account already has
-// (`GET /user/installations`), and redirects the browser to the page the
-// sign-in was started from. Anything that goes wrong before the tokens
-// are stored stores nothing and redirects there with an error code.
-//
-// A suspended installation is saved as suspended, which reads skip. One
-// saved already keeps whether it is enabled, except that a suspended one
-// GitHub no longer lists as suspended is enabled again. When the
-// installations can't be listed or saved, the account stays linked and
-// the browser goes there with `installations_unavailable`; the next `GET
-// /api/v1/setup` that can list them saves them. After a server restart
-// that read saves only installations no earlier listing had.
-//
-// Where the browser goes was fixed when the sign-in started
-// (`returnTo`), held by the server with `state`; nothing in this request
-// can change it. A sign-in started for `setup` goes to `/setup`, or
-// `/setup?error=<code>`. One started for `settings` goes to
-// `/settings.html#connections`, or
-// `/settings.html?error=<code>&forge=github#connections`. One started
-// for `account` goes to `/account.html`, or
-// `/account.html?error=<code>&forge=github`. `<code>` is a
-// `SetupErrorCode`. Every answer uses up the `state`, a denied consent
-// included. When `state` is missing, unknown, used or older than ten
-// minutes (or the server restarted, or the forge was disconnected,
-// since), the browser goes to `/setup?error=<code>`, wherever the sign-in
-// was started. A disconnect that lands while the code is being exchanged
-// wins too: nothing is stored, and the browser goes to the page the
-// sign-in was started from with `invalid_state`.
-//
-// For the browser holding setup for `github`, it finishes the sign-in
-// started in that hold, and no other: the account becomes the owner, the
-// app kept aside is saved and applied, sign-in by GitHub is turned on,
-// a session starts and the hold ends. On an error the board still has no
-// owner and the hold stays. If the app kept aside was asked to have a
-// webhook, it is set then; when that fails the browser goes to
-// `/setup?webhook=not_set`.
-//
-// The same address finishes a sign-in to the dashboard begun with
-// `POST /api/v1/auth/oauth/{forge}/begin`, chosen by the state, and needs
-// no session. It checks the browser holds the `__Host-fd_login` cookie of
-// that attempt, exchanges the code, and reads the account. It saves
-// nothing and revokes nothing. If the account's id, on Forgejo with its
-// instance, is the one linked and opted in, it starts a session
-// and redirects (303, `Referrer-Policy: no-referrer`) to the `next` page
-// chosen at begin, else `/`. Anything else redirects to `/login.html` with
-// `?error=<code>&forge=<forge>`: `access_denied`, `invalid_state`,
-// `not_linked`, `not_available`, `no_account`, `exchange_failed`,
-// `account_unreadable`, `forge_unreachable`, `rate_limited`,
-// `grant_exists` (see `SetupErrorCode`; Forgejo only) or
-// `internal`. `forge_unreachable` means the forge didn't answer, or
-// answered with a server error. When the account is the linked one but
-// the forge has rejected the link stored for it (a revoked or expired
-// token), the session still starts, and the redirect goes to
-// `/account.html?error=needs_reconnect&forge=<forge>`
-// instead of `next`, so the Account page can say to sign in again. A sign-in's
-// callback counts against the address's sign-in allowance
-// (`AuthRateLimited`); past it the attempt is dropped and the redirect
-// says `rate_limited`, not 429. A connection's callback isn't counted.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /api/v1/connections/github/callback (the `FinishGitHubConnection` operationId).
-func (c *ClientWithResponses) FinishGitHubConnectionWithResponse(ctx context.Context, params *FinishGitHubConnectionParams, reqEditors ...RequestEditorFn) (*FinishGitHubConnectionResponse, error) {
-	rsp, err := c.FinishGitHubConnection(ctx, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseFinishGitHubConnectionResponse(rsp)
-}
-
-// FinishGitHubInstallationWithResponse GitHub's redirect back after the App is installed or changed
-//
-// The GitHub App's Setup URL. After an install, or a change of repository
-// access with "Redirect on update" on, GitHub sends the browser here with
-// `installation_id` and `setup_action`. The redirect is not trusted: the
-// ID is stored as an installation only when it is in the connected
-// user's own `GET /user/installations`, read with the linked account's
-// token. Otherwise nothing is stored, and neither is it when GitHub is
-// disconnected while it is being checked. The setup page opens once,
-// so only an install started there returns to it: its install link adds
-// `state=setup`, which GitHub hands back, and that redirects to
-// `/setup`, with `?error=<code>` when nothing was stored. Every other
-// return, such as an install started on GitHub's own site, redirects to
-// `/settings.html#connections`, with `?error=<code>&forge=github` when
-// nothing was stored. An owner who may not install
-// the App sends a request to the organisation's owners instead, and
-// GitHub then sends the browser here with `setup_action=request` and no
-// `installation_id`: that redirects to `?install=requested` on whichever
-// of the two pages applies.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /api/v1/connections/github/installed (the `FinishGitHubInstallation` operationId).
-func (c *ClientWithResponses) FinishGitHubInstallationWithResponse(ctx context.Context, params *FinishGitHubInstallationParams, reqEditors ...RequestEditorFn) (*FinishGitHubInstallationResponse, error) {
-	rsp, err := c.FinishGitHubInstallation(ctx, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseFinishGitHubInstallationResponse(rsp)
 }
 
 // GetDashboardWithResponse The aggregated view
@@ -36330,44 +34866,6 @@ func (c *ClientWithResponses) GetSettingsWithResponse(ctx context.Context, reqEd
 	return ParseGetSettingsResponse(rsp)
 }
 
-// SetInstallationShowOnBoardWithBodyWithResponse Show a saved GitHub App installation on the board, or hide it
-//
-// The "Show on board" tick on a saved installation. It applies at once:
-// the running sources are rebuilt before this answers, so reads use
-// every installation that is shown, enabled and not suspended, and skip
-// the rest. A hidden installation stays saved and listed. Lifting a
-// GitHub suspension doesn't show it again.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
-func (c *ClientWithResponses) SetInstallationShowOnBoardWithBodyWithResponse(ctx context.Context, id int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetInstallationShowOnBoardResponse, error) {
-	rsp, err := c.SetInstallationShowOnBoardWithBody(ctx, id, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSetInstallationShowOnBoardResponse(rsp)
-}
-
-// SetInstallationShowOnBoardWithResponse Show a saved GitHub App installation on the board, or hide it
-//
-// The "Show on board" tick on a saved installation. It applies at once:
-// the running sources are rebuilt before this answers, so reads use
-// every installation that is shown, enabled and not suspended, and skip
-// the rest. A hidden installation stays saved and listed. Lifting a
-// GitHub suspension doesn't show it again.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /api/v1/settings/installations/{id} (the `SetInstallationShowOnBoard` operationId).
-func (c *ClientWithResponses) SetInstallationShowOnBoardWithResponse(ctx context.Context, id int64, body SetInstallationShowOnBoardJSONRequestBody, reqEditors ...RequestEditorFn) (*SetInstallationShowOnBoardResponse, error) {
-	rsp, err := c.SetInstallationShowOnBoard(ctx, id, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSetInstallationShowOnBoardResponse(rsp)
-}
-
 // GetSettingsSummaryWithResponse The signed-in user's settings, read without side effects
 //
 // The same data as `GET /api/v1/settings`, plus `webhookConfigured`. It
@@ -37310,122 +35808,6 @@ func ParseGetScheduledRunChecksResponse(rsp *http.Response) (*GetScheduledRunChe
 	return response, nil
 }
 
-// ParseDisconnectGitHubResponse parses an HTTP response from a DisconnectGitHubWithResponse call
-func ParseDisconnectGitHubResponse(rsp *http.Response) (*DisconnectGitHubResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DisconnectGitHubResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			// Message Optional hint text on where to revoke the grant by hand.
-			// A client may show it or use its own wording.
-			Message *string                                    `json:"message,omitempty"`
-			Revoked DisconnectGitHub200JSONResponseBodyRevoked `json:"revoked"`
-		}
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case rsp.StatusCode == 204:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseStartGitHubConnectionResponse parses an HTTP response from a StartGitHubConnectionWithResponse call
-func ParseStartGitHubConnectionResponse(rsp *http.Response) (*StartGitHubConnectionResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &StartGitHubConnectionResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ConnectionAuthorizeResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseRemoveGitHubAppResponse parses an HTTP response from a RemoveGitHubAppWithResponse call
 func ParseRemoveGitHubAppResponse(rsp *http.Response) (*RemoveGitHubAppResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -37714,64 +36096,6 @@ func ParseStartGitHubAppManifestResponse(rsp *http.Response) (*StartGitHubAppMan
 			return nil, err
 		}
 		response.JSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseFinishGitHubConnectionResponse parses an HTTP response from a FinishGitHubConnectionWithResponse call
-func ParseFinishGitHubConnectionResponse(rsp *http.Response) (*FinishGitHubConnectionResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &FinishGitHubConnectionResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 303:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseFinishGitHubInstallationResponse parses an HTTP response from a FinishGitHubInstallationWithResponse call
-func ParseFinishGitHubInstallationResponse(rsp *http.Response) (*FinishGitHubInstallationResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &FinishGitHubInstallationResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 303:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
 
 	}
 
@@ -40887,60 +39211,6 @@ func ParseGetSettingsResponse(rsp *http.Response) (*GetSettingsResponse, error) 
 			return nil, err
 		}
 		response.JSON401 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseSetInstallationShowOnBoardResponse parses an HTTP response from a SetInstallationShowOnBoardWithResponse call
-func ParseSetInstallationShowOnBoardResponse(rsp *http.Response) (*SetInstallationShowOnBoardResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &SetInstallationShowOnBoardResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest InstallationShowResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON500 = &dest
 
 	}
 
