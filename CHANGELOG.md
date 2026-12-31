@@ -1,5 +1,16 @@
 # Changelog
 
+## [23.0.0](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v22.56.0...v23.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **spec:** forge-dashboard's spec removed or narrowed something a client may depend on:
+
+### Features
+
+* **spec:** regenerate client from forge-dashboard openapi.yaml ([#1205](https://github.com/alrayyes/forge-dashboard-sdk-go/issues/1205)) ([323f497](https://github.com/alrayyes/forge-dashboard-sdk-go/commit/323f497f87c26d8a8fb9058461776cb35d3cf6e8))
+
 ## [22.56.0](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v22.55.0...v22.56.0) (2026-12-31)
 
 
