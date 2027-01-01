@@ -104,7 +104,8 @@ expires:
 
 - `RELEASE_TOKEN` — a real-identity PAT `.github/workflows/release.yml`
   and `regenerate.yml` need (a `GITHUB_TOKEN`-authored PR can't self-merge
-  and its checks can come back empty — see either workflow's own comment).
+  and its checks can come back empty — see either workflow's own comment). `dependabot-auto-merge.yml` needs it too,
+  so that its merge starts the workflows on `main`.
 - `CODECOV_TOKEN` — kept out of the required `test` job specifically so
   a missing or expired token can't block every merge (`ci.yml`'s own comment).
 
