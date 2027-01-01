@@ -7267,6 +7267,19 @@ type PageAutoUpdate struct {
 	PullRequests bool `json:"pullRequests"`
 }
 
+// PageAutoUpdateOutcome What turning the `bots` page on found behind its base branch. All zero
+// when nothing is.
+type PageAutoUpdateOutcome struct {
+	// Asked Pull requests asked to rebase, or updated, now.
+	Asked int `json:"asked"`
+
+	// Failed Pull requests whose branch update failed and is not due to be tried again yet.
+	Failed int `json:"failed"`
+
+	// Waiting Pull requests asked already and not pushed yet.
+	Waiting int `json:"waiting"`
+}
+
 // PageAutoUpdateRequest defines model for PageAutoUpdateRequest.
 type PageAutoUpdateRequest struct {
 	Enabled bool `json:"enabled"`
@@ -7463,6 +7476,12 @@ type PullRequest struct {
 	// omitted one. Unlike `autoMergeHeldBy`, it is not limited to an
 	// armed pull request.
 	AutoMergeManager *string `json:"autoMergeManager,omitempty"`
+
+	// AutoRebaseRequestedAt When the auto-update pass last asked Dependabot to rebase this pull
+	// request. Present while it is still behind and nothing has been
+	// pushed since. Held in memory per account: a server restart forgets
+	// it.
+	AutoRebaseRequestedAt *time.Time `json:"autoRebaseRequestedAt,omitempty"`
 
 	// AutoUpdate Whether the dashboard brings this pull request's branch up to date by
 	// itself: the pull request's own choice when it has one
@@ -12253,7 +12272,12 @@ type ClientInterface interface {
 	// off leaves both as they were. Drafts, release-please pull requests,
 	// ignored repositories and Dependabot pull requests without commands are
 	// still left alone. Turning it on starts a pass at once, without waiting
-	// for the next refresh. A covered pull request says `page` in
+	// for the next refresh. Turning `bots` on answers with what it found
+	// behind. A Dependabot pull request asked to rebase an hour or more ago
+	// with nothing pushed since, or one Dependabot has pushed to that is
+	// still behind, is asked once more; a refresh or a webhook never asks
+	// again. One with a Dependabot request still pending is counted as
+	// waiting and is not asked. A covered pull request says `page` in
 	// `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
 	// settings. Both start off. Idempotent.
 	//
@@ -12273,7 +12297,12 @@ type ClientInterface interface {
 	// off leaves both as they were. Drafts, release-please pull requests,
 	// ignored repositories and Dependabot pull requests without commands are
 	// still left alone. Turning it on starts a pass at once, without waiting
-	// for the next refresh. A covered pull request says `page` in
+	// for the next refresh. Turning `bots` on answers with what it found
+	// behind. A Dependabot pull request asked to rebase an hour or more ago
+	// with nothing pushed since, or one Dependabot has pushed to that is
+	// still behind, is asked once more; a refresh or a webhook never asks
+	// again. One with a Dependabot request still pending is counted as
+	// waiting and is not asked. A covered pull request says `page` in
 	// `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
 	// settings. Both start off. Idempotent.
 	//
@@ -16013,7 +16042,12 @@ func (c *Client) SetPullRequestAutoUpdate(ctx context.Context, body SetPullReque
 // off leaves both as they were. Drafts, release-please pull requests,
 // ignored repositories and Dependabot pull requests without commands are
 // still left alone. Turning it on starts a pass at once, without waiting
-// for the next refresh. A covered pull request says `page` in
+// for the next refresh. Turning `bots` on answers with what it found
+// behind. A Dependabot pull request asked to rebase an hour or more ago
+// with nothing pushed since, or one Dependabot has pushed to that is
+// still behind, is asked once more; a refresh or a webhook never asks
+// again. One with a Dependabot request still pending is counted as
+// waiting and is not asked. A covered pull request says `page` in
 // `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
 // settings. Both start off. Idempotent.
 //
@@ -16043,7 +16077,12 @@ func (c *Client) SetPageAutoUpdateWithBody(ctx context.Context, contentType stri
 // off leaves both as they were. Drafts, release-please pull requests,
 // ignored repositories and Dependabot pull requests without commands are
 // still left alone. Turning it on starts a pass at once, without waiting
-// for the next refresh. A covered pull request says `page` in
+// for the next refresh. Turning `bots` on answers with what it found
+// behind. A Dependabot pull request asked to rebase an hour or more ago
+// with nothing pushed since, or one Dependabot has pushed to that is
+// still behind, is asked once more; a refresh or a webhook never asks
+// again. One with a Dependabot request still pending is counted as
+// waiting and is not asked. A covered pull request says `page` in
 // `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
 // settings. Both start off. Idempotent.
 //
@@ -24031,7 +24070,12 @@ type ClientWithResponsesInterface interface {
 	// off leaves both as they were. Drafts, release-please pull requests,
 	// ignored repositories and Dependabot pull requests without commands are
 	// still left alone. Turning it on starts a pass at once, without waiting
-	// for the next refresh. A covered pull request says `page` in
+	// for the next refresh. Turning `bots` on answers with what it found
+	// behind. A Dependabot pull request asked to rebase an hour or more ago
+	// with nothing pushed since, or one Dependabot has pushed to that is
+	// still behind, is asked once more; a refresh or a webhook never asks
+	// again. One with a Dependabot request still pending is counted as
+	// waiting and is not asked. A covered pull request says `page` in
 	// `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
 	// settings. Both start off. Idempotent.
 	//
@@ -24051,7 +24095,12 @@ type ClientWithResponsesInterface interface {
 	// off leaves both as they were. Drafts, release-please pull requests,
 	// ignored repositories and Dependabot pull requests without commands are
 	// still left alone. Turning it on starts a pass at once, without waiting
-	// for the next refresh. A covered pull request says `page` in
+	// for the next refresh. Turning `bots` on answers with what it found
+	// behind. A Dependabot pull request asked to rebase an hour or more ago
+	// with nothing pushed since, or one Dependabot has pushed to that is
+	// still behind, is asked once more; a refresh or a webhook never asks
+	// again. One with a Dependabot request still pending is counted as
+	// waiting and is not asked. A covered pull request says `page` in
 	// `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
 	// settings. Both start off. Idempotent.
 	//
@@ -28332,12 +28381,19 @@ func (r SetPullRequestAutoUpdateResponse) ContentType() string {
 type SetPageAutoUpdateResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PageAutoUpdateOutcome
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *Error
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetPageAutoUpdateResponse) GetJSON200() *PageAutoUpdateOutcome {
+	return r.JSON200
 }
 
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
@@ -33126,7 +33182,12 @@ func (c *ClientWithResponses) SetPullRequestAutoUpdateWithResponse(ctx context.C
 // off leaves both as they were. Drafts, release-please pull requests,
 // ignored repositories and Dependabot pull requests without commands are
 // still left alone. Turning it on starts a pass at once, without waiting
-// for the next refresh. A covered pull request says `page` in
+// for the next refresh. Turning `bots` on answers with what it found
+// behind. A Dependabot pull request asked to rebase an hour or more ago
+// with nothing pushed since, or one Dependabot has pushed to that is
+// still behind, is asked once more; a refresh or a webhook never asks
+// again. One with a Dependabot request still pending is counted as
+// waiting and is not asked. A covered pull request says `page` in
 // `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
 // settings. Both start off. Idempotent.
 //
@@ -33152,7 +33213,12 @@ func (c *ClientWithResponses) SetPageAutoUpdateWithBodyWithResponse(ctx context.
 // off leaves both as they were. Drafts, release-please pull requests,
 // ignored repositories and Dependabot pull requests without commands are
 // still left alone. Turning it on starts a pass at once, without waiting
-// for the next refresh. A covered pull request says `page` in
+// for the next refresh. Turning `bots` on answers with what it found
+// behind. A Dependabot pull request asked to rebase an hour or more ago
+// with nothing pushed since, or one Dependabot has pushed to that is
+// still behind, is asked once more; a refresh or a webhook never asks
+// again. One with a Dependabot request still pending is counted as
+// waiting and is not asked. A covered pull request says `page` in
 // `autoUpdate.source`, and `pageAutoUpdate` on the dashboard carries both
 // settings. Both start off. Idempotent.
 //
@@ -37390,6 +37456,13 @@ func ParseSetPageAutoUpdateResponse(rsp *http.Response) (*SetPageAutoUpdateRespo
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PageAutoUpdateOutcome
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	case rsp.StatusCode == 204:
 		break // No content-type
 
