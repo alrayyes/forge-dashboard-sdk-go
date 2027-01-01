@@ -9764,6 +9764,12 @@ type WebhookFactComparison struct {
 
 	// Kind The kind of fact. Open-ended, so a new kind is not a breaking change; today `check`, `push`, `review`, `comment`, `issueComment`, `release`, `releaseRemoved`, `advisory`, `branchRule`, `ruleset`, `visibility`, `archived`, `pullRequestClosed`, `pullRequestMerged`, `pullRequestReopened`, `pullRequestLabels`, `pullRequestTitle`, `issueClosed`, `issueReopened`, `issueLabels`, `issueTitle` and `commentList`. The last counts full reads of a thread set against the comments held from deliveries.
 	Kind string `json:"kind"`
+
+	// PullRequestBases The same for pushes compared with a pull request's base commit.
+	PullRequestBases *WebhookFactSubsetCount `json:"pullRequestBases,omitempty"`
+
+	// PullRequestHeads Of kind `push` only: pushes compared with a pull request's head, one per push. Trust in marking by head rests on these alone. Absent until one was compared.
+	PullRequestHeads *WebhookFactSubsetCount `json:"pullRequestHeads,omitempty"`
 }
 
 // WebhookFactFieldDifference defines model for WebhookFactFieldDifference.
@@ -9782,6 +9788,15 @@ type WebhookFactStats struct {
 
 	// Since When the oldest count reported began, or when the server started if there is none.
 	Since time.Time `json:"since"`
+}
+
+// WebhookFactSubsetCount defines model for WebhookFactSubsetCount.
+type WebhookFactSubsetCount struct {
+	// Agreed Comparisons where the read said what the fact said.
+	Agreed int `json:"agreed"`
+
+	// Differed Comparisons where it did not.
+	Differed int `json:"differed"`
 }
 
 // WorkflowInput defines model for WorkflowInput.
