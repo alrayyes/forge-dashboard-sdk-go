@@ -10280,6 +10280,15 @@ type GetReleaseDetailsParams struct {
 	Cached *bool `form:"cached,omitempty" json:"cached,omitempty"`
 }
 
+// GetScheduledWorkflowsParams defines parameters for GetScheduledWorkflows.
+type GetScheduledWorkflowsParams struct {
+	// XBackgroundRead Any value says the read is the page's own timed refresh of its data,
+	// not something a person asked for. Such a read does not count as use
+	// of the dashboard, so a tab nobody is looking at cannot keep the
+	// scheduled refresh running by polling.
+	XBackgroundRead *HeaderBackgroundRead `json:"X-Background-Read,omitempty"`
+}
+
 // ListServerEventsParams defines parameters for ListServerEvents.
 type ListServerEventsParams struct {
 	Type *ServerEventType `form:"type,omitempty" json:"type,omitempty"`
@@ -13398,7 +13407,9 @@ type ClientInterface interface {
 	//
 	// The server collects this in the background, within each forge's request
 	// budget, so this request reads no repository from a forge. A GitHub App
-	// installation's permissions may be asked for, to fill `runByHand`. A workflow that was deleted
+	// installation's permissions may be asked for, to fill `runByHand`. A
+	// read carrying `X-Background-Read` asks for none, and says a run by
+	// hand is available without that check. A workflow that was deleted
 	// drops out on the next read. A repository with no scheduled workflow is
 	// not listed again until its default branch moves, or after an hour where
 	// the forge doesn't say which commit that is.
@@ -13410,7 +13421,7 @@ type ClientInterface interface {
 	// runs. An older one is reported as `outOfReach`.
 	//
 	// Corresponds with GET /api/v1/scheduled-workflows (the `GetScheduledWorkflows` operationId).
-	GetScheduledWorkflows(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetScheduledWorkflows(ctx context.Context, params *GetScheduledWorkflowsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RerunScheduledRunChecksWithBody Rerun the failed jobs of a failed scheduled run, on the signed-in user's behalf
 	//
@@ -17658,7 +17669,9 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 //
 // The server collects this in the background, within each forge's request
 // budget, so this request reads no repository from a forge. A GitHub App
-// installation's permissions may be asked for, to fill `runByHand`. A workflow that was deleted
+// installation's permissions may be asked for, to fill `runByHand`. A
+// read carrying `X-Background-Read` asks for none, and says a run by
+// hand is available without that check. A workflow that was deleted
 // drops out on the next read. A repository with no scheduled workflow is
 // not listed again until its default branch moves, or after an hour where
 // the forge doesn't say which commit that is.
@@ -17670,8 +17683,8 @@ func (c *Client) UnignoreRepo(ctx context.Context, body UnignoreRepoJSONRequestB
 // runs. An older one is reported as `outOfReach`.
 //
 // Corresponds with GET /api/v1/scheduled-workflows (the `GetScheduledWorkflows` operationId).
-func (c *Client) GetScheduledWorkflows(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetScheduledWorkflowsRequest(c.Server)
+func (c *Client) GetScheduledWorkflows(ctx context.Context, params *GetScheduledWorkflowsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetScheduledWorkflowsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -21652,7 +21665,7 @@ func NewUnignoreRepoRequestWithBody(server string, contentType string, body io.R
 }
 
 // NewGetScheduledWorkflowsRequest constructs an http.Request for the GetScheduledWorkflows method
-func NewGetScheduledWorkflowsRequest(server string) (*http.Request, error) {
+func NewGetScheduledWorkflowsRequest(server string, params *GetScheduledWorkflowsParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -21673,6 +21686,21 @@ func NewGetScheduledWorkflowsRequest(server string) (*http.Request, error) {
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XBackgroundRead != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Background-Read", *params.XBackgroundRead, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Background-Read", headerParam0)
+		}
+
 	}
 
 	return req, nil
@@ -25214,7 +25242,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// The server collects this in the background, within each forge's request
 	// budget, so this request reads no repository from a forge. A GitHub App
-	// installation's permissions may be asked for, to fill `runByHand`. A workflow that was deleted
+	// installation's permissions may be asked for, to fill `runByHand`. A
+	// read carrying `X-Background-Read` asks for none, and says a run by
+	// hand is available without that check. A workflow that was deleted
 	// drops out on the next read. A repository with no scheduled workflow is
 	// not listed again until its default branch moves, or after an hour where
 	// the forge doesn't say which commit that is.
@@ -25228,7 +25258,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/scheduled-workflows (the `GetScheduledWorkflows` operationId).
-	GetScheduledWorkflowsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetScheduledWorkflowsResponse, error)
+	GetScheduledWorkflowsWithResponse(ctx context.Context, params *GetScheduledWorkflowsParams, reqEditors ...RequestEditorFn) (*GetScheduledWorkflowsResponse, error)
 
 	// RerunScheduledRunChecksWithBodyWithResponse Rerun the failed jobs of a failed scheduled run, on the signed-in user's behalf
 	//
@@ -34620,7 +34650,9 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 //
 // The server collects this in the background, within each forge's request
 // budget, so this request reads no repository from a forge. A GitHub App
-// installation's permissions may be asked for, to fill `runByHand`. A workflow that was deleted
+// installation's permissions may be asked for, to fill `runByHand`. A
+// read carrying `X-Background-Read` asks for none, and says a run by
+// hand is available without that check. A workflow that was deleted
 // drops out on the next read. A repository with no scheduled workflow is
 // not listed again until its default branch moves, or after an hour where
 // the forge doesn't say which commit that is.
@@ -34634,8 +34666,8 @@ func (c *ClientWithResponses) UnignoreRepoWithResponse(ctx context.Context, body
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/scheduled-workflows (the `GetScheduledWorkflows` operationId).
-func (c *ClientWithResponses) GetScheduledWorkflowsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetScheduledWorkflowsResponse, error) {
-	rsp, err := c.GetScheduledWorkflows(ctx, reqEditors...)
+func (c *ClientWithResponses) GetScheduledWorkflowsWithResponse(ctx context.Context, params *GetScheduledWorkflowsParams, reqEditors ...RequestEditorFn) (*GetScheduledWorkflowsResponse, error) {
+	rsp, err := c.GetScheduledWorkflows(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
