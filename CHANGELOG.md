@@ -1,5 +1,12 @@
 # Changelog
 
+## [23.4.1](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v23.4.0...v23.4.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* bump github.com/oapi-codegen/runtime ([#1217](https://github.com/alrayyes/forge-dashboard-sdk-go/issues/1217)) ([b95cc19](https://github.com/alrayyes/forge-dashboard-sdk-go/commit/b95cc197ae9e2168fb2a3888754a68678f2a1a6a))
+
 ## [23.4.0](https://github.com/alrayyes/forge-dashboard-sdk-go/compare/v23.3.0...v23.4.0) (2027-01-01)
 
 
